@@ -10,6 +10,7 @@
     "verify:levels": "node tools/verify-levels.mjs",
     "verify:wx": "node tools/verify-minigame.mjs",
     "verify:all": "npm run check:types && npm run test:core && npm run verify:levels && npm run verify:wx",
+    "build:font": "node tools/build-font-subset.mjs",
     "preview": "node preview/serve.mjs"
   },
   "devDependencies": {

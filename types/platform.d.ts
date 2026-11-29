@@ -61,6 +61,8 @@ export interface IPlatformAdapter {
   getOpenDataCanvas?(): CanvasLike | null;
   postOpenDataMessage?(msg: Record<string, unknown>): void;
   loadImage?(relPath: string): Promise<CanvasImageSource | null>;
+  /** Load a bundled TrueType/OpenType subset font and return the registered Canvas font-family name. */
+  loadFont?(relPath: string): Promise<string | null>;
   getLaunchLevelId?(): number | null;
   saveCanvasToAlbum?(canvas: CanvasLike): Promise<boolean>;
   /** Ensure the user agreed to the privacy guide before calling privacy-sensitive APIs. Resolves false on refusal. */

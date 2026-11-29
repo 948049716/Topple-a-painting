@@ -30,8 +30,8 @@ export class SoundEngine {
     this.noiseBuf = null;
     /** @type {BgmPlayer | null} */
     this.bgm = null;
-    this.bgmSrc = 'assets/bgm_starry_workshop.mp3';
-    this.bgmBaseVolume = 0.36;
+    this.bgmSrc = 'assets/bgm_moonlight_studio.mp3';
+    this.bgmBaseVolume = 0.34;
     this.bgmDucked = false;
     this.bgmRequested = false;
     this.isHidden = false;
@@ -45,7 +45,7 @@ export class SoundEngine {
 
   /**
    * Initialize and start looping background music (safe for iOS autoplay & WeChat InnerAudioContext).
-   * @param {string} [src='assets/bgm_starry_workshop.mp3']
+   * @param {string} [src='assets/bgm_moonlight_studio.mp3']
    */
   startBgm(src = this.bgmSrc) {
     this.bgmSrc = src;
@@ -67,7 +67,7 @@ export class SoundEngine {
     if (!this.bgm) return;
     try {
       if (!this.muted && this.bgmEnabled && !this.isHidden && this.bgmRequested) {
-        const vol = this.bgmDucked ? this.bgmBaseVolume * 0.55 : this.bgmBaseVolume;
+        const vol = this.bgmDucked ? this.bgmBaseVolume * 0.58 : this.bgmBaseVolume;
         this.bgm.setVolume(vol);
         this.bgm.play();
       } else {
@@ -87,7 +87,7 @@ export class SoundEngine {
     this.bgmDucked = ducked;
     if (this.bgm && !this.muted && this.bgmEnabled && !this.isHidden && this.bgmRequested) {
       try {
-        this.bgm.setVolume(this.bgmDucked ? this.bgmBaseVolume * 0.55 : this.bgmBaseVolume);
+        this.bgm.setVolume(this.bgmDucked ? this.bgmBaseVolume * 0.58 : this.bgmBaseVolume);
       } catch {
         // ignore
       }
@@ -102,11 +102,16 @@ export class SoundEngine {
       if (!this.ctx) {
         this.ctx = this.platform.createAudioContext();
         if (this.ctx && this.ctx.createBuffer) {
-          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.03));
+          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
           const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
           const ch = buf.getChannelData(0);
+          let prev = 0;
           for (let i = 0; i < len; i++) {
-            ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+            // Soft low-passed wooden tap noise (warm, never harsh static)
+            const raw = Math.random() * 2 - 1;
+            prev = prev * 0.62 + raw * 0.38;
+            const env = Math.pow(1 - i / len, 3.6);
+            ch[i] = prev * env;
           }
           this.noiseBuf = buf;
         }
@@ -137,49 +142,70 @@ export class SoundEngine {
   }
 
   /**
-   * Play domino clack + pentatonic note for a given cascade layer and voice index within that layer.
-   * Caps same-layer voices at 2 (1.0, 0.6) to prevent clipping.
+   * Play warm wooden domino clack + velvety G-major pentatonic note for a given cascade layer.
+   * Caps same-layer voices at 2 and gently attenuates upper octaves to stay warm & ASMR-like.
    * @param {number} layer
    * @param {number} voiceInLayer 1-based count in current layer
    */
   playClack(layer, voiceInLayer) {
     if (voiceInLayer > SAME_LAYER_MAX_VOICES) return;
-    const vol = voiceInLayer === 1 ? 1.0 : 0.6;
+    const highSoften = layer >= 8 ? 0.78 : (layer >= 5 ? 0.88 : 1.0);
+    const vol = (voiceInLayer === 1 ? 1.0 : 0.56) * highSoften;
     if (!this.ctx || this.muted) return;
 
     try {
       const t = this.ctx.currentTime;
       const f = pentatonicFreq(layer);
 
-      // Percussive clack transient (3200Hz bandpass noise, 30ms)
+      // 1) Crisp warm wooden impact transient (filtered tap noise, 24ms)
       if (this.noiseBuf) {
         const n = this.ctx.createBufferSource();
         n.buffer = this.noiseBuf;
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = this.soundStyle === 'bamboo' ? 2400 : 3200;
-        bp.Q.value = this.soundStyle === 'musicbox' ? 2.2 : 1.4;
+        bp.frequency.value = this.soundStyle === 'bamboo'
+          ? 2100
+          : (this.soundStyle === 'musicbox' ? 3600 : 2550);
+        bp.Q.value = this.soundStyle === 'musicbox' ? 2.4 : 1.5;
         const g = this.ctx.createGain();
-        const noiseGain = this.soundStyle === 'musicbox' ? 0.28 : 0.52;
-        g.gain.setValueAtTime(noiseGain * vol, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+        const noiseGain = this.soundStyle === 'musicbox' ? 0.22 : 0.42;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(noiseGain * vol, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
         n.connect(bp);
         bp.connect(g);
         g.connect(this.ctx.destination);
         n.start(t);
       }
 
-      // Melodic tone tailored by active sound pack
+      // 2) Tactile wooden body knock (short pitch-dropping low-mid thump on primary voice)
+      if (voiceInLayer === 1 && this.soundStyle !== 'musicbox') {
+        const body = this.ctx.createOscillator();
+        body.type = 'sine';
+        const baseKnock = this.soundStyle === 'bamboo' ? 320 : 235;
+        body.frequency.setValueAtTime(baseKnock, t);
+        body.frequency.exponentialRampToValueAtTime(baseKnock * 0.52, t + 0.032);
+        const gb = this.ctx.createGain();
+        gb.gain.setValueAtTime(0.001, t);
+        gb.gain.linearRampToValueAtTime(0.16 * vol, t + 0.0025);
+        gb.gain.exponentialRampToValueAtTime(0.001, t + 0.038);
+        body.connect(gb);
+        gb.connect(this.ctx.destination);
+        body.start(t);
+        body.stop(t + 0.045);
+      }
+
+      // 3) Melodic tone tailored by active sound pack (smooth 2.5ms attack eliminates pops)
       /** @type {[number, OscillatorType, number, number][]} */
       let partials;
       if (this.soundStyle === 'marimba') {
-        partials = [[f, 'sine', 0.22, 0.24], [f * 4, 'sine', 0.06, 0.08]];
+        partials = [[f, 'sine', 0.21, 0.28], [f * 2, 'sine', 0.045, 0.14], [f * 3.98, 'sine', 0.035, 0.07]];
       } else if (this.soundStyle === 'musicbox') {
-        partials = [[f * 2, 'sine', 0.16, 0.34], [f * 4, 'triangle', 0.05, 0.18]];
+        partials = [[f * 2, 'sine', 0.13, 0.40], [f * 4.01, 'sine', 0.035, 0.20]];
       } else if (this.soundStyle === 'bamboo') {
-        partials = [[f, 'triangle', 0.19, 0.16], [f * 2.75, 'sine', 0.05, 0.09]];
+        partials = [[f, 'triangle', 0.16, 0.19], [f * 2.75, 'sine', 0.04, 0.09]];
       } else {
-        partials = [[f, 'sine', 0.2, 0.18], [f * 4, 'sine', 0.035, 0.14]];
+        partials = [[f, 'sine', 0.19, 0.22], [f * 2, 'sine', 0.04, 0.12], [f * 3.98, 'sine', 0.025, 0.07]];
       }
 
       for (const [freq, type, amp, dur] of partials) {
@@ -187,8 +213,9 @@ export class SoundEngine {
         o.type = type;
         o.frequency.value = freq;
         const g2 = this.ctx.createGain();
-        g2.gain.setValueAtTime(amp * vol, t);
-        g2.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        g2.gain.setValueAtTime(0.0008, t);
+        g2.gain.linearRampToValueAtTime(amp * vol, t + 0.0028);
+        g2.gain.exponentialRampToValueAtTime(0.0008, t + dur);
         o.connect(g2);
         g2.connect(this.ctx.destination);
         o.start(t);
@@ -212,27 +239,36 @@ export class SoundEngine {
   }
 
   /**
-   * Soft click for undo / UI controls.
+   * Warm tactile wooden button/undo pop (G-major harmonic pair, zero sterile beep).
    */
   playUndo() {
-    this.playTone(700, 0.08, 0.08, 0, 'sine');
+    this.playTone(587.33, 0.065, 0.075, 0, 'sine');
+    this.playTone(392.0, 0.09, 0.055, 0.028, 'sine');
     if (this.haptics) this.platform.vibrateShort('light');
   }
 
   /**
-   * Low triangle bonk for fail / out of pushes.
+   * Soft warm descending wooden marimba 2-note sigh on fail (gentle, non-jarring).
    */
   playFail() {
-    this.playTone(160, 0.16, 0.24, 0, 'triangle');
+    this.playTone(293.66, 0.22, 0.14, 0, 'sine');
+    this.playTone(246.94, 0.34, 0.15, 0.13, 'sine');
+    this.playTone(493.88, 0.14, 0.03, 0.13, 'sine');
     if (this.haptics) this.platform.vibrateShort('medium');
   }
 
   /**
-   * Ascending 6-note arpeggio (C5-G6) on victory.
+   * Warm G-major storybook harp-bell victory bloom (harmonically locked to Moonlight Studio BGM).
    */
   playWin() {
-    const notes = [523, 659, 784, 1047, 1319, 1568];
-    notes.forEach((f, idx) => this.playTone(f, 0.48, 0.14, idx * 0.08, 'sine'));
+    // Warm G3 foundation + ascending G-major pentatonic shimmer (G4-B4-D5-G5-A5-B5-D6)
+    this.playTone(196.0, 0.95, 0.12, 0, 'sine');
+    const notes = [392.0, 493.88, 587.33, 783.99, 880.0, 987.77, 1174.66];
+    notes.forEach((f, idx) => {
+      const vol = idx >= 4 ? 0.105 : 0.125;
+      this.playTone(f, 0.62, vol, idx * 0.072, 'sine');
+      this.playTone(f * 2, 0.26, vol * 0.22, idx * 0.072, 'sine');
+    });
     if (this.haptics) this.platform.vibrateShort('heavy');
   }
 
@@ -251,8 +287,9 @@ export class SoundEngine {
       o.type = type;
       o.frequency.value = freq;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(vol, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
       o.connect(g);
       g.connect(this.ctx.destination);
       o.start(t);

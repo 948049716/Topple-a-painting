@@ -192,3 +192,29 @@ export function drawOutlinedText(ctx, text, x, y, fill, stroke, lineWidth, align
   ctx.fillText(text, x, y);
   ctx.restore();
 }
+
+const FALLBACK_FONT_STACK = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+let activeFontFamily = '';
+
+/**
+ * Register the loaded rounded subset font family globally across all Canvas 2D text calls.
+ * @param {string | null | undefined} family
+ */
+export function setGameFontFamily(family) {
+  activeFontFamily = family ? String(family).trim() : '';
+}
+
+/**
+ * Return a unified CSS Canvas font string using the loaded cute rounded TrueType font
+ * (avoiding synthetic double-bold smearing since ChillRoundGothic Bold is natively bold).
+ * @param {number} sizePx
+ * @param {'bold' | '900' | 'normal'} [fallbackWeight='bold']
+ * @returns {string}
+ */
+export function fontSpec(sizePx, fallbackWeight = 'bold') {
+  if (activeFontFamily) {
+    return `${sizePx}px "${activeFontFamily}", ${FALLBACK_FONT_STACK}`;
+  }
+  return `${fallbackWeight} ${sizePx}px ${FALLBACK_FONT_STACK}`;
+}
+

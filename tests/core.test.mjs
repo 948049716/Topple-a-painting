@@ -471,13 +471,14 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     assert.equal(canvasCreateCalls, 1, 'First wx.createCanvas() must run synchronously in constructor');
     const app = await bootstrap(adapter);
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
+    assert.ok(fs.existsSync(path.join(ROOT, 'minigame', 'assets', 'game_font.ttf')), 'Subset rounded font must exist in minigame/assets/');
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
 
     // Verify WeChat InnerAudioContext BGM booted cleanly, loops, points to real MP3 asset, and handles lifecycle/ducking
     assert.ok(bgmCtx, 'BGM InnerAudioContext must be created at boot');
     assert.equal(bgmCtx.loop, true);
-    assert.equal(bgmCtx.src, 'assets/bgm_starry_workshop.mp3');
+    assert.equal(bgmCtx.src, 'assets/bgm_moonlight_studio.mp3');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', bgmCtx.src)), 'BGM MP3 asset must exist in minigame/assets/');
     assert.ok(bgmPlays >= 1 && !bgmCtx.paused, 'BGM should auto-start when unmuted');
     assert.ok(bgmOptionCalls.length >= 1, 'wx.setInnerAudioOption should configure iOS audio mixing');

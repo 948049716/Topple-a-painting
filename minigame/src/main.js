@@ -11,7 +11,7 @@ import { GameEngine } from './core/engine.js';
 import { buildCloudKVData, buildLeaderboard } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
-import { UIAtlas } from './renderer/ui-atlas.js';
+import { UIAtlas, setGameFontFamily } from './renderer/ui-atlas.js';
 
 /** @typedef {import('../../types/domain.d.ts').Dir} Dir */
 /** @typedef {import('../../types/domain.d.ts').LevelDef} LevelDef */
@@ -25,10 +25,12 @@ import { UIAtlas } from './renderer/ui-atlas.js';
  */
 export async function bootstrap(platform) {
   const atlas = new UIAtlas(platform);
-  const [levelDefs] = await Promise.all([
+  const [levelDefs, , fontFamily] = await Promise.all([
     /** @type {Promise<LevelDef[]>} */ (platform.loadJson('levels/levels_001_020.json')),
-    atlas.load()
+    atlas.load(),
+    platform.loadFont ? platform.loadFont('assets/game_font.ttf').catch(() => null) : Promise.resolve(null)
   ]);
+  if (fontFamily) setGameFontFamily(fontFamily);
 
   const save = new SaveManager(platform);
   save.load();
@@ -39,7 +41,7 @@ export async function bootstrap(platform) {
   sound.bgmEnabled = save.data.settings.bgmEnabled;
   sound.haptics = save.data.settings.haptics;
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
-  sound.startBgm('assets/bgm_starry_workshop.mp3');
+  sound.startBgm('assets/bgm_moonlight_studio.mp3');
 
   const renderer = new CanvasRenderer(platform, engine, atlas);
 
@@ -264,7 +266,7 @@ export async function bootstrap(platform) {
         renderer.overlay = 'none';
         renderer.screen = 'play';
         engine.loadLevelById(target.def.levelId, false);
-        renderer.showToast('补金框：不用提示/撤销/加推力，一次推倒即得 ★', currentNowMs);
+        renderer.showToast('补金框：不用提示/撤销/加推力，一次推倒即得金框', currentNowMs);
       }
       sound.playUndo();
     } else if (id === 'toggle_mute') {
@@ -281,7 +283,7 @@ export async function bootstrap(platform) {
       }
       sound.syncBgm();
       if (sound.bgmEnabled && !sound.muted) sound.playUndo();
-      renderer.showToast(sound.bgmEnabled ? '已开启星夜背景音乐' : '已关闭背景音乐', currentNowMs);
+      renderer.showToast(sound.bgmEnabled ? '已开启月下画室背景音乐' : '已关闭背景音乐', currentNowMs);
     } else if (id === 'toggle_haptics') {
       sound.haptics = engine.toggleHaptics();
       if (sound.haptics) platform.vibrateShort('light');

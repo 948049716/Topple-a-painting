@@ -430,6 +430,21 @@ export class WxMiniGameAdapter {
     });
   }
 
+  /**
+   * Load local package subset font via native WeChat `wx.loadFont()`.
+   * @param {string} relPath
+   * @returns {Promise<string | null>}
+   */
+  async loadFont(relPath) {
+    if (!wx.loadFont) return null;
+    try {
+      const family = wx.loadFont(relPath);
+      return typeof family === 'string' && family.length ? family : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** @returns {number | null} */
   getLaunchLevelId() {
     try {

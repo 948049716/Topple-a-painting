@@ -113,6 +113,7 @@ declare namespace WechatMinigame {
       fail?: () => void;
     }): void;
     createImage?(): HTMLImageElement;
+    loadFont?(path: string): string;
     getWindowInfo?(): WindowInfo;
     getSystemInfoSync(): WindowInfo;
     getMenuButtonBoundingClientRect?(): MenuButtonRect;

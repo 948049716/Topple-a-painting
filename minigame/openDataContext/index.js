@@ -5,7 +5,31 @@
  * onto `wx.getSharedCanvas()`, and responds to main-domain messages.
  */
 
-const FONT_STACK = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+const FALLBACK_STACK = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+let CUSTOM_FONT = '';
+try {
+  if (typeof wx !== 'undefined' && wx.loadFont) {
+    CUSTOM_FONT = wx.loadFont('assets/game_font.ttf') || '';
+  }
+} catch {
+  CUSTOM_FONT = '';
+}
+const FONT_STACK = CUSTOM_FONT ? `"${CUSTOM_FONT}", ${FALLBACK_STACK}` : FALLBACK_STACK;
+
+/** @type {HTMLImageElement | null} */
+let uiSheetImg = null;
+try {
+  if (typeof wx !== 'undefined' && wx.createImage) {
+    const img = wx.createImage();
+    img.onload = () => {
+      uiSheetImg = img;
+      drawFriends();
+    };
+    img.src = 'assets/ui_master_spritesheet.png';
+  }
+} catch {
+  uiSheetImg = null;
+}
 
 /** @type {'progress' | 'chain'} */
 let currentTab = 'progress';
@@ -140,21 +164,27 @@ function drawFriends() {
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Rank badge
-    if (i < 3) {
+    // Rank badge (AI medals when loaded)
+    if (i < 3 && uiSheetImg) {
+      const mx = 104 + i * 96;
+      ctx.drawImage(uiSheetImg, mx, 830, 76, 76, 8, y + rowH / 2 - 12, 24, 24);
+    } else if (i < 3) {
       ctx.fillStyle = medals[i];
       ctx.beginPath();
       ctx.arc(20, y + rowH / 2, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `900 12px ${FONT_STACK}`;
+      ctx.font = `12px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), 20, y + rowH / 2 + 0.5);
     } else {
       ctx.fillStyle = '#805b3a';
-      ctx.font = `bold 12px ${FONT_STACK}`;
+      ctx.font = `12px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), 20, y + rowH / 2 + 0.5);
     }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(i + 1), 20, y + rowH / 2 + 0.5);
 
     // Real WeChat circular avatar with monogram fallback
     const avImg = getAvatarImage(row.avatarUrl);
@@ -176,21 +206,24 @@ function drawFriends() {
       ctx.arc(48, y + rowH / 2, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `bold 12px ${FONT_STACK}`;
+      ctx.font = `12px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText(row.nickname.slice(0, 1) || '友', 48, y + rowH / 2 + 0.5);
     }
 
     // Name
     ctx.fillStyle = '#3d3530';
-    ctx.font = `bold 13px ${FONT_STACK}`;
+    ctx.font = `13px ${FONT_STACK}`;
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     const label = row.nickname.length > 8 ? `${row.nickname.slice(0, 8)}…` : row.nickname;
     ctx.fillText(label, 68, y + rowH / 2 + 0.5);
 
-    // Right metric
+    // Right metric (use AI star sprite instead of raw ★ text)
     ctx.textAlign = 'right';
     ctx.fillStyle = '#4a3f35';
-    ctx.font = `900 13px ${FONT_STACK}`;
+    ctx.font = `13px ${FONT_STACK}`;
     if (currentTab === 'chain') {
       ctx.fillText(`×${row.bestChain} 连`, viewW - 12, y + 16);
       ctx.fillStyle = '#8a7660';
@@ -200,7 +233,13 @@ function drawFriends() {
       ctx.fillText(`${row.clearedCount}/20 画`, viewW - 12, y + 16);
       ctx.fillStyle = '#c48f11';
       ctx.font = `10px ${FONT_STACK}`;
-      ctx.fillText(`★${row.goldFrames} · ×${row.bestChain}连`, viewW - 12, y + 32);
+      const metric = `${row.goldFrames} · ×${row.bestChain}连`;
+      const mw = ctx.measureText(metric).width;
+      ctx.fillText(metric, viewW - 12, y + 32);
+      if (uiSheetImg) {
+        const starSz = 11.5;
+        ctx.drawImage(uiSheetImg, 1492, 684, 64, 64, viewW - 12 - mw - starSz - 2, y + 32 - starSz / 2 - 0.5, starSz, starSz);
+      }
     }
   }
 

@@ -16,7 +16,7 @@ const HTML = `<!DOCTYPE html>
 <head><meta charset="utf-8" /><title>Master UI Spritesheet Builder</title></head>
 <body style="margin:0;background:transparent;">
 <script>
-const FONT = '"Noto Sans CJK SC", "PingFang SC", "WenQuanYi Zen Hei", sans-serif';
+const FONT = '"ChillRoundSheet", "Noto Sans CJK SC", "PingFang SC", sans-serif';
 const PAL = {
   R: { top: '#f26158', bot: '#d43f37', lip: '#b32d26', out: '#6b201b' },
   O: { top: '#ffa03b', bot: '#f27f1d', lip: '#cf600c', out: '#7a3509' },
@@ -103,14 +103,20 @@ function drawHangingSign(ctx, x, y, w, h, angleDeg = -2.8) {
   ctx.strokeStyle = '#3b1f0e'; ctx.lineWidth = 3.5; ctx.stroke();
 
   const wg = ctx.createLinearGradient(0, by, 0, by + h);
-  wg.addColorStop(0, '#ab693e'); wg.addColorStop(0.55, '#8d532d'); wg.addColorStop(1, '#754121');
+  wg.addColorStop(0.0, '#c48352'); wg.addColorStop(0.28, '#a46439'); wg.addColorStop(0.75, '#834a25'); wg.addColorStop(1.0, '#96582f');
   ctx.fillStyle = wg;
-  rr(ctx, bx, by, w, h, 16); ctx.fill();
-  drawWoodTexture(ctx, bx, by, w, h, 16);
-  ctx.strokeStyle = 'rgba(255, 224, 178, 0.36)'; ctx.lineWidth = 2.5;
-  rr(ctx, bx + 3, by + 3, w - 6, h - 6, 13); ctx.stroke();
-  ctx.strokeStyle = '#3b1f0e'; ctx.lineWidth = 3.5;
-  rr(ctx, bx, by, w, h, 16); ctx.stroke();
+  rr(ctx, bx, by, w, h, 18); ctx.fill();
+  drawWoodTexture(ctx, bx, by, w, h, 18);
+  ctx.save();
+  rr(ctx, bx + 3, by + 3, w - 6, h - 6, 15); ctx.clip();
+  const sh = ctx.createLinearGradient(0, by + 3, 0, by + h * 0.42);
+  sh.addColorStop(0, 'rgba(255, 238, 206, 0.36)'); sh.addColorStop(1, 'rgba(255, 238, 206, 0)');
+  ctx.fillStyle = sh; ctx.fillRect(bx + 8, by + 4, w - 16, h * 0.38);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255, 228, 186, 0.34)'; ctx.lineWidth = 2.2;
+  rr(ctx, bx + 3, by + 3, w - 6, h - 6, 15); ctx.stroke();
+  ctx.strokeStyle = '#381a09'; ctx.lineWidth = 3.5;
+  rr(ctx, bx, by, w, h, 18); ctx.stroke();
   ctx.restore();
 }
 
@@ -267,283 +273,302 @@ function drawWoodCircleBtn(ctx, cx, cy, r, iconType) {
 
 function drawWoodPillBlank(ctx, x, y, w, h, variant = 'wood', disabled = false) {
   ctx.save();
-  if (disabled) ctx.globalAlpha = 0.62;
   const r = h / 2;
-  // Soft grounded shadow
-  ctx.fillStyle = 'rgba(14, 15, 38, 0.34)';
-  rr(ctx, x, y + 7, w, h, r); ctx.fill();
+  // Soft ambient grounded drop shadow
+  ctx.fillStyle = 'rgba(14, 16, 38, 0.34)';
+  rr(ctx, x + 1, y + 7.5, w - 2, h, r); ctx.fill();
 
   const theme = variant === 'orange'
     ? {
-        rimTop: '#ffd27a', rimBot: '#c75c0e',
-        top: '#ffb64d', mid: '#f08322', bot: '#cc5b0e',
-        groove: 'rgba(112, 42, 4, 0.42)',
-        lip: '#943a05', out: '#421a04',
-        hi: 'rgba(255, 248, 214, 0.56)',
-        grain: 'rgba(155, 66, 10, 0.16)'
+        base: '#9c3f05', baseBot: '#732c03',
+        top: '#ffc863', upper: '#ff9e33', mid: '#ea7518', bot: '#c9560b', bounce: '#ffba52',
+        out: '#4a1e04',
+        spec: 'rgba(255, 252, 226, 0.54)',
+        grain: 'rgba(148, 56, 6, 0.14)',
+        rimBot: 'rgba(255, 224, 150, 0.34)'
       }
     : variant === 'green'
     ? {
-        rimTop: '#9ae29f', rimBot: '#2e7d3b',
-        top: '#71cc7e', mid: '#4ca85a', bot: '#338040',
-        groove: 'rgba(20, 68, 28, 0.38)',
-        lip: '#235e2c', out: '#16381b',
-        hi: 'rgba(232, 255, 234, 0.48)',
-        grain: 'rgba(24, 78, 34, 0.15)'
+        base: '#255c2e', baseBot: '#18401e',
+        top: '#8be092', upper: '#62bf6e', mid: '#459e52', bot: '#2e7c3a', bounce: '#6fc97a',
+        out: '#183b1d',
+        spec: 'rgba(236, 255, 238, 0.48)',
+        grain: 'rgba(22, 74, 30, 0.15)',
+        rimBot: 'rgba(186, 245, 194, 0.28)'
       }
     : disabled
     ? {
-        rimTop: '#9c8573', rimBot: '#5c493c',
-        top: '#8a7362', mid: '#705b4c', bot: '#594639',
-        groove: 'rgba(38, 28, 20, 0.36)',
-        lip: '#44352b', out: '#2d2119',
-        hi: 'rgba(240, 226, 210, 0.28)',
-        grain: 'rgba(42, 30, 22, 0.16)'
+        base: '#4a3d34', baseBot: '#352b24',
+        top: '#968476', upper: '#806e61', mid: '#6b5a4e', bot: '#57473d', bounce: '#7a685b',
+        out: '#332720',
+        spec: 'rgba(246, 236, 224, 0.26)',
+        grain: 'rgba(42, 31, 24, 0.15)',
+        rimBot: 'rgba(218, 204, 190, 0.16)'
       }
     : {
-        // Matches AI-generated round walnut wood buttons & 00_style_reference.jpeg
-        rimTop: '#c98856', rimBot: '#6e3d1e',
-        top: '#b17042', mid: '#8e542e', bot: '#6e3e1f',
-        groove: 'rgba(54, 26, 10, 0.48)',
-        lip: '#4f2912', out: '#361909',
-        hi: 'rgba(255, 226, 184, 0.44)',
-        grain: 'rgba(66, 33, 14, 0.22)'
+        // Warm fairytale sculpted cocoa-walnut cushion matching AI wood buttons & 00_style_reference.jpeg
+        base: '#542c13', baseBot: '#3a1d0b',
+        top: '#c48352', upper: '#a6663a', mid: '#894e28', bot: '#6c3a1b', bounce: '#9a5d34',
+        out: '#381a09',
+        spec: 'rgba(255, 234, 198, 0.42)',
+        grain: 'rgba(58, 28, 11, 0.18)',
+        rimBot: 'rgba(240, 192, 138, 0.24)'
       };
 
-  // Sculpted 3D bottom thickness lip
-  ctx.fillStyle = theme.lip;
-  rr(ctx, x, y + 5, w, h, r); ctx.fill();
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.6; ctx.stroke();
+  // 1) Thick pillowy 3D bottom lip base
+  const baseG = ctx.createLinearGradient(0, y + 4, 0, y + h + 6);
+  baseG.addColorStop(0, theme.base);
+  baseG.addColorStop(1, theme.baseBot);
+  ctx.fillStyle = baseG;
+  rr(ctx, x, y + 5.5, w, h, r); ctx.fill();
+  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5; ctx.stroke();
 
-  // Outer carved bevel ring (mirrors AI circular button outer rim!)
-  const rimG = ctx.createLinearGradient(0, y, 0, y + h);
-  rimG.addColorStop(0, theme.rimTop);
-  rimG.addColorStop(0.5, theme.mid);
-  rimG.addColorStop(1, theme.rimBot);
-  ctx.fillStyle = rimG;
+  // 2) Main sculpted pillow cushion face (smooth 5-stop lighting with warm bottom bounce!)
+  const bodyG = ctx.createLinearGradient(0, y, 0, y + h);
+  bodyG.addColorStop(0.00, theme.top);
+  bodyG.addColorStop(0.24, theme.upper);
+  bodyG.addColorStop(0.62, theme.mid);
+  bodyG.addColorStop(0.88, theme.bot);
+  bodyG.addColorStop(1.00, theme.bounce);
+  ctx.fillStyle = bodyG;
   rr(ctx, x, y, w, h, r); ctx.fill();
 
-  // Recessed carved inner panel face
-  const inset = 6.5;
-  const ir = r - inset;
-  const faceG = ctx.createLinearGradient(0, y + inset, 0, y + h - inset);
-  faceG.addColorStop(0, theme.top);
-  faceG.addColorStop(0.55, theme.mid);
-  faceG.addColorStop(1, theme.bot);
-  ctx.fillStyle = faceG;
-  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir); ctx.fill();
-
-  // Subtle organic woodgrain inside face (horizontal wave lines for seamless 9-slice)
+  // 3) Clipped painterly woodgrain + plush upper specular cushion highlight + soft lower edge bounce
   ctx.save();
-  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir);
+  rr(ctx, x + 2, y + 2, w - 4, h - 4, r - 2);
   ctx.clip();
+
+  // Soft low-contrast wavy horizontal woodgrain (stretches cleanly in 9-slice)
   ctx.strokeStyle = theme.grain;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.2;
   for (let i = 0; i < 4; i++) {
-    const gy = y + inset + 12 + i * 15;
+    const gy = y + 18 + i * 16;
     ctx.beginPath();
-    ctx.moveTo(x, gy);
-    ctx.bezierCurveTo(x + w * 0.33, gy - 2.2, x + w * 0.66, gy + 2.2, x + w, gy);
+    ctx.moveTo(x - 6, gy);
+    ctx.bezierCurveTo(x + w * 0.3, gy - 2.5, x + w * 0.7, gy + 2.5, x + w + 6, gy);
     ctx.stroke();
   }
-  // Soft top glossy band inside face
-  const sheen = ctx.createLinearGradient(0, y + inset, 0, y + inset + 22);
-  sheen.addColorStop(0, 'rgba(255, 244, 220, 0.24)');
-  sheen.addColorStop(1, 'rgba(255, 244, 220, 0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(x + inset, y + inset, w - inset * 2, 22);
-  ctx.restore();
 
-  // Carved inner groove shadow + warm upper lip highlight
-  ctx.strokeStyle = theme.groove; ctx.lineWidth = 2.2;
-  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir); ctx.stroke();
+  // Soft glossy upper cushion pillow sheen (tapers cleanly inward from top rim)
+  const capH = Math.round(h * 0.36);
+  const sheenG = ctx.createLinearGradient(0, y + 3, 0, y + 3 + capH);
+  sheenG.addColorStop(0, theme.spec);
+  sheenG.addColorStop(0.55, 'rgba(255, 248, 232, 0.10)');
+  sheenG.addColorStop(1, 'rgba(255, 248, 232, 0)');
+  ctx.fillStyle = sheenG;
+  rr(ctx, x + 10, y + 4.5, w - 20, capH, capH / 2); ctx.fill();
 
-  ctx.strokeStyle = theme.hi; ctx.lineWidth = 2;
+  // Delicate warm bounce rim along bottom interior curve
+  ctx.strokeStyle = theme.rimBot;
+  ctx.lineWidth = 3;
   rr(ctx, x + 3, y + 3, w - 6, h - 6, r - 3); ctx.stroke();
 
-  // Crisp dark espresso outer outline
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.6;
+  // Subtle top bevel hairline
+  ctx.strokeStyle = 'rgba(255, 246, 224, 0.32)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.85, y + 4);
+  ctx.lineTo(x + w - r * 0.85, y + 4);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4) Crisp dark cocoa outer outline
+  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5;
   rr(ctx, x, y, w, h, r); ctx.stroke();
   ctx.restore();
 }
 
-function drawGalleryGoldCard(ctx, lx, ly, cw, ch) {
+function drawMiteredFrameBase(ctx, lx, ly, cw, ch, m, palette) {
+  const outerR = 16;
+  const innerR = 9;
+
   ctx.save();
-  // Grounded soft shadow
-  ctx.fillStyle = 'rgba(42, 34, 14, 0.34)';
-  rr(ctx, lx + 1.5, ly + 5, cw, ch, 19); ctx.fill();
+  // Soft warm ambient card shadow
+  ctx.fillStyle = palette.shadow;
+  rr(ctx, lx + 1.5, ly + 4.5, cw, ch, outerR); ctx.fill();
 
-  // 1) Outer antique bronze-gold 3D molding lip
-  ctx.fillStyle = '#8f530a';
-  rr(ctx, lx, ly + 2.5, cw, ch, 18); ctx.fill();
+  // Sculpted 3D bottom lip of the picture frame
+  ctx.fillStyle = palette.lip;
+  rr(ctx, lx, ly + 2.5, cw, ch, outerR); ctx.fill();
 
-  // 2) Main sculpted brushed metallic gold frame body
-  const frameG = ctx.createLinearGradient(lx, ly, lx + cw, ly + ch);
-  frameG.addColorStop(0.00, '#fff3ab');
-  frameG.addColorStop(0.18, '#f7c93d');
-  frameG.addColorStop(0.42, '#d48a14');
-  frameG.addColorStop(0.56, '#ffea8a');
-  frameG.addColorStop(0.76, '#e09a1a');
-  frameG.addColorStop(0.92, '#b86d0b');
-  frameG.addColorStop(1.00, '#f5c43c');
-  ctx.fillStyle = frameG;
-  rr(ctx, lx, ly, cw, ch, 18); ctx.fill();
-
-  // Subtle diagonal museum-gold specular ribbon across frame bevel
+  // Clipped 4-sided 45-degree mitered picture frame molding!
   ctx.save();
-  rr(ctx, lx, ly, cw, ch, 18);
+  rr(ctx, lx, ly, cw, ch, outerR);
   ctx.clip();
-  ctx.fillStyle = 'rgba(255, 252, 224, 0.36)';
+
+  // Base fill
+  ctx.fillStyle = palette.left;
+  ctx.fillRect(lx, ly, cw, ch);
+
+  const ix0 = lx + m, iy0 = ly + m, ix1 = lx + cw - m, iy1 = ly + ch - m;
+
+  // Top bevel trapezoid (brightest satin light)
+  const topG = ctx.createLinearGradient(0, ly, 0, iy0);
+  topG.addColorStop(0, palette.topHi);
+  topG.addColorStop(0.5, palette.top);
+  topG.addColorStop(1, palette.topEdge);
+  ctx.fillStyle = topG;
   ctx.beginPath();
-  ctx.moveTo(lx + 18, ly - 10);
-  ctx.lineTo(lx + 52, ly - 10);
-  ctx.lineTo(lx - 10, ly + 68);
-  ctx.lineTo(lx - 10, ly + 36);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(lx, ly); ctx.lineTo(lx + cw, ly); ctx.lineTo(ix1, iy0); ctx.lineTo(ix0, iy0);
+  ctx.closePath(); ctx.fill();
+
+  // Left bevel trapezoid
+  const leftG = ctx.createLinearGradient(lx, 0, ix0, 0);
+  leftG.addColorStop(0, palette.leftHi);
+  leftG.addColorStop(0.55, palette.left);
+  leftG.addColorStop(1, palette.leftEdge);
+  ctx.fillStyle = leftG;
   ctx.beginPath();
-  ctx.moveTo(lx + cw - 12, ly + ch - 60);
-  ctx.lineTo(lx + cw + 10, ly + ch - 38);
-  ctx.lineTo(lx + cw - 42, ly + ch + 10);
-  ctx.lineTo(lx + cw - 66, ly + ch + 10);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(lx, ly); ctx.lineTo(ix0, iy0); ctx.lineTo(ix0, iy1); ctx.lineTo(lx, ly + ch);
+  ctx.closePath(); ctx.fill();
+
+  // Right bevel trapezoid
+  const rightG = ctx.createLinearGradient(ix1, 0, lx + cw, 0);
+  rightG.addColorStop(0, palette.rightEdge);
+  rightG.addColorStop(0.45, palette.right);
+  rightG.addColorStop(1, palette.rightLo);
+  ctx.fillStyle = rightG;
+  ctx.beginPath();
+  ctx.moveTo(lx + cw, ly); ctx.lineTo(lx + cw, ly + ch); ctx.lineTo(ix1, iy1); ctx.lineTo(ix1, iy0);
+  ctx.closePath(); ctx.fill();
+
+  // Bottom bevel trapezoid (deepest warm shadow)
+  const botG = ctx.createLinearGradient(0, iy1, 0, ly + ch);
+  botG.addColorStop(0, palette.botEdge);
+  botG.addColorStop(0.5, palette.bot);
+  botG.addColorStop(1, palette.botLo);
+  ctx.fillStyle = botG;
+  ctx.beginPath();
+  ctx.moveTo(lx, ly + ch); ctx.lineTo(ix0, iy1); ctx.lineTo(ix1, iy1); ctx.lineTo(lx + cw, ly + ch);
+  ctx.closePath(); ctx.fill();
+
+  // Delicate miter joint seams at the 4 corners
+  ctx.strokeStyle = palette.miterSeam;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(lx + 4, ly + 4); ctx.lineTo(ix0, iy0);
+  ctx.moveTo(lx + cw - 4, ly + 4); ctx.lineTo(ix1, iy0);
+  ctx.moveTo(lx + 4, ly + ch - 4); ctx.lineTo(ix0, iy1);
+  ctx.moveTo(lx + cw - 4, ly + ch - 4); ctx.lineTo(ix1, iy1);
+  ctx.stroke();
+
+  // Optional diagonal satin sheen for gold frame
+  if (palette.sheen) {
+    ctx.fillStyle = palette.sheen;
+    ctx.beginPath();
+    ctx.moveTo(lx + 14, ly - 8);
+    ctx.lineTo(lx + 44, ly - 8);
+    ctx.lineTo(lx - 8, ly + 56);
+    ctx.lineTo(lx - 8, ly + 28);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(lx + cw - 12, ly + ch - 52);
+    ctx.lineTo(lx + cw + 8, ly + ch - 32);
+    ctx.lineTo(lx + cw - 34, ly + ch + 8);
+    ctx.lineTo(lx + cw - 54, ly + ch + 8);
+    ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
 
-  // Raised champagne-gold top/left bevel highlight & deep bronze outer contour
-  ctx.strokeStyle = 'rgba(255, 250, 212, 0.82)';
-  ctx.lineWidth = 2.4;
-  rr(ctx, lx + 3, ly + 3, cw - 6, ch - 6, 15.5); ctx.stroke();
+  // Soft highlight ridge along top/left molding & clean outer silhouette
+  ctx.strokeStyle = palette.outerHi;
+  ctx.lineWidth = 1.8;
+  rr(ctx, lx + 2.2, ly + 2.2, cw - 4.4, ch - 4.4, outerR - 2); ctx.stroke();
+  ctx.strokeStyle = palette.outline;
+  ctx.lineWidth = 2.6;
+  rr(ctx, lx, ly, cw, ch, outerR); ctx.stroke();
 
-  ctx.strokeStyle = '#5c3208';
-  ctx.lineWidth = 3.2;
-  rr(ctx, lx, ly, cw, ch, 18); ctx.stroke();
+  // Inner rabbet shadow + warm museum ivory mat
+  ctx.fillStyle = palette.rabbet;
+  rr(ctx, ix0 - 1.2, iy0 - 1.2, cw - (m - 1.2) * 2, ch - (m - 1.2) * 2, innerR + 1); ctx.fill();
 
-  // 3) Inner recessed gilded fillet & warm cream gallery mat
-  const m = 8.5;
-  ctx.fillStyle = '#995c0d';
-  rr(ctx, lx + m - 1.2, ly + m - 1.2, cw - (m - 1.2) * 2, ch - (m - 1.2) * 2, 12); ctx.fill();
-
-  const matG = ctx.createLinearGradient(0, ly + m, 0, ly + ch - m);
-  matG.addColorStop(0, '#fffaf0');
-  matG.addColorStop(0.76, '#fff4d6');
-  matG.addColorStop(1, '#f7dfa0');
+  const matG = ctx.createLinearGradient(0, iy0, 0, iy1);
+  matG.addColorStop(0, palette.matTop);
+  matG.addColorStop(0.76, palette.matMid);
+  matG.addColorStop(1, palette.matBot);
   ctx.fillStyle = matG;
-  rr(ctx, lx + m, ly + m, cw - m * 2, ch - m * 2, 10.5); ctx.fill();
+  rr(ctx, ix0, iy0, cw - m * 2, ch - m * 2, innerR); ctx.fill();
 
-  // 4) Recessed sage-green painting canvas window with thin inner gold lip
-  const wx = lx + 12;
-  const wy = ly + 12;
-  const ww = cw - 24;
-  const wh = ch - 45;
-  ctx.fillStyle = '#d99c26';
-  rr(ctx, wx - 1.5, wy - 1.5, ww + 3, wh + 3, 9.5); ctx.fill();
-  const feltG = ctx.createLinearGradient(0, wy, 0, wy + wh);
-  feltG.addColorStop(0, '#8ba16e');
-  feltG.addColorStop(1, '#9db280');
-  ctx.fillStyle = feltG;
-  rr(ctx, wx, wy, ww, wh, 8); ctx.fill();
-  // Soft top inner shadow inside art window
-  ctx.strokeStyle = 'rgba(54, 72, 34, 0.34)';
-  ctx.lineWidth = 2;
-  rr(ctx, wx + 1, wy + 1, ww - 2, wh - 2, 7.5); ctx.stroke();
-
-  // 5) Ornate golden corner filigree clasps & pearl rivets on all 4 corners
-  const corners = [
-    [lx + 8, ly + 8, 1, 1],
-    [lx + cw - 8, ly + 8, -1, 1],
-    [lx + 8, ly + ch - 8, 1, -1],
-    [lx + cw - 8, ly + ch - 8, -1, -1]
-  ];
-  for (const [cx, cy, sx, sy] of corners) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(sx, sy);
-    // Embossed gold corner L-flourish bracket
-    ctx.fillStyle = '#ffe98c';
-    ctx.strokeStyle = '#6e3c07';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-4.5, 11);
-    ctx.quadraticCurveTo(-5, -5, 11, -4.5);
-    ctx.quadraticCurveTo(5, -1, 2, 2);
-    ctx.quadraticCurveTo(-1, 5, -4.5, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Bright gold corner pearl stud
-    ctx.fillStyle = '#fff5bd';
-    ctx.beginPath();
-    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+  // Optional fine inner beading hairline inside mat
+  if (palette.innerBead) {
+    ctx.strokeStyle = palette.innerBead;
+    ctx.lineWidth = 1.4;
+    rr(ctx, ix0 + 1.5, iy0 + 1.5, cw - m * 2 - 3, ch - m * 2 - 3, innerR - 1); ctx.stroke();
   }
 
-  // 6) Tiny royal golden diamond crest centered on top frame molding
-  const topCx = lx + cw / 2;
-  const topCy = ly + 3.5;
-  ctx.save();
-  ctx.fillStyle = '#fff1a6';
-  ctx.strokeStyle = '#6e3c07';
+  // Recessed sage-green canvas painting window
+  const wx = lx + 13;
+  const wy = ly + 13;
+  const ww = cw - 26;
+  const wh = ch - 47;
+  if (palette.wellTrim) {
+    ctx.fillStyle = palette.wellTrim;
+    rr(ctx, wx - 1.4, wy - 1.4, ww + 2.8, wh + 2.8, 8.5); ctx.fill();
+  }
+  const feltG = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  feltG.addColorStop(0, '#89a06e');
+  feltG.addColorStop(1, '#9ab07f');
+  ctx.fillStyle = feltG;
+  rr(ctx, wx, wy, ww, wh, 7.5); ctx.fill();
+  // Soft interior recessed rim shadow
+  ctx.strokeStyle = 'rgba(54, 72, 34, 0.28)';
   ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(topCx, topCy - 5.5);
-  ctx.lineTo(topCx + 8.5, topCy);
-  ctx.lineTo(topCx, topCy + 5.5);
-  ctx.lineTo(topCx - 8.5, topCy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(topCx - 1.5, topCy - 1, 1.5, 0, Math.PI * 2);
-  ctx.fill();
+  rr(ctx, wx + 0.9, wy + 0.9, ww - 1.8, wh - 1.8, 7); ctx.stroke();
   ctx.restore();
+}
 
-  // 7) Subtle decorative gilded accents on bottom nameplate strip
-  const nameY = ly + ch - 19;
-  ctx.fillStyle = '#d18e1d';
-  for (const dx of [lx + 18, lx + cw - 18]) {
+function drawGalleryGoldCard(ctx, lx, ly, cw, ch) {
+  // Refined boutique antique champagne-gold mitered picture frame
+  drawMiteredFrameBase(ctx, lx, ly, cw, ch, 8.5, {
+    shadow: 'rgba(42, 30, 10, 0.34)',
+    lip: '#945c10',
+    outline: '#693d0b',
+    outerHi: 'rgba(255, 250, 218, 0.78)',
+    topHi: '#fff5c4', top: '#f5cc58', topEdge: '#d99e26',
+    leftHi: '#fbe28c', left: '#e8b53e', leftEdge: '#c48619',
+    rightEdge: '#d89b24', right: '#be7f15', rightLo: '#9e620c',
+    botEdge: '#b87812', bot: '#9f640d', botLo: '#7f4c08',
+    miterSeam: 'rgba(116, 66, 8, 0.36)',
+    sheen: 'rgba(255, 253, 232, 0.34)',
+    rabbet: '#a66b14',
+    matTop: '#fffcf3', matMid: '#fff6de', matBot: '#fae5ad',
+    innerBead: 'rgba(218, 160, 44, 0.55)',
+    wellTrim: '#deb042'
+  });
+
+  // Delicate subtle gilded corner pearl dots (tasteful, crisp at small scale)
+  ctx.save();
+  const pts = [[lx + 5, ly + 5], [lx + cw - 5, ly + 5], [lx + 5, ly + ch - 5], [lx + cw - 5, ly + ch - 5]];
+  for (const [px, py] of pts) {
+    ctx.fillStyle = '#fff3b8';
+    ctx.strokeStyle = 'rgba(120, 68, 10, 0.55)';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(dx, nameY - 2.6);
-    ctx.lineTo(dx + 2.6, nameY);
-    ctx.lineTo(dx, nameY + 2.6);
-    ctx.lineTo(dx - 2.6, nameY);
-    ctx.closePath();
+    ctx.arc(px, py, 2.2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
   ctx.restore();
 }
 
 function drawGalleryClearedWoodCard(ctx, lx, ly, cw, ch) {
-  ctx.save();
-  // Grounded soft shadow
-  ctx.fillStyle = 'rgba(42, 54, 24, 0.26)';
-  rr(ctx, lx + 1, ly + 4, cw, ch, 17); ctx.fill();
-
-  // Natural warm light-oak wooden frame (zero gold/yellow so gold frame stands out!)
-  const woodG = ctx.createLinearGradient(0, ly, 0, ly + ch);
-  woodG.addColorStop(0, '#c6996b');
-  woodG.addColorStop(1, '#9d6f45');
-  ctx.fillStyle = woodG;
-  rr(ctx, lx, ly, cw, ch, 17); ctx.fill();
-  ctx.strokeStyle = '#5c381c';
-  ctx.lineWidth = 2.6;
-  rr(ctx, lx, ly, cw, ch, 17); ctx.stroke();
-
-  // Warm cream parchment inner card
-  const m = 5.5;
-  ctx.fillStyle = '#fcf4e5';
-  rr(ctx, lx + m, ly + m, cw - m * 2, ch - m * 2, 12.5); ctx.fill();
-
-  // Recessed sage-green canvas window
-  ctx.fillStyle = '#92a676';
-  rr(ctx, lx + 11, ly + 11, cw - 22, ch - 43, 9); ctx.fill();
-  ctx.strokeStyle = 'rgba(72, 92, 50, 0.25)';
-  ctx.lineWidth = 1.6;
-  rr(ctx, lx + 11.5, ly + 11.5, cw - 23, ch - 44, 8.5); ctx.stroke();
-  ctx.restore();
+  // Calm warm light-maple mitered gallery card (cleanly contrasts with champagne gold!)
+  drawMiteredFrameBase(ctx, lx, ly, cw, ch, 6.5, {
+    shadow: 'rgba(38, 46, 22, 0.26)',
+    lip: '#855c37',
+    outline: '#634022',
+    outerHi: 'rgba(255, 240, 216, 0.45)',
+    topHi: '#e3c59e', top: '#cfa87c', topEdge: '#b48a5e',
+    leftHi: '#d8b78f', left: '#c29a6e', leftEdge: '#a77e54',
+    rightEdge: '#b38a5f', right: '#9f754c', rightLo: '#875f39',
+    botEdge: '#9c7249', bot: '#896039', botLo: '#704b2a',
+    miterSeam: 'rgba(90, 56, 26, 0.24)',
+    sheen: null,
+    rabbet: '#99724c',
+    matTop: '#fdf8ee', matMid: '#fbf2e0', matBot: '#f3e4c9',
+    innerBead: null,
+    wellTrim: null
+  });
 }
 
 function drawDomino3D(ctx, x, y, size, type) {
@@ -743,6 +768,12 @@ async function build() {
   ctx.restore();
   reg('progress_bar_fill', 1220, 320, 342, 40, 'bar', [16, 16, 16, 16]);
 
+  try {
+    const f = new FontFace('ChillRoundSheet', 'url(/game_font.ttf)');
+    await f.load();
+    document.fonts.add(f);
+  } catch (e) {}
+
   const loadAi = (name) => new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -877,20 +908,35 @@ async function build() {
   drawGalleryClearedWoodCard(ctx, 1094, 812, 140, 152);
   reg('card_level_cleared', 1089, 807, 152, 166, 'card');
 
-  const lvCards = [
-    ['card_level_next', '#fff3dc', '#ff8e24', 4],
-    ['card_level_locked', '#eae0cd', '#85603e', 2.5]
-  ];
-  lvCards.forEach(([name, bgCol, brCol, lw], idx) => {
-    const i = idx + 1;
-    const lx = 1094 + i * 166, ly = 812, cw = 140, ch = 152;
+  // Next playable card: warm soft cream-apricot framed card with gentle glowing border
+  {
+    const lx = 1094 + 166, ly = 812, cw = 140, ch = 152;
     ctx.save();
-    ctx.fillStyle = 'rgba(42, 54, 24, 0.25)'; rr(ctx, lx + 1, ly + 4, cw, ch, 18); ctx.fill();
-    ctx.fillStyle = bgCol; rr(ctx, lx, ly, cw, ch, 18); ctx.fill();
-    ctx.strokeStyle = brCol; ctx.lineWidth = lw; rr(ctx, lx + 1, ly + 1, cw - 2, ch - 2, 17); ctx.stroke();
+    ctx.fillStyle = 'rgba(42, 54, 24, 0.26)'; rr(ctx, lx + 1.5, ly + 4.5, cw, ch, 16); ctx.fill();
+    ctx.fillStyle = '#c46312'; rr(ctx, lx, ly + 2.5, cw, ch, 16); ctx.fill();
+    const ng = ctx.createLinearGradient(0, ly, 0, ly + ch);
+    ng.addColorStop(0, '#ffba5c'); ng.addColorStop(1, '#e87f20');
+    ctx.fillStyle = ng; rr(ctx, lx, ly, cw, ch, 16); ctx.fill();
+    ctx.strokeStyle = '#7d3a08'; ctx.lineWidth = 2.4; rr(ctx, lx, ly, cw, ch, 16); ctx.stroke();
+    const mg = ctx.createLinearGradient(0, ly + 6, 0, ly + ch - 6);
+    mg.addColorStop(0, '#fffaf0'); mg.addColorStop(1, '#ffefd4');
+    ctx.fillStyle = mg; rr(ctx, lx + 5.5, ly + 5.5, cw - 11, ch - 11, 11.5); ctx.fill();
     ctx.restore();
-    reg(name, lx - 5, ly - 5, cw + 12, ch + 14, 'card');
-  });
+    reg('card_level_next', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
+  }
+  // Locked card: calm soft warm linen card
+  {
+    const lx = 1094 + 332, ly = 812, cw = 140, ch = 152;
+    ctx.save();
+    ctx.fillStyle = 'rgba(42, 54, 24, 0.20)'; rr(ctx, lx + 1, ly + 3.5, cw, ch, 16); ctx.fill();
+    const lg = ctx.createLinearGradient(0, ly, 0, ly + ch);
+    lg.addColorStop(0, '#efe6d5'); lg.addColorStop(1, '#e2d6bf');
+    ctx.fillStyle = lg; rr(ctx, lx, ly, cw, ch, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 252, 244, 0.65)'; ctx.lineWidth = 2; rr(ctx, lx + 2.5, ly + 2.5, cw - 5, ch - 5, 13.5); ctx.stroke();
+    ctx.strokeStyle = '#9c8364'; ctx.lineWidth = 2.2; rr(ctx, lx, ly, cw, ch, 16); ctx.stroke();
+    ctx.restore();
+    reg('card_level_locked', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
+  }
 
   // === ROW 6 (y=1010..1160): Standing Dominoes, Push Tokens & Recessed Cell ===
   const doms = [
@@ -987,6 +1033,16 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(HTML);
+    return;
+  }
+  if (req.method === 'GET' && req.url === '/game_font.ttf') {
+    const fp = path.join(ROOT, 'minigame', 'assets', 'game_font.ttf');
+    if (fs.existsSync(fp)) {
+      res.writeHead(200, { 'Content-Type': 'font/ttf' });
+      res.end(fs.readFileSync(fp));
+    } else {
+      res.writeHead(404); res.end('Not Found');
+    }
     return;
   }
   if (req.method === 'GET' && req.url && req.url.startsWith('/ai-sprites/')) {

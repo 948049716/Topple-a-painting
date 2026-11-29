@@ -285,6 +285,24 @@ export class WebPreviewAdapter {
     });
   }
 
+  /**
+   * Load bundled subset TrueType font into browser Document.fonts.
+   * @param {string} relPath
+   * @returns {Promise<string | null>}
+   */
+  async loadFont(relPath) {
+    try {
+      if (typeof FontFace === 'undefined' || !document.fonts) return null;
+      const family = 'GameRoundedUI';
+      const face = new FontFace(family, `url("${this.baseUrl + relPath}")`);
+      const loaded = await face.load();
+      /** @type {any} */ (document.fonts).add(loaded);
+      return family;
+    } catch {
+      return null;
+    }
+  }
+
   /** @returns {number | null} */
   getLaunchLevelId() {
     try {
