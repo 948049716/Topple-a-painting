@@ -3,10 +3,19 @@
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 
 export const GAME_TITLE = '推倒一幅画';
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '1.1.0';
 export const SAVE_VERSION = 1;
 export const SAVE_KEY_MAIN = 'tdyfh_save_v1_main';
 export const SAVE_KEY_BAK = 'tdyfh_save_v1_bak';
+
+/** Ordered level pack JSON files loaded sequentially at boot. */
+export const LEVEL_PACK_FILES = [
+  'levels/levels_001_020.json',
+  'levels/levels_021_050.json'
+];
+
+/** Paintings per graduation collage milestone poster (docs/02 §7.2: every 20 levels). */
+export const COLLAGE_MILESTONE_STEP = 20;
 
 /** @type {readonly Dir[]} */
 export const DIRS = ['^', '>', 'v', '<'];

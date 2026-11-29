@@ -37,6 +37,7 @@ let scrollOffset = 0;
 let viewW = 308;
 let viewH = 310;
 let viewDpr = 2;
+let totalLevels = 50;
 
 /**
  * @typedef {{ nickname: string; avatarUrl: string; clearedCount: number; goldFrames: number; bestChain: number }} FriendRow
@@ -228,9 +229,9 @@ function drawFriends() {
       ctx.fillText(`×${row.bestChain} 连`, viewW - 12, y + 16);
       ctx.fillStyle = '#8a7660';
       ctx.font = `10px ${FONT_STACK}`;
-      ctx.fillText(`${row.clearedCount}/20 画`, viewW - 12, y + 32);
+      ctx.fillText(`${row.clearedCount}/${totalLevels} 画`, viewW - 12, y + 32);
     } else {
-      ctx.fillText(`${row.clearedCount}/20 画`, viewW - 12, y + 16);
+      ctx.fillText(`${row.clearedCount}/${totalLevels} 画`, viewW - 12, y + 16);
       ctx.fillStyle = '#c48f11';
       ctx.font = `10px ${FONT_STACK}`;
       const metric = `${row.goldFrames} · ×${row.bestChain}连`;
@@ -274,6 +275,7 @@ if (typeof wx !== 'undefined' && wx.onMessage) {
       if (typeof msg.width === 'number') viewW = msg.width;
       if (typeof msg.height === 'number') viewH = msg.height;
       if (typeof msg.dpr === 'number') viewDpr = msg.dpr;
+      if (typeof msg.totalLevels === 'number' && msg.totalLevels > 0) totalLevels = msg.totalLevels;
       scrollOffset = 0;
       fetchAndDrawFriends();
     } else if (msg.type === 'SCROLL' && typeof msg.deltaY === 'number') {

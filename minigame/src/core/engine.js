@@ -54,6 +54,14 @@ export class GameEngine {
     this.activeHint = null;
     this.levelStartTs = 0;
 
+    // Reconcile unlock progress when expanding total levels (e.g. v1.0 20-level save -> v1.1 50 levels)
+    while (
+      this.save.data.highestUnlockedLevel < this.levels.length &&
+      this.save.data.clearedLevels[this.save.data.highestUnlockedLevel]
+    ) {
+      this.save.data.highestUnlockedLevel++;
+    }
+
     const initialId = Math.min(this.save.data.currentLevelId, this.levels.length);
     this.loadLevelById(Math.max(1, initialId), false);
   }

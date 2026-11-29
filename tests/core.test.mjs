@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CELL_GAP_PX,
+  LEVEL_PACK_FILES,
   MAX_CELL_PX,
   MIN_CELL_PX,
   SAVE_KEY_BAK,
@@ -16,9 +17,12 @@ import { evaluateHint } from '../minigame/src/core/hint.js';
 import { buildCloudKVData, buildLeaderboard, computeProgressScore } from '../minigame/src/core/leaderboard.js';
 import { SaveManager } from '../minigame/src/core/save.js';
 import { compileLevel, countStanding, simulatePush } from '../minigame/src/core/simulator.js';
+import { applyD4, auditLevelPackDedup, checkCandidateAgainstCorpus, computeLevelFingerprint } from '../tools/lib/level-dedup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LEVELS = JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame/levels/levels_001_020.json'), 'utf8'));
+const LEVELS = LEVEL_PACK_FILES.flatMap(rel =>
+  JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame', rel), 'utf8'))
+);
 
 function memStorage() {
   const map = new Map();
@@ -199,15 +203,16 @@ test('SaveManager: dual-backup CRC32 recovers seamlessly when main save is corru
   assert.ok(st.readStorage(SAVE_KEY_BAK));
 });
 
-test('Full 20-level playthrough unlocks all 3 skins (5/12/18 gold frames), collage flag & respects ad protection', () => {
+test('Full 50-level playthrough unlocks all 3 skins (5/12/18 gold frames), collage flag & respects ad protection', () => {
   const { engine, save } = makeEngine();
+  assert.equal(LEVELS.length, 50);
   // Ad rescue strictly blocked on Lv.1-3
   assert.equal(engine.canOfferExtraPush(), false);
 
   let allClearedFired = false;
   engine.onEvent(e => { if (e.type === 'LEVEL_WON' && e.isAllCleared) allClearedFired = true; });
 
-  for (let id = 1; id <= 20; id++) {
+  for (let id = 1; id <= LEVELS.length; id++) {
     assert.equal(engine.loadLevelById(id), true);
     assert.equal(engine.canOfferExtraPush(), id > 3);
     const lv = engine.currentLevel();
@@ -219,8 +224,8 @@ test('Full 20-level playthrough unlocks all 3 skins (5/12/18 gold frames), colla
     assert.equal(countStanding(lv.present, engine.fallen), 0);
   }
 
-  assert.equal(save.countCleared(), 20);
-  assert.equal(save.countGoldFrames(), 20);
+  assert.equal(save.countCleared(), 50);
+  assert.equal(save.countGoldFrames(), 50);
   assert.equal(save.data.unlockedSkins.length, 4); // default + 3 unlockable skins
   assert.equal(allClearedFired, true);
 });
@@ -247,8 +252,8 @@ test('Leaderboard: climbs rank live on level clears and sorts both progress and 
   assert.equal(afterLv1Chain.myEntry.bestChain, 22);
   assert.equal(afterLv1Chain.myEntry.rank, 10);
 
-  // Clear all 20 levels perfectly -> reaches #1 on both tabs
-  for (let id = 2; id <= 20; id++) {
+  // Clear all 50 levels perfectly -> reaches #1 on both tabs
+  for (let id = 2; id <= LEVELS.length; id++) {
     engine.loadLevelById(id);
     const lv = engine.currentLevel();
     for (const [y, x, d] of lv.def.sol) {
@@ -262,7 +267,7 @@ test('Leaderboard: climbs rank live on level clears and sorts both progress and 
 
   const topChain = buildLeaderboard(save, 'chain');
   assert.equal(topChain.myEntry.rank, 1);
-  assert.equal(topChain.myEntry.bestChain, 74);
+  assert.equal(topChain.myEntry.bestChain, 95);
 });
 
 test('Leaderboard: buildCloudKVData outputs valid WeChat setUserCloudStorage KVDataList', () => {
@@ -584,7 +589,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
   }
 });
 
-test('Hint: turn domino hint direction always matches the arrow tile direction across all 20 levels and mismatched sol entries', () => {
+test('Hint: turn domino hint direction always matches the arrow tile direction across all 50 levels and mismatched sol entries', () => {
   const { engine } = makeEngine();
 
   // 1) Every level's sol & live hint must match turn domino fixed arrow directions
@@ -598,6 +603,7 @@ test('Hint: turn domino hint direction always matches the arrow tile direction a
       if (tp && tp !== '.' && tp !== '+') {
         assert.equal(dir, tp, `Lv.${def.levelId} sol[${step}] dir must match turn domino "${tp}"`);
       }
+      if (engine.hintsLeft <= 0) engine.grantExtraHints();
       assert.equal(engine.requestHint(), 'SHOWN');
       assert.deepEqual(engine.activeHint, { y, x, dir });
       assert.equal(engine.pushCell(cellIdx, dir), true);
@@ -629,6 +635,162 @@ test('Hint: turn domino hint direction always matches the arrow tile direction a
   });
   const hint = evaluateHint(synthetic, new Uint8Array(9), 0, 3);
   assert.deepEqual(hint, { ok: true, y: 1, x: 1, dir: '^' });
+});
+
+test('Upgrade save reconciliation: clearing Lv.20 in v1.0 automatically unlocks Lv.21 on 50-level boot', () => {
+  const st = memStorage();
+  const sm = new SaveManager(st);
+  sm.load();
+  for (let id = 1; id <= 20; id++) {
+    sm.data.clearedLevels[id] = { bestChain: 20, perfect: true, bestPushes: 2 };
+  }
+  sm.data.highestUnlockedLevel = 20;
+  sm.data.currentLevelId = 20;
+  sm.save();
+
+  const smReload = new SaveManager(st);
+  smReload.load();
+  const engine = new GameEngine(LEVELS, smReload);
+  assert.equal(engine.save.data.highestUnlockedLevel, 21);
+  assert.equal(engine.isLevelUnlocked(21), true);
+  assert.equal(engine.isLevelUnlocked(22), false);
+});
+
+test('Gallery vertical scroll: auto-scrolls to current uncleared progress and 回到进度 snaps back after scrolling away', async () => {
+  const prevWx = globalThis.wx;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const storage = new Map();
+
+  // Pre-seed save at Lv.35 progress so auto-scroll must scroll past top viewport
+  const seedSave = new SaveManager({
+    readStorage: k => storage.get(k) || null,
+    writeStorage: (k, v) => storage.set(k, v)
+  });
+  seedSave.load();
+  for (let id = 1; id <= 34; id++) {
+    seedSave.data.clearedLevels[id] = { bestChain: 30, perfect: true, bestPushes: 2 };
+  }
+  seedSave.data.highestUnlockedLevel = 35;
+  seedSave.data.currentLevelId = 35;
+  seedSave.save();
+
+  const makeNoopCtx = () => ({
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, ellipse() {},
+    fill() {}, stroke() {}, clip() {}, fillRect() {}, strokeRect() {}, fillText() {}, strokeText() {},
+    drawImage() {}, setLineDash() {}, measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'alphabetic',
+    globalAlpha: 1, lineCap: 'butt', lineJoin: 'miter'
+  });
+
+  try {
+    globalThis.requestAnimationFrame = () => 1;
+    globalThis.wx = {
+      createCanvas: () => ({ width: 390, height: 844, getContext: () => makeNoopCtx() }),
+      createImage: () => ({ width: 1600, height: 1360, src: '' }),
+      getWindowInfo: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, width: 390, height: 763 } }),
+      getSystemInfoSync: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3 }),
+      getMenuButtonBoundingClientRect: () => ({ left: 296, top: 51, right: 383, bottom: 83, width: 87, height: 32 }),
+      getFileSystemManager: () => ({
+        readFileSync: (relPath, enc) => fs.readFileSync(path.join(ROOT, 'minigame', relPath.replace(/^\.?\//, '')), enc)
+      }),
+      getStorageSync: k => storage.get(k) || '',
+      setStorageSync: (k, v) => storage.set(k, v),
+      onTouchStart() {}, onTouchMove() {}, onTouchEnd() {}, onTouchCancel() {},
+      onHide() {}, onShow() {}, showShareMenu() {}, onShareAppMessage() {}, onShareTimeline() {},
+      vibrateShort() {}, setInnerAudioOption() {}, createInnerAudioContext: () => ({ play() {}, pause() {}, destroy() {}, onError() {} }),
+      createWebAudioContext: () => null, reportEvent() {}
+    };
+
+    const { WxMiniGameAdapter } = await import('../minigame/src/platform/wx-adapter.js');
+    const { bootstrap } = await import('../minigame/src/main.js');
+    const app = await bootstrap(new WxMiniGameAdapter());
+
+    assert.equal(app.engine.levels.length, 50);
+    app.renderer.screen = 'select';
+    app.renderer.render(100, 0.016);
+
+    // Must auto-scroll down to Lv.35 progress and expose 回到进度 button
+    assert.ok(app.renderer.galleryMaxScrollY > 200, '50-level gallery must be vertically scrollable');
+    assert.ok(app.renderer.galleryScrollY > 100, 'Gallery must auto-scroll to Lv.35 progress on boot');
+    assert.equal(app.renderer.isGalleryProgressVisible(), true);
+    const backBtn = app.renderer.hitBoxes.find(b => b.id === 'scroll_to_progress');
+    assert.ok(backBtn, 'Gallery must render a clickable 回到进度 button');
+
+    // Scroll back to top (Lv.1), verify progress is out of view, then snap back via scrollGalleryToProgress
+    app.renderer.scrollGallery(-9999);
+    assert.equal(app.renderer.galleryScrollY, 0);
+    assert.equal(app.renderer.isGalleryProgressVisible(), false);
+
+    app.renderer.scrollGalleryToProgress();
+    assert.equal(app.renderer.isGalleryProgressVisible(), true);
+    assert.ok(app.renderer.galleryScrollY > 100);
+
+    // Verify 3 collage sets (1~20 unlocked, 21~40 & 41~50 locked at Lv.35)
+    const sets = app.renderer.getCollageSets();
+    assert.equal(sets.length, 3);
+    assert.equal(sets[0].unlocked, true);
+    assert.equal(sets[1].unlocked, false);
+    assert.equal(sets[2].unlocked, false);
+    app.renderer.openCollage();
+    assert.equal(app.renderer.collagePageIndex, 0);
+    app.renderer.render(200, 0.016);
+    app.renderer.renderCollageExportCanvas();
+  } finally {
+    globalThis.wx = prevWx;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
+test('Level deduplication & rotation gate catches name, D4 art/layout/sol duplicates, fuzzy similarity, and theme/color repeats', () => {
+  // 1) All 50 production levels pass cleanly
+  const prod = auditLevelPackDedup(LEVELS, { rotationEnforceFromId: 21 });
+  assert.equal(prod.ok, true, `Production pack failed dedup: ${prod.errors.join('; ')}`);
+
+  const baseCorpus = LEVELS.slice(0, 20).map(computeLevelFingerprint);
+
+  // 2) Duplicate name rejected
+  const dupName = checkCandidateAgainstCorpus({ ...LEVELS[20], name: '小花' }, baseCorpus);
+  assert.equal(dupName.ok, false);
+  assert.ok(dupName.errors.some(e => e.includes('画名重复')));
+
+  // 3) Rotated + mirrored + translated art rejected (D4 + translation invariance)
+  const lv2 = LEVELS[1];
+  const rotMirror = applyD4(lv2.art.length, lv2.art[0].length, lv2.art, lv2.types, lv2.sol, true, 1);
+  const paddedArt = ['.' + '.'.repeat(rotMirror.W), ...rotMirror.art.map(r => '.' + r)];
+  const paddedTypes = [' ' + ' '.repeat(rotMirror.W), ...rotMirror.types.map(r => ' ' + r)];
+  const shiftedSol = /** @type {[number, number, string][]} */ (rotMirror.sol.map(([y, x, d]) => [y + 1, x + 1, d]));
+  const dupD4 = checkCandidateAgainstCorpus({
+    levelId: 99, name: '翻转爱心', theme: '植物', art: paddedArt, types: paddedTypes, sol: shiftedSol
+  }, baseCorpus);
+  assert.equal(dupD4.ok, false);
+  assert.ok(dupD4.errors.some(e => e.includes('画面完全重复')));
+  assert.ok(dupD4.errors.some(e => e.includes('牌型布局指纹重复')));
+  assert.ok(dupD4.errors.some(e => e.includes('结构指纹重复')));
+
+  // 4) Near-duplicate art (1 pixel edited from Lv.10) rejected by silhouette/color similarity threshold
+  const lv10 = LEVELS[9];
+  const tweakedArt = lv10.art.map((r, y) => (y === 0 ? r.replace('R', '.') : r));
+  const fuzzyDup = checkCandidateAgainstCorpus({
+    levelId: 99, name: '相似气球', theme: '日常', art: tweakedArt
+  }, baseCorpus);
+  assert.equal(fuzzyDup.ok, false);
+  assert.ok(fuzzyDup.errors.some(e => e.includes('相似度超限')));
+
+  // 5) Theme 3-window & adjacent dominant color rotation violations rejected
+  const rotCorpus = LEVELS.slice(0, 22).map(computeLevelFingerprint); // Lv.21 植物(R), Lv.22 日常(C)
+  const badTheme = checkCandidateAgainstCorpus({
+    levelId: 23, name: '测试花盆', theme: '植物', art: LEVELS[25].art // same theme as Lv.21 within 3-level window
+  }, rotCorpus, { checkRotation: true });
+  assert.equal(badTheme.ok, false);
+  assert.ok(badTheme.errors.some(e => e.includes('题材轮换违规')));
+
+  const badColor = checkCandidateAgainstCorpus({
+    levelId: 23, name: '测试奶油', theme: '天象', art: ['CCCC', 'CCCC', 'CCWW', 'CCCC'] // same dominant C as Lv.22
+  }, rotCorpus, { checkRotation: true });
+  assert.equal(badColor.ok, false);
+  assert.ok(badColor.errors.some(e => e.includes('主色调连排违规')));
 });
 
 

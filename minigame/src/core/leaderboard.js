@@ -10,14 +10,14 @@
  * @type {Omit<LeaderboardEntry, 'rank'>[]}
  */
 export const MASTER_BENCHMARKS = [
-  { id: 'bot_01', name: '云端骨牌王', avatarColor: '#f2b705', avatarLabel: '云', clearedCount: 20, goldFrames: 20, bestChain: 74 },
-  { id: 'bot_02', name: '彩虹连击手', avatarColor: '#4ea3f5', avatarLabel: '彩', clearedCount: 20, goldFrames: 18, bestChain: 74 },
-  { id: 'bot_03', name: '像素织梦师', avatarColor: '#a663cc', avatarLabel: '梦', clearedCount: 18, goldFrames: 15, bestChain: 54 },
-  { id: 'bot_04', name: '绿呢匠人', avatarColor: '#42b874', avatarLabel: '匠', clearedCount: 15, goldFrames: 12, bestChain: 74 },
-  { id: 'bot_05', name: '暖木小画师', avatarColor: '#f59d45', avatarLabel: '木', clearedCount: 12, goldFrames: 10, bestChain: 54 },
-  { id: 'bot_06', name: '清脆竹韵', avatarColor: '#3db8a5', avatarLabel: '竹', clearedCount: 10, goldFrames: 8, bestChain: 54 },
-  { id: 'bot_07', name: '蝴蝶追光者', avatarColor: '#f082b4', avatarLabel: '蝶', clearedCount: 7, goldFrames: 6, bestChain: 44 },
-  { id: 'bot_08', name: '八音盒旅人', avatarColor: '#ef5b5b', avatarLabel: '音', clearedCount: 5, goldFrames: 4, bestChain: 44 },
+  { id: 'bot_01', name: '云端骨牌王', avatarColor: '#f2b705', avatarLabel: '云', clearedCount: 50, goldFrames: 50, bestChain: 95 },
+  { id: 'bot_02', name: '彩虹连击手', avatarColor: '#4ea3f5', avatarLabel: '彩', clearedCount: 45, goldFrames: 40, bestChain: 90 },
+  { id: 'bot_03', name: '像素织梦师', avatarColor: '#a663cc', avatarLabel: '梦', clearedCount: 40, goldFrames: 34, bestChain: 74 },
+  { id: 'bot_04', name: '绿呢匠人', avatarColor: '#42b874', avatarLabel: '匠', clearedCount: 32, goldFrames: 26, bestChain: 74 },
+  { id: 'bot_05', name: '暖木小画师', avatarColor: '#f59d45', avatarLabel: '木', clearedCount: 25, goldFrames: 20, bestChain: 61 },
+  { id: 'bot_06', name: '清脆竹韵', avatarColor: '#3db8a5', avatarLabel: '竹', clearedCount: 20, goldFrames: 16, bestChain: 74 },
+  { id: 'bot_07', name: '蝴蝶追光者', avatarColor: '#f082b4', avatarLabel: '蝶', clearedCount: 14, goldFrames: 10, bestChain: 54 },
+  { id: 'bot_08', name: '八音盒旅人', avatarColor: '#ef5b5b', avatarLabel: '音', clearedCount: 8, goldFrames: 6, bestChain: 44 },
   { id: 'bot_09', name: '纸鸢画手', avatarColor: '#7a9e9f', avatarLabel: '鸢', clearedCount: 3, goldFrames: 2, bestChain: 27 },
   { id: 'bot_10', name: '木木学徒', avatarColor: '#c98a5b', avatarLabel: '徒', clearedCount: 1, goldFrames: 0, bestChain: 18 }
 ];

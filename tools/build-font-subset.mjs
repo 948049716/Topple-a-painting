@@ -225,7 +225,7 @@ for rec in tt['name'].names:
 print(f'FONT_FAMILY={fam} GLYPHS={len(tt.getGlyphOrder())} MISSING_CJK={len(missing)}')
 assert len(missing) == 0, f'Missing CJK glyphs: {"".join(missing)}'
 `;
-  execFileSync('/usr/bin/python3', ['-c', pyCheck], { stdio: 'inherit' });
+  execFileSync('python3', ['-c', pyCheck], { stdio: 'inherit' });
 
   const kb = (fs.statSync(OUT_TTF).size / 1024).toFixed(1);
   console.log(

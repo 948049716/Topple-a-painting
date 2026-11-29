@@ -47,6 +47,7 @@ export interface IPlatformAdapter {
   onPointerDown(cb: (p: PointerPayload) => void): void;
   onPointerMove(cb: (p: PointerPayload) => void): void;
   onPointerUp(cb: (p: PointerPayload) => void): void;
+  onWheel?(cb: (deltaY: number) => void): void;
   onResize(cb: (m: ViewportMetrics) => void): void;
   onLifecycle(cb: (state: 'hide' | 'show') => void): void;
   createAudioContext(): AudioContext | null;

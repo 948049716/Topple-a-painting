@@ -3,6 +3,7 @@ import { SoundEngine } from './audio/sound-engine.js';
 import {
   CASCADE_TAIL_MS,
   FeatureFlags,
+  LEVEL_PACK_FILES,
   SWIPE_THRESHOLD_PX,
   getSkinById,
   stepDelayMs
@@ -25,11 +26,15 @@ import { UIAtlas, setGameFontFamily } from './renderer/ui-atlas.js';
  */
 export async function bootstrap(platform) {
   const atlas = new UIAtlas(platform);
-  const [levelDefs, , fontFamily] = await Promise.all([
-    /** @type {Promise<LevelDef[]>} */ (platform.loadJson('levels/levels_001_020.json')),
+  const [packList, , fontFamily] = await Promise.all([
+    Promise.all(
+      LEVEL_PACK_FILES.map(f => /** @type {Promise<LevelDef[]>} */ (platform.loadJson(f)))
+    ),
     atlas.load(),
     platform.loadFont ? platform.loadFont('assets/game_font.ttf').catch(() => null) : Promise.resolve(null)
   ]);
+  /** @type {LevelDef[]} */
+  const levelDefs = packList.flat();
   if (fontFamily) setGameFontFamily(fontFamily);
 
   const save = new SaveManager(platform);
@@ -212,6 +217,8 @@ export async function bootstrap(platform) {
   let boardDrag = null;
   /** @type {{ lastY: number } | null} */
   let rankDrag = null;
+  /** @type {{ startY: number; lastY: number; moved: boolean; hit: { id: string; payload?: any } | null } | null} */
+  let galleryDrag = null;
 
   /**
    * @param {string} id
@@ -220,6 +227,7 @@ export async function bootstrap(platform) {
   function handleUIButton(id, payload) {
     if (id === 'skip_splash') {
       renderer.screen = 'select';
+      renderer.galleryNeedsAutoScroll = true;
       sound.playTap();
     } else if (id === 'close_overlay') {
       renderer.overlay = 'none';
@@ -228,7 +236,13 @@ export async function bootstrap(platform) {
       if (engine.busy) return;
       renderer.overlay = 'none';
       renderer.screen = 'select';
+      renderer.galleryNeedsAutoScroll = true;
       sound.playUndo();
+    } else if (id === 'scroll_to_progress') {
+      const targetId = renderer.getCurrentProgressLevelId();
+      renderer.scrollGalleryToProgress();
+      sound.playTap();
+      renderer.showToast(`已定位到第 ${targetId} 关进度`, currentNowMs);
     } else if (id === 'open_leaderboard') {
       void openLeaderboardGuarded();
       sound.playTap();
@@ -240,7 +254,10 @@ export async function bootstrap(platform) {
       renderer.overlay = 'skins';
       sound.playTap();
     } else if (id === 'open_collage') {
-      renderer.overlay = 'collage';
+      renderer.openCollage();
+      sound.playTap();
+    } else if (id === 'switch_collage_page' && typeof payload === 'number') {
+      renderer.openCollage(payload);
       sound.playTap();
     } else if (id === 'open_info') {
       renderer.overlay = 'info';
@@ -262,7 +279,7 @@ export async function bootstrap(platform) {
         return Boolean(rec && !rec.perfect);
       });
       if (!target) {
-        renderer.showToast('已集齐全部 20 枚完美金框！', currentNowMs);
+        renderer.showToast(`已集齐全部 ${levelDefs.length} 枚完美金框！`, currentNowMs);
       } else {
         renderer.overlay = 'none';
         renderer.screen = 'play';
@@ -308,6 +325,7 @@ export async function bootstrap(platform) {
       if (!engine.nextLevel()) {
         renderer.overlay = 'none';
         renderer.screen = 'select';
+        renderer.galleryNeedsAutoScroll = true;
       }
       sound.playTap();
     } else if (id === 'hint') {
@@ -351,6 +369,8 @@ export async function bootstrap(platform) {
       platform.reportEvent('share_event', { scene: 'win', level_id: def.levelId });
       renderer.showToast('已呼出战绩分享', currentNowMs);
     } else if (id === 'save_collage') {
+      const sets = renderer.getCollageSets();
+      const activeSet = sets[renderer.collagePageIndex] || sets[0];
       const saveToAlbum = platform.saveCanvasToAlbum;
       if (saveToAlbum) {
         void (async () => {
@@ -360,7 +380,10 @@ export async function bootstrap(platform) {
             return;
           }
           const ok = await saveToAlbum.call(platform, renderer.renderCollageExportCanvas());
-          renderer.showToast(ok ? '已保存 20 画全家福海报' : '保存未完成，可在设置中开启相册权限', currentNowMs);
+          renderer.showToast(
+            ok ? `已保存${activeSet ? activeSet.title : '全家福'}海报` : '保存未完成，可在设置中开启相册权限',
+            currentNowMs
+          );
         })();
       } else {
         renderer.showToast('当前环境不支持保存相册', currentNowMs);
@@ -374,16 +397,21 @@ export async function bootstrap(platform) {
       });
       platform.reportEvent('share_event', { scene: 'help', level_id: def.levelId });
     } else if (id === 'share_collage') {
+      const sets = renderer.getCollageSets();
+      const activeSet = sets[renderer.collagePageIndex] || sets[0];
       const gold = save.countGoldFrames();
+      const cleared = save.countCleared();
       platform.shareMessage({
-        title: `我已推倒全部 20 幅像素画！最高连锁 ×${save.data.globalBestChain}，收集 ${gold} 枚完美金框！`
+        title: activeSet
+          ? `我已解锁《推倒一幅画》${activeSet.title}！累计点亮 ${cleared}/${levelDefs.length} 画，最高连锁 ×${save.data.globalBestChain}！`
+          : `我已推倒 ${cleared}/${levelDefs.length} 幅像素画！最高连锁 ×${save.data.globalBestChain}，收集 ${gold} 枚完美金框！`
       });
-      platform.reportEvent('share_event', { scene: 'collage', level_id: 20 });
+      platform.reportEvent('share_event', { scene: 'collage', level_id: activeSet ? activeSet.endId : levelDefs.length });
       renderer.showToast('已呼出分享面板', currentNowMs);
     } else if (id === 'share_rank') {
       const rankInfo = buildLeaderboard(save, 'progress');
       platform.shareMessage({
-        title: `我在《推倒一幅画》排第 ${rankInfo.myEntry.rank} 名！已点亮 ${save.countCleared()}/20 幅画，最高连 ×${save.data.globalBestChain}！`
+        title: `我在《推倒一幅画》排第 ${rankInfo.myEntry.rank} 名！已点亮 ${save.countCleared()}/${levelDefs.length} 幅画，最高连 ×${save.data.globalBestChain}！`
       });
       platform.reportEvent('share_event', { scene: 'leaderboard', cleared: save.countCleared() });
       renderer.showToast('已呼出战绩分享', currentNowMs);
@@ -394,6 +422,17 @@ export async function bootstrap(platform) {
     sound.ensureReady();
     const pt = renderer.screenToLogical(p.x, p.y);
     const hit = renderer.hitTestUI(pt.x, pt.y);
+
+    // Inside the vertical-scroll gallery viewport: defer card tap until pointerUp so vertical drags scroll cleanly
+    if (renderer.screen === 'select' && renderer.overlay === 'none') {
+      const gr = renderer.galleryListRect;
+      const inGallery = pt.x >= gr.x && pt.x <= gr.x + gr.w && pt.y >= gr.y && pt.y <= gr.y + gr.h;
+      if (inGallery && (!hit || hit.id === 'select_level' || hit.id === 'locked_level')) {
+        galleryDrag = { startY: pt.y, lastY: pt.y, moved: false, hit };
+        return;
+      }
+    }
+
     if (hit) {
       handleUIButton(hit.id, hit.payload);
       return;
@@ -420,6 +459,17 @@ export async function bootstrap(platform) {
 
   platform.onPointerMove(p => {
     const pt = renderer.screenToLogical(p.x, p.y);
+    if (galleryDrag) {
+      const dy = galleryDrag.lastY - pt.y;
+      galleryDrag.lastY = pt.y;
+      if (!galleryDrag.moved && Math.abs(pt.y - galleryDrag.startY) >= 8) {
+        galleryDrag.moved = true;
+      }
+      if (galleryDrag.moved) {
+        renderer.scrollGallery(dy);
+      }
+      return;
+    }
     if (rankDrag) {
       const dy = rankDrag.lastY - pt.y;
       rankDrag.lastY = pt.y;
@@ -441,6 +491,14 @@ export async function bootstrap(platform) {
   });
 
   platform.onPointerUp(() => {
+    if (galleryDrag) {
+      const gd = galleryDrag;
+      galleryDrag = null;
+      if (!gd.moved && gd.hit) {
+        handleUIButton(gd.hit.id, gd.hit.payload);
+      }
+      return;
+    }
     rankDrag = null;
     if (!boardDrag) return;
     const d = boardDrag;
@@ -452,6 +510,16 @@ export async function bootstrap(platform) {
       engine.tapCell(d.cellIndex);
     }
   });
+
+  if (platform.onWheel) {
+    platform.onWheel(deltaY => {
+      if (renderer.overlay === 'leaderboard') {
+        renderer.scrollLeaderboard(deltaY * 0.6);
+      } else if (renderer.screen === 'select' && renderer.overlay === 'none') {
+        renderer.scrollGallery(deltaY * 0.6);
+      }
+    });
+  }
 
   platform.onResize(vp => renderer.resize(vp));
   platform.onLifecycle(state => sound.onLifecycle(state));

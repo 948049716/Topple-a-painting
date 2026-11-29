@@ -3,10 +3,11 @@
   "version": "0.6.0",
   "private": true,
   "type": "module",
-  "description": "《推倒一幅画》微信小游戏原生工程（v1.0.0 首发 20 关）",
+  "description": "《推倒一幅画》微信小游戏原生工程（v1.1.0 全 50 关）",
   "scripts": {
     "check:types": "tsc -p jsconfig.json --noEmit",
     "test:core": "node --test tests/*.test.mjs",
+    "gen:levels": "node tools/generate-levels.mjs --report",
     "verify:levels": "node tools/verify-levels.mjs",
     "verify:wx": "node tools/verify-minigame.mjs",
     "verify:all": "npm run check:types && npm run test:core && npm run verify:levels && npm run verify:wx",

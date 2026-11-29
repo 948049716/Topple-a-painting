@@ -1,15 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ART_PALETTE, DIRS, DV } from '../minigame/src/core/constants.js';
+import { ART_PALETTE, DIRS, DV, LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
 import { compileLevel, countStanding, isSolvableWithin, simulatePush } from '../minigame/src/core/simulator.js';
+import { auditLevelPackDedup } from './lib/level-dedup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LEVEL_FILE = path.join(ROOT, 'minigame/levels/levels_001_020.json');
 
-const levels = JSON.parse(fs.readFileSync(LEVEL_FILE, 'utf8'));
-if (!Array.isArray(levels) || levels.length !== 20) {
-  throw new Error(`Expected 20 levels in v1.0.0 pack, found ${levels?.length}`);
+/** @type {any[]} */
+const levels = [];
+for (const rel of LEVEL_PACK_FILES) {
+  const full = path.join(ROOT, 'minigame', rel);
+  const pack = JSON.parse(fs.readFileSync(full, 'utf8'));
+  if (!Array.isArray(pack) || pack.length === 0) {
+    throw new Error(`Invalid or empty level pack: ${rel}`);
+  }
+  levels.push(...pack);
+}
+
+if (levels.length !== 50) {
+  throw new Error(`Expected 50 levels across ${LEVEL_PACK_FILES.length} packs, found ${levels.length}`);
 }
 
 for (let idx = 0; idx < levels.length; idx++) {
@@ -64,7 +74,7 @@ for (let idx = 0; idx < levels.length; idx++) {
     }
   }
 
-  // Validate optional 2x2 hdArt sub-pixel grid strictly matches present domino mask
+  // Validate required 2x2 hdArt sub-pixel grid strictly matches present domino mask
   if (def.hdArt !== undefined) {
     if (!Array.isArray(def.hdArt) || def.hdArt.length !== lv.H * 2) {
       throw new Error(`Lv.${def.levelId} hdArt height mismatch: expected ${lv.H * 2}`);
@@ -152,4 +162,15 @@ for (let idx = 0; idx < levels.length; idx++) {
   console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}${hdTag}, n=${lv.total}, L=${def.limit}, ${sizes.join('+')}, L-1 proven unsolvable)`);
 }
 
+// Cross-level deduplication & rotation gate (D4 canonical art/layout/solution + fuzzy IoU + rotation)
+const dedup = auditLevelPackDedup(levels, { rotationEnforceFromId: 21 });
+if (!dedup.ok) {
+  throw new Error(`Level deduplication/rotation gate failed:\n  - ${dedup.errors.join('\n  - ')}`);
+}
+console.log(
+  `DEDUP GATE PASSED: ${dedup.stats.totalChecked} levels unique ` +
+  `(maxSil=${(dedup.stats.maxSilPair.sil * 100).toFixed(1)}% Lv.${dedup.stats.maxSilPair.a}/Lv.${dedup.stats.maxSilPair.b}, ` +
+  `maxCol=${(dedup.stats.maxColPair.col * 100).toFixed(1)}% Lv.${dedup.stats.maxColPair.a}/Lv.${dedup.stats.maxColPair.b}, ` +
+  `Lv.21-50 rotation 100% clean)`
+);
 console.log(`ALL ${levels.length} LEVELS VERIFIED (L3 GATE PASSED)`);

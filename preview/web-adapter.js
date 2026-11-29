@@ -30,6 +30,8 @@ export class WebPreviewAdapter {
     this.resizeCbs = [];
     /** @type {((s: 'hide' | 'show') => void)[]} */
     this.lifeCbs = [];
+    /** @type {((deltaY: number) => void)[]} */
+    this.wheelCbs = [];
     this.dragging = false;
 
     this.bindDOM();
@@ -72,6 +74,10 @@ export class WebPreviewAdapter {
     };
     this.canvas.addEventListener('pointerup', end);
     this.canvas.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      for (const cb of this.wheelCbs) cb(e.deltaY);
+    }, { passive: false });
 
     window.addEventListener('resize', () => {
       const m = this.getViewportMetrics();
@@ -142,6 +148,8 @@ export class WebPreviewAdapter {
   onPointerMove(cb) { this.moveCbs.push(cb); }
   /** @param {(p: PointerPayload) => void} cb */
   onPointerUp(cb) { this.upCbs.push(cb); }
+  /** @param {(deltaY: number) => void} cb */
+  onWheel(cb) { this.wheelCbs.push(cb); }
   /** @param {(m: ViewportMetrics) => void} cb */
   onResize(cb) { this.resizeCbs.push(cb); }
   /** @param {(s: 'hide' | 'show') => void} cb */

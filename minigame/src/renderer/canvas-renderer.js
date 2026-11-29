@@ -2,6 +2,7 @@
 import {
   ART_PALETTE,
   CELL_GAP_PX,
+  COLLAGE_MILESTONE_STEP,
   DIR_RAD,
   DV,
   FALL_DOMINO_MS,
@@ -126,6 +127,17 @@ export class CanvasRenderer {
     this.rankMaxScrollY = 0;
     this.rankListRect = { x: 26, y: 174, w: 308, h: 240 };
 
+    // Vertical-scroll level gallery state (no pagination/chapters; auto-centers on current progress)
+    this.galleryScrollY = 0;
+    this.galleryMaxScrollY = 0;
+    this.galleryListRect = { x: 20, y: 180, w: 320, h: 360 };
+    this.galleryRowPitch = 78;
+    this.galleryPadTop = 6;
+    this.galleryNeedsAutoScroll = true;
+
+    /** Selected collage milestone poster page index (0 = Lv.1~20, 1 = Lv.21~40, ...). */
+    this.collagePageIndex = 0;
+
     /** @type {HitBox[]} */
     this.hitBoxes = [];
     /** Logical rect of the drawn "意见反馈" button while the settings overlay is open (native button anchor). */
@@ -155,7 +167,8 @@ export class CanvasRenderer {
         tab: 'progress',
         width: this.rankListRect.w,
         height: this.rankListRect.h,
-        dpr: this.vp.dpr * this.scale
+        dpr: this.vp.dpr * this.scale,
+        totalLevels: this.engine.levels.length
       });
     }
   }
@@ -168,6 +181,119 @@ export class CanvasRenderer {
       return;
     }
     this.rankScrollY = Math.max(0, Math.min(this.rankMaxScrollY, this.rankScrollY + deltaY));
+  }
+
+  /**
+   * Level ID representing the player's current uncleared progress frontier.
+   * @returns {number}
+   */
+  getCurrentProgressLevelId() {
+    const total = this.engine.levels.length;
+    const cleared = this.engine.save.data.clearedLevels;
+    const nextPlayId = Math.min(total, Math.max(1, this.engine.save.data.highestUnlockedLevel));
+    if (!cleared[nextPlayId]) return nextPlayId;
+    const firstUncleared = this.engine.levels.find(lv => !cleared[lv.def.levelId]);
+    return firstUncleared ? firstUncleared.def.levelId : total;
+  }
+
+  /**
+   * Compute target gallery vertical scroll offset showing the current progress row with context.
+   * @returns {number}
+   */
+  getProgressTargetScrollY() {
+    const cols = 4;
+    const targetId = this.getCurrentProgressLevelId();
+    const row = Math.floor(Math.max(0, targetId - 1) / cols);
+    const viewH = Math.max(1, this.galleryListRect.h);
+    const rowTop = this.galleryPadTop + row * this.galleryRowPitch;
+    // Place current progress around upper-middle (~1 row below top edge) for instant orientation
+    const desired = rowTop - Math.min(this.galleryRowPitch, Math.max(0, (viewH - this.galleryRowPitch) * 0.35));
+    return Math.max(0, Math.min(this.galleryMaxScrollY, desired));
+  }
+
+  /** Jump gallery scroll position directly to the player's current uncleared progress. */
+  scrollGalleryToProgress() {
+    this.galleryScrollY = this.getProgressTargetScrollY();
+    this.galleryNeedsAutoScroll = false;
+  }
+
+  /**
+   * Scroll the vertical level gallery by `deltaY` logical pixels.
+   * @param {number} deltaY
+   */
+  scrollGallery(deltaY) {
+    if (this.screen !== 'select' || this.overlay !== 'none') return;
+    this.galleryNeedsAutoScroll = false;
+    this.galleryScrollY = Math.max(0, Math.min(this.galleryMaxScrollY, this.galleryScrollY + deltaY));
+  }
+
+  /**
+   * Whether the player's current progress level row is already fully visible inside the gallery viewport.
+   * @returns {boolean}
+   */
+  isGalleryProgressVisible() {
+    const cols = 4;
+    const targetId = this.getCurrentProgressLevelId();
+    const row = Math.floor(Math.max(0, targetId - 1) / cols);
+    const rowTop = this.galleryPadTop + row * this.galleryRowPitch - this.galleryScrollY;
+    const rowBot = rowTop + this.galleryRowPitch - 6;
+    return rowTop >= 0 && rowBot <= this.galleryListRect.h;
+  }
+
+  /**
+   * Partition all levels into milestone collage sets (every 20 paintings per docs/02 §7.2, plus final pack).
+   */
+  getCollageSets() {
+    const step = COLLAGE_MILESTONE_STEP;
+    const all = this.engine.levels;
+    const clearedMap = this.engine.save.data.clearedLevels;
+    /** @type {{ index: number; startId: number; endId: number; label: string; title: string; levels: CompiledLevel[]; clearedCount: number; goldCount: number; unlocked: boolean }[]} */
+    const sets = [];
+    for (let offset = 0; offset < all.length; offset += step) {
+      const slice = all.slice(offset, offset + step);
+      if (!slice.length) continue;
+      const startId = slice[0].def.levelId;
+      const endId = slice[slice.length - 1].def.levelId;
+      let clearedCount = 0;
+      let goldCount = 0;
+      for (const lv of slice) {
+        const rec = clearedMap[lv.def.levelId];
+        if (rec) {
+          clearedCount++;
+          if (rec.perfect) goldCount++;
+        }
+      }
+      sets.push({
+        index: sets.length,
+        startId,
+        endId,
+        label: `${startId}~${endId}画`,
+        title: `第 ${startId}~${endId} 关全家福`,
+        levels: slice,
+        clearedCount,
+        goldCount,
+        unlocked: clearedCount >= slice.length
+      });
+    }
+    return sets;
+  }
+
+  /**
+   * Open the graduation collage poster modal, selecting either the requested page or the latest unlocked set.
+   * @param {number} [pageIndex]
+   */
+  openCollage(pageIndex) {
+    const sets = this.getCollageSets();
+    if (typeof pageIndex === 'number' && pageIndex >= 0 && pageIndex < sets.length) {
+      this.collagePageIndex = pageIndex;
+    } else {
+      let latestUnlocked = 0;
+      for (let i = 0; i < sets.length; i++) {
+        if (sets[i].unlocked) latestUnlocked = i;
+      }
+      this.collagePageIndex = latestUnlocked;
+    }
+    this.overlay = 'collage';
   }
 
   /** @returns {SkinDef} */
@@ -883,6 +1009,7 @@ export class CanvasRenderer {
       if (this.splashStartMs < 0 && nowMs > 0) this.splashStartMs = nowMs;
       if (this.splashStartMs >= 0 && nowMs - this.splashStartMs >= SPLASH_DURATION_MS) {
         this.screen = 'select';
+        this.galleryNeedsAutoScroll = true;
       }
     }
 
@@ -2285,8 +2412,9 @@ export class CanvasRenderer {
     const h = 122;
     const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
     const def = snap.level.def;
-    const isLast = def.levelId >= this.engine.levels.length;
-    const allCleared = this.engine.save.countCleared() >= this.engine.levels.length;
+    const totalLevels = this.engine.levels.length;
+    const isLast = def.levelId >= totalLevels;
+    const allCleared = this.engine.save.countCleared() >= totalLevels;
     const perfectTag = !snap.usedHelpInRun ? ' · ★ 完美金框' : '';
 
     if (!this.atlas.drawNineSlice(ctx, 'frame_modal_wood', x, y, w, h, 0.34)) {
@@ -2306,7 +2434,7 @@ export class CanvasRenderer {
     ctx.font = fontSpec(11, 'bold');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(allCleared && isLast ? '首版 20 关全部推倒！' : '全部推倒！点亮新画作', this.logicalW / 2, y + 20);
+    ctx.fillText(allCleared && isLast ? `全部 ${totalLevels} 关推倒通关！` : '全部推倒！点亮新画作', this.logicalW / 2, y + 20);
 
     ctx.fillStyle = '#4a2b17';
     ctx.font = fontSpec(19, '900');
@@ -2340,7 +2468,7 @@ export class CanvasRenderer {
         by,
         wNext,
         bh,
-        allCleared ? '查看20画海报' : '返回选关',
+        allCleared ? '查看全家福海报' : '返回选关',
         allCleared ? 'open_collage' : 'back_select',
         { variant: 'orange', fontSize: 13 }
       );
@@ -2517,11 +2645,12 @@ export class CanvasRenderer {
     }
 
     const allGold = gold >= totalLevels;
+    const collageSets = this.getCollageSets();
+    const unlockedCollages = collageSets.filter(s => s.unlocked).length;
     if (allCleared) {
-      // Post-20 承接: gold-frame chase + "coming soon" teaser (with AI star sprite)
       this.drawRichText(
         ctx,
-        `20 幅画全部点亮 · ★ ${gold}/${totalLevels}`,
+        `${totalLevels} 幅画全部点亮 · ★ ${gold}/${totalLevels}`,
         bx + 12,
         by + 16,
         12.5,
@@ -2589,11 +2718,11 @@ export class CanvasRenderer {
       );
     }
 
-    // 3) 4 x 5 Scalloped-Awning Wooden Gallery Grid
+    // 3) Vertically Scrollable 4-Column Scalloped-Awning Wooden Gallery Grid (no chapters / pagination)
     const cols = 4;
-    const rows = 5;
-    const padX = 14;
-    const padTop = 28;
+    const visibleRowsTarget = 5;
+    const padX = 13;
+    const padTop = 26;
     const padBot = 12;
     const gap = 6;
     const gridBoxX = 12;
@@ -2601,12 +2730,10 @@ export class CanvasRenderer {
     const gridBoxTop = by + bh + 10;
     const bottomBarH = 38;
     const bottomBarY = this.logicalH - safeBot - 24 - bottomBarH - 6;
-    const availH = Math.max(300, bottomBarY - 8 - gridBoxTop);
+    const availH = Math.max(280, bottomBarY - 8 - gridBoxTop);
 
-    const cw = (gridBoxW - padX * 2 - (cols - 1) * gap) / cols;
-    const ch = Math.max(58, Math.min(86, Math.floor((availH - padTop - padBot - (rows - 1) * gap) / rows)));
-    const gridBoxH = padTop + padBot + rows * ch + (rows - 1) * gap;
-    const gridBoxY = gridBoxTop + Math.max(0, Math.floor((availH - gridBoxH) / 2));
+    const gridBoxY = gridBoxTop;
+    const gridBoxH = availH;
 
     if (this.atlas.loaded) {
       this.atlas.drawNineSlice(ctx, 'frame_board_wood', gridBoxX, gridBoxY, gridBoxW, gridBoxH, 0.36);
@@ -2621,13 +2748,46 @@ export class CanvasRenderer {
       this.drawFallbackAwning(ctx, gridBoxX + 12, gridBoxY - 5, gridBoxW - 24, 28, 11);
     }
 
+    // Clipped inner scroll viewport inside the wooden gallery frame
+    const viewX = gridBoxX + padX - 2;
+    const viewY = gridBoxY + padTop;
+    const viewW = gridBoxW - (padX - 2) * 2;
+    const viewH = Math.max(120, gridBoxH - padTop - padBot);
+    this.galleryListRect = { x: viewX, y: viewY, w: viewW, h: viewH };
+
+    const totalRows = Math.ceil(totalLevels / cols);
+    const ch = Math.max(64, Math.min(82, Math.floor((viewH - 8 - (visibleRowsTarget - 1) * gap) / visibleRowsTarget)));
+    const innerPadTop = 4;
+    const innerPadBot = 6;
+    this.galleryPadTop = innerPadTop;
+    this.galleryRowPitch = ch + gap;
+    const totalContentH = innerPadTop + innerPadBot + totalRows * ch + Math.max(0, totalRows - 1) * gap;
+    this.galleryMaxScrollY = Math.max(0, totalContentH - viewH);
+
+    // Auto-scroll to current uncleared progress on initial entry into the gallery
+    if (this.galleryNeedsAutoScroll) {
+      this.scrollGalleryToProgress();
+    } else {
+      this.galleryScrollY = Math.max(0, Math.min(this.galleryMaxScrollY, this.galleryScrollY));
+    }
+
+    const scrollBarReserve = this.galleryMaxScrollY > 0 ? 7 : 0;
+    const cw = (viewW - 4 - scrollBarReserve - (cols - 1) * gap) / cols;
+
+    ctx.save();
+    roundRectPath(ctx, viewX, viewY, viewW, viewH, 8);
+    ctx.clip();
+
     for (let idx = 0; idx < totalLevels; idx++) {
       const lv = this.engine.levels[idx];
       const def = lv.def;
       const col = idx % cols;
       const row = Math.floor(idx / cols);
-      const x = gridBoxX + padX + col * (cw + gap);
-      const y = gridBoxY + padTop + row * (ch + gap);
+      const x = viewX + 2 + col * (cw + gap);
+      const y = viewY + innerPadTop + row * (ch + gap) - this.galleryScrollY;
+
+      // Skip off-screen cards outside the vertical scroll viewport
+      if (y + ch < viewY - 2 || y > viewY + viewH + 2) continue;
 
       const rec = this.engine.save.data.clearedLevels[def.levelId];
       const unlocked = this.engine.isLevelUnlocked(def.levelId);
@@ -2673,7 +2833,6 @@ export class CanvasRenderer {
       };
 
       if (rec) {
-        // Completed level: mitered champagne-gold frame for perfect; warm maple frame for normal clear
         const artPad = isGold ? 10.5 : 9;
         this.drawMiniArt(ctx, lv, x + artPad, y + 9, cw - artPad * 2, ch - 29);
 
@@ -2692,7 +2851,6 @@ export class CanvasRenderer {
         ctx.fillText(def.name, x + cw / 2, y + ch - 4.5);
         ctx.restore();
       } else {
-        // Uncleared level: clearly show "待完成" + matching corner number coin
         ctx.save();
         if (isNextPlayable) {
           drawNumCoin('#ffa642', '#e06c14', '#7a3506', '#fffaf0');
@@ -2746,37 +2904,83 @@ export class CanvasRenderer {
         ctx.restore();
       }
 
-      this.hitBoxes.push({
-        id: unlocked ? 'select_level' : 'locked_level',
-        x,
-        y,
-        w: cw,
-        h: ch,
-        payload: def.levelId
-      });
+      // Register clipped visible hit-box inside the viewport so scrolled-out cards never capture taps
+      const hitTop = Math.max(viewY, y);
+      const hitBot = Math.min(viewY + viewH, y + ch);
+      if (hitBot > hitTop + 4) {
+        this.hitBoxes.push({
+          id: unlocked ? 'select_level' : 'locked_level',
+          x,
+          y: hitTop,
+          w: cw,
+          h: hitBot - hitTop,
+          payload: def.levelId
+        });
+      }
     }
 
-    // 4) Bottom dual wooden pills
-    const bGap = 8;
-    const halfW = (this.logicalW - 24 - bGap) / 2;
-    this.drawWoodBtn(ctx, 12, bottomBarY, halfW, bottomBarH, `排行榜 · 第${rankInfo.myEntry.rank}名`, 'open_leaderboard', {
-      variant: 'wood',
-      iconSprite: 'icon_star_gold',
-      fontSize: 12
+    // Wooden scrollbar thumb along right edge of gallery viewport
+    if (this.galleryMaxScrollY > 0) {
+      const trackX = viewX + viewW - 4.5;
+      const trackY = viewY + 4;
+      const trackH = Math.max(24, viewH - 8);
+      ctx.fillStyle = 'rgba(72, 48, 24, 0.16)';
+      roundRectPath(ctx, trackX, trackY, 3.5, trackH, 2);
+      ctx.fill();
+
+      const thumbH = Math.max(28, (viewH / totalContentH) * trackH);
+      const thumbY = trackY + (this.galleryScrollY / this.galleryMaxScrollY) * (trackH - thumbH);
+      ctx.fillStyle = 'rgba(128, 76, 36, 0.58)';
+      roundRectPath(ctx, trackX, thumbY, 3.5, thumbH, 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // 4) Bottom 3 wooden pills: 回到进度 | 排行榜 | 全家福海报
+    const bGap = 6;
+    const totalBarW = this.logicalW - 24;
+    const wProgress = Math.floor((totalBarW - bGap * 2) * 0.29);
+    const wRank = Math.floor((totalBarW - bGap * 2) * 0.34);
+    const wCollage = totalBarW - bGap * 2 - wProgress - wRank;
+    const progressAway = !this.isGalleryProgressVisible();
+
+    this.drawWoodBtn(ctx, 12, bottomBarY, wProgress, bottomBarH, '回到进度', 'scroll_to_progress', {
+      variant: progressAway ? 'orange' : 'wood',
+      fontSize: 11.5
     });
     this.drawWoodBtn(
       ctx,
-      12 + halfW + bGap,
+      12 + wProgress + bGap,
       bottomBarY,
-      halfW,
+      wRank,
       bottomBarH,
-      allCleared ? '20画全家福' : `全家福海报 (${cleared}/${totalLevels})`,
+      `排行 · 第${rankInfo.myEntry.rank}名`,
+      'open_leaderboard',
+      {
+        variant: 'wood',
+        iconSprite: 'icon_star_gold',
+        fontSize: 11.5
+      }
+    );
+    const hasAnyCollage = unlockedCollages > 0;
+    const firstMilestone = Math.min(COLLAGE_MILESTONE_STEP, totalLevels);
+    const collageLabel = hasAnyCollage
+      ? (collageSets.length > 1 ? `全家福 (${unlockedCollages}/${collageSets.length})` : '全家福海报')
+      : `全家福 (${cleared}/${firstMilestone})`;
+    this.drawWoodBtn(
+      ctx,
+      12 + wProgress + bGap + wRank + bGap,
+      bottomBarY,
+      wCollage,
+      bottomBarH,
+      collageLabel,
       'open_collage',
       {
-        variant: allCleared ? 'orange' : 'wood',
-        iconSprite: allCleared ? 'icon_star_gold' : undefined,
-        disabled: !allCleared,
-        fontSize: 12
+        variant: hasAnyCollage ? 'orange' : 'wood',
+        iconSprite: hasAnyCollage ? 'icon_star_gold' : undefined,
+        disabled: !hasAnyCollage,
+        fontSize: 11.5
       }
     );
   }
@@ -2843,9 +3047,10 @@ export class CanvasRenderer {
     const my = 56;
     const mw = this.logicalW - 28;
     const mh = this.logicalH - 94;
+    const totalLevels = this.engine.levels.length;
     const subtitle = activeTab === 'friends'
       ? '微信好友实时成绩（过关自动同步云端）'
-      : `当前排第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/20 画 · 最高连 ×${this.engine.save.data.globalBestChain}`;
+      : `当前排第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`;
     this.drawModalBackdrop(ctx, '画师排行榜', subtitle, my, mh);
 
     // Tab strip
@@ -2967,11 +3172,11 @@ export class CanvasRenderer {
           ctx.fillStyle = '#cf5f0c';
           ctx.font = fontSpec(12, '900');
           ctx.fillText(`最高 ×${entry.bestChain} 连`, rightX, ry + 14);
-          this.drawRichText(ctx, `${entry.clearedCount}/20 画 · ★ ${entry.goldFrames}`, rightX, ry + 29, 9.5, '#855c39', 'right');
+          this.drawRichText(ctx, `${entry.clearedCount}/${totalLevels} 画 · ★ ${entry.goldFrames}`, rightX, ry + 29, 9.5, '#855c39', 'right');
         } else {
           ctx.fillStyle = '#3d2210';
           ctx.font = fontSpec(12, '900');
-          ctx.fillText(`${entry.clearedCount}/20 画`, rightX, ry + 14);
+          ctx.fillText(`${entry.clearedCount}/${totalLevels} 画`, rightX, ry + 14);
           this.drawRichText(ctx, `★ ${entry.goldFrames} 金框 · ×${entry.bestChain}连`, rightX, ry + 29, 9.5, '#b87e0c', 'right');
         }
       }
@@ -3003,7 +3208,7 @@ export class CanvasRenderer {
 
     this.drawRichText(
       ctx,
-      `${rankData.myEntry.clearedCount}/20 画 · ★ ${rankData.myEntry.goldFrames} · ×${rankData.myEntry.bestChain}连`,
+      `${rankData.myEntry.clearedCount}/${totalLevels} 画 · ★ ${rankData.myEntry.goldFrames} · ×${rankData.myEntry.bestChain}连`,
       listX + listW - 10,
       myCardY + 15,
       11,
@@ -3117,29 +3322,63 @@ export class CanvasRenderer {
   }
 
   /**
-   * 09 20-Art Graduation Collage Poster Modal.
+   * 09 Milestone Graduation Collage Poster Modal (every 20 paintings per docs/02 §7.2).
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
    */
   drawCollageOverlay(ctx, _skin) {
     this.hitBoxes = [];
+    const sets = this.getCollageSets();
+    const activeIdx = Math.max(0, Math.min(sets.length - 1, this.collagePageIndex));
+    this.collagePageIndex = activeIdx;
+    const set = sets[activeIdx];
+    const count = set ? set.levels.length : 0;
+
     const mx = 14;
     const my = 56;
     const mw = this.logicalW - 28;
     const mh = this.logicalH - 94;
     this.drawModalBackdrop(
       ctx,
-      '首版 20 画全家福',
-      `最高连锁 ×${this.engine.save.data.globalBestChain} · ★ ${this.engine.save.countGoldFrames()}/20 完美金框`,
+      set ? set.title : '画作全家福',
+      set
+        ? `最高连锁 ×${this.engine.save.data.globalBestChain} · ★ ${set.goldCount}/${count} 完美金框`
+        : '',
       my,
       mh
     );
 
     const fx = mx + 16;
-    const fy = my + 80;
     const fw = mw - 32;
+    let fy = my + 78;
+
+    // Set selector pills when multiple collage milestone sets exist (e.g. 1~20 / 21~40 / 41~50)
+    if (sets.length > 1) {
+      const tabH = 26;
+      const tabGap = 6;
+      const tabW = (fw - (sets.length - 1) * tabGap) / sets.length;
+      sets.forEach((s, i) => {
+        const tx = fx + i * (tabW + tabGap);
+        this.drawWoodBtn(
+          ctx,
+          tx,
+          fy,
+          tabW,
+          tabH,
+          s.unlocked ? s.label : `${s.label}(${s.clearedCount}/${s.levels.length})`,
+          'switch_collage_page',
+          {
+            variant: i === activeIdx ? 'orange' : 'wood',
+            fontSize: s.unlocked ? 10.5 : 9,
+            payload: i
+          }
+        );
+      });
+      fy += tabH + 8;
+    }
+
     const btnY = my + mh - 54;
-    const fh = Math.max(240, btnY - 12 - fy);
+    const fh = Math.max(220, btnY - 12 - fy);
 
     ctx.save();
     ctx.fillStyle = '#92ab78';
@@ -3151,29 +3390,50 @@ export class CanvasRenderer {
     ctx.stroke();
     ctx.restore();
 
-    const cols = 4;
-    const rows = 5;
-    const pad = 8;
-    const gap = 5;
-    const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
-    const ch = (fh - pad * 2 - (rows - 1) * gap) / rows;
-    for (let i = 0; i < this.engine.levels.length; i++) {
-      const lv = this.engine.levels[i];
-      const x = fx + pad + (i % cols) * (cw + gap);
-      const y = fy + pad + Math.floor(i / cols) * (ch + gap);
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 251, 240, 0.22)';
-      roundRectPath(ctx, x, y, cw, ch, 6);
-      ctx.fill();
-      this.drawMiniArt(ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
-      ctx.font = fontSpec(8.5, 'bold');
-      drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
-      ctx.restore();
+    if (set) {
+      const clearedMap = this.engine.save.data.clearedLevels;
+      const cols = count <= 12 ? 2 : 4;
+      const rows = Math.max(1, Math.ceil(count / cols));
+      const pad = 8;
+      const gap = 5;
+      const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
+      const ch = (fh - pad * 2 - (rows - 1) * gap) / rows;
+      for (let i = 0; i < count; i++) {
+        const lv = set.levels[i];
+        const x = fx + pad + (i % cols) * (cw + gap);
+        const y = fy + pad + Math.floor(i / cols) * (ch + gap);
+        const isCleared = Boolean(clearedMap[lv.def.levelId]);
+        ctx.save();
+        ctx.fillStyle = isCleared ? 'rgba(255, 251, 240, 0.24)' : 'rgba(60, 48, 32, 0.16)';
+        roundRectPath(ctx, x, y, cw, ch, 6);
+        ctx.fill();
+        if (isCleared) {
+          this.drawMiniArt(ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
+          ctx.font = fontSpec(count <= 12 ? 10 : 8.5, 'bold');
+          drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
+        } else {
+          ctx.fillStyle = 'rgba(255, 249, 236, 0.72)';
+          ctx.font = fontSpec(11, '900');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`第${lv.def.levelId}关`, x + cw / 2, y + ch / 2);
+        }
+        ctx.restore();
+      }
     }
 
     const halfW = (fw - 8) / 2;
-    this.drawWoodBtn(ctx, fx, btnY, halfW, 38, '保存海报', 'save_collage', { variant: 'wood', fontSize: 12 });
-    this.drawWoodBtn(ctx, fx + halfW + 8, btnY, halfW, 38, '分享全家福', 'share_collage', { variant: 'orange', fontSize: 12 });
+    const canExport = Boolean(set && set.unlocked);
+    this.drawWoodBtn(ctx, fx, btnY, halfW, 38, '保存海报', 'save_collage', {
+      variant: 'wood',
+      disabled: !canExport,
+      fontSize: 12
+    });
+    this.drawWoodBtn(ctx, fx + halfW + 8, btnY, halfW, 38, '分享全家福', 'share_collage', {
+      variant: 'orange',
+      disabled: !canExport,
+      fontSize: 12
+    });
   }
 
   /**
@@ -3361,10 +3621,15 @@ export class CanvasRenderer {
   }
 
   /**
-   * Generate an offscreen high-res 20-Art Collage canvas ready for saving to photo album.
+   * Generate an offscreen high-res Graduation Collage canvas for the active milestone set ready for saving to photo album.
    * @returns {CanvasLike}
    */
   renderCollageExportCanvas() {
+    const sets = this.getCollageSets();
+    const set = sets[Math.max(0, Math.min(sets.length - 1, this.collagePageIndex))] || sets[0];
+    const items = set ? set.levels : this.engine.levels;
+    const count = items.length;
+
     const W = 750;
     const H = 1000;
     const c = this.platform.createOffscreenCanvas(W, H);
@@ -3377,10 +3642,10 @@ export class CanvasRenderer {
     ctx.font = fontSpec(34, '900');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('《推倒一幅画》首版 20 画全家福', W / 2, 134);
+    ctx.fillText(`《推倒一幅画》${set ? set.title : '全家福'}`, W / 2, 134);
     this.drawRichText(
       ctx,
-      `最高连锁 ×${this.engine.save.data.globalBestChain} · ★ ${this.engine.save.countGoldFrames()}/20 完美金框`,
+      `最高连锁 ×${this.engine.save.data.globalBestChain} · ★ ${set ? set.goldCount : this.engine.save.countGoldFrames()}/${count} 完美金框`,
       W / 2,
       172,
       20,
@@ -3399,21 +3664,21 @@ export class CanvasRenderer {
     ctx.lineWidth = 6;
     ctx.stroke();
 
-    const cols = 4;
-    const rows = 5;
+    const cols = count <= 12 ? 2 : 4;
+    const rows = Math.max(1, Math.ceil(count / cols));
     const pad = 14;
     const gap = 10;
     const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
     const ch = (fh - pad * 2 - (rows - 1) * gap) / rows;
-    for (let i = 0; i < this.engine.levels.length; i++) {
-      const lv = this.engine.levels[i];
+    for (let i = 0; i < count; i++) {
+      const lv = items[i];
       const x = fx + pad + (i % cols) * (cw + gap);
       const y = fy + pad + Math.floor(i / cols) * (ch + gap);
       ctx.fillStyle = 'rgba(255,251,240,0.22)';
       roundRectPath(ctx, x, y, cw, ch, 10);
       ctx.fill();
       this.drawMiniArt(ctx, lv, x + 8, y + 6, cw - 16, ch - 28);
-      ctx.font = fontSpec(15, 'bold');
+      ctx.font = fontSpec(count <= 12 ? 18 : 15, 'bold');
       drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, '#fff9ec', '#3d4c2a', 2.8);
     }
     return c;
