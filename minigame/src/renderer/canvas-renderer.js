@@ -35,7 +35,7 @@ import { UIAtlas, drawOutlinedText, fontSpec } from './ui-atlas.js';
  * @typedef {{ cellIndex: number; startMs: number; delayMs: number }} UndoAnim
  */
 
-const SPLASH_DURATION_MS = 1450;
+const SPLASH_DURATION_MS = 1850;
 
 export class CanvasRenderer {
   /**
@@ -1006,103 +1006,264 @@ export class CanvasRenderer {
   }
 
   // =========================================================================
-  // SCREEN 01: STARTUP HEALTH GAME ADVICE SPLASH (C01 Compliance)
+  // SCREEN 01: STARTUP SHOWCASE SPLASH (Heart Hero + Bursting Flying Paintings)
   // =========================================================================
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} nowMs
    */
   drawSplashScreen(ctx, nowMs) {
+    const safeTop = Math.max(8, Math.round(this.vp.safeTop / this.scale));
+    const safeBot = Math.max(8, Math.round(this.vp.safeBottom / this.scale));
+    const elapsed = this.splashStartMs >= 0 ? Math.max(0, nowMs - this.splashStartMs) : 520;
     const progress = this.splashStartMs >= 0
-      ? Math.min(1, Math.max(0.15, (nowMs - this.splashStartMs) / SPLASH_DURATION_MS))
+      ? Math.min(1, Math.max(0.18, elapsed / SPLASH_DURATION_MS))
       : 0.78;
 
-    // Center grand hanging wooden emblem
-    this.drawHangingWoodSign(ctx, 64, 52, 232, 86, GAME_TITLE, '单指多米诺 · 连锁像素画');
+    // Smooth outward flying-burst progress (already 74% expanded on frame 1, gliding out to 100%)
+    const burstRaw = Math.min(1, elapsed / 720);
+    const burstT = 0.74 + 0.26 * (1 - Math.pow(1 - burstRaw, 3));
+    const cx = this.logicalW / 2;
 
-    // Showcase awning mini-board showing Level 1 Flower
-    const bx = 98;
-    const by = 178;
-    const bw = 164;
-    const bh = 164;
-    if (this.atlas.loaded) {
-      this.atlas.drawNineSlice(ctx, 'frame_board_wood', bx, by, bw, bh, 0.34);
-      this.atlas.drawSprite(ctx, 'awning_strip_red_cream', bx + 8, by - 5, bw - 16, 26);
-    } else {
-      ctx.fillStyle = '#8b512c';
-      roundRectPath(ctx, bx, by, bw, bh, 16);
-      ctx.fill();
-      ctx.fillStyle = '#a7b687';
-      roundRectPath(ctx, bx + 9, by + 9, bw - 18, bh - 18, 10);
+    // Adaptive vertical anchors across both compact (640px) and tall iPhone (780-844px) screens
+    const titleY = Math.max(safeTop + 56, Math.round(this.logicalH * 0.145));
+    const barY = this.logicalH - safeBot - 86;
+    const heroCy = Math.round((titleY + 56 + barY - 22) * 0.5);
+
+    // -----------------------------------------------------------------------
+    // 1) HERO CENTER AURA + FLYING-OUT PAINTINGS BURSTING FROM BEHIND "爱心"
+    // -----------------------------------------------------------------------
+    // Soft warm layered starlight glow behind center artwork (zero shadowBlur / radialGradient)
+    ctx.save();
+    for (const ring of [
+      { rad: 158, col: 'rgba(255, 214, 150, 0.06)' },
+      { rad: 120, col: 'rgba(255, 178, 178, 0.10)' },
+      { rad: 86, col: 'rgba(255, 224, 168, 0.15)' }
+    ]) {
+      ctx.fillStyle = ring.col;
+      ctx.beginPath();
+      ctx.arc(cx, heroCy, ring.rad, 0, Math.PI * 2);
       ctx.fill();
     }
-    this.drawMiniArt(ctx, this.engine.levels[0], bx + 22, by + 32, bw - 44, bh - 48);
+    ctx.restore();
 
-    // Loading progress bar
-    const barX = 60;
-    const barY = 368;
-    const barW = 240;
-    const barH = 20;
+    // 6 vibrant pixel paintings soaring outward radially toward & past the screen edges!
+    const flyers = [
+      { lvIdx: 0,  dx: -136, dy: -128, w: 80, h: 88, rot: -20, phase: 0.4, trailCol: 'rgba(255, 196, 214, 0.44)' }, // 小花 (top-left)
+      { lvIdx: 4,  dx: 138,  dy: -124, w: 82, h: 90, rot: 19,  phase: 1.5, trailCol: 'rgba(255, 218, 132, 0.44)' }, // 蝴蝶 (top-right)
+      { lvIdx: 3,  dx: -168, dy: 2,    w: 84, h: 92, rot: -14, phase: 2.3, trailCol: 'rgba(255, 186, 118, 0.42)' }, // 小猫 (bursting out left edge)
+      { lvIdx: 6,  dx: 168,  dy: 6,    w: 84, h: 92, rot: 15,  phase: 3.1, trailCol: 'rgba(255, 148, 156, 0.42)' }, // 草莓 (bursting out right edge)
+      { lvIdx: 9,  dx: -126, dy: 132,  w: 80, h: 88, rot: -16, phase: 4.2, trailCol: 'rgba(148, 206, 255, 0.42)' }, // 热气球 (bottom-left)
+      { lvIdx: 14, dx: 128,  dy: 128,  w: 82, h: 90, rot: 16,  phase: 5.0, trailCol: 'rgba(182, 232, 174, 0.42)' }  // 彩虹云 (bottom-right)
+    ];
+
+    // Draw luminous outward motion ribbons first so cards soar cleanly above them
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const f of flyers) {
+      const fx = cx + f.dx * burstT;
+      const fy = heroCy + f.dy * burstT + Math.sin(nowMs * 0.0022 + f.phase) * 3.5;
+      const midX = cx + (fx - cx) * 0.5 + (f.dy > 0 ? -12 : 12);
+      const midY = heroCy + (fy - heroCy) * 0.5;
+      ctx.strokeStyle = f.trailCol;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx + (fx - cx) * 0.18, heroCy + (fy - heroCy) * 0.18);
+      if (ctx.quadraticCurveTo) ctx.quadraticCurveTo(midX, midY, fx, fy);
+      else ctx.lineTo(fx, fy);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 252, 228, 0.52)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + (fx - cx) * 0.28, heroCy + (fy - heroCy) * 0.28);
+      if (ctx.quadraticCurveTo) ctx.quadraticCurveTo(midX, midY, fx, fy);
+      else ctx.lineTo(fx, fy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Render each flying painting card
+    for (const f of flyers) {
+      const lv = this.engine.levels[f.lvIdx] || this.engine.levels[0];
+      const bob = Math.sin(nowMs * 0.0022 + f.phase) * 3.5;
+      const fx = cx + f.dx * burstT;
+      const fy = heroCy + f.dy * burstT + bob;
+      const sc = 0.88 + 0.12 * burstT;
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(((f.rot + Math.sin(nowMs * 0.0018 + f.phase) * 1.4) * Math.PI) / 180);
+      ctx.scale(sc, sc);
+
+      const cw = f.w;
+      const ch = f.h;
+      const sp = this.atlas.has('card_level_cleared') ? 'card_level_cleared' : 'card_level_gold';
+      if (!this.atlas.drawSprite(ctx, sp, -cw / 2, -ch / 2, cw, ch)) {
+        ctx.fillStyle = '#fdf6ea';
+        roundRectPath(ctx, -cw / 2, -ch / 2, cw, ch, 10);
+        ctx.fill();
+      }
+      this.drawMiniArt(ctx, lv, -cw / 2 + 10, -ch / 2 + 10, cw - 20, ch - 30);
+      ctx.fillStyle = '#5c381c';
+      ctx.font = fontSpec(9.5, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(lv.def.name, 0, ch / 2 - 7);
+      ctx.restore();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2) CENTRAL HERO MASTERPIECE: "爱心" (Level 2) IN GLEAMING GOLD FRAME
+    // -----------------------------------------------------------------------
+    const heartLv = this.engine.levels[1] || this.engine.levels[0];
+    const heroBob = Math.sin(nowMs * 0.0026) * 3.5;
+    const hw = 148;
+    const hh = 160;
+
+    ctx.save();
+    ctx.translate(cx, heroCy + heroBob);
+    ctx.rotate((Math.sin(nowMs * 0.0015) * 1.4 * Math.PI) / 180);
+
+    // Warm soft shadow cushion behind hero gold frame
+    ctx.fillStyle = 'rgba(20, 14, 38, 0.36)';
+    roundRectPath(ctx, -hw / 2 + 3, -hh / 2 + 9, hw, hh, 18);
+    ctx.fill();
+
+    if (!this.atlas.drawSprite(ctx, 'card_level_gold', -hw / 2, -hh / 2, hw, hh)) {
+      ctx.fillStyle = '#f5cc58';
+      roundRectPath(ctx, -hw / 2, -hh / 2, hw, hh, 16);
+      ctx.fill();
+      ctx.fillStyle = '#92a878';
+      roundRectPath(ctx, -hw / 2 + 12, -hh / 2 + 12, hw - 24, hh - 46, 10);
+      ctx.fill();
+    }
+
+    // Big crisp HD "爱心" painting centered inside the golden hero frame
+    this.drawMiniArt(ctx, heartLv, -hw / 2 + 16, -hh / 2 + 15, hw - 32, hh - 52);
+
+    // Gleaming AI gold star crest at top-right corner of the hero Heart frame
+    this.atlas.drawSprite(ctx, 'icon_star_gold', hw / 2 - 22, -hh / 2 - 6, 26, 26);
+
+    // Hero painting nameplate centered cleanly inside the bottom gilded ribbon
+    ctx.fillStyle = '#5c2d08';
+    ctx.font = fontSpec(13.5, '900');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(heartLv.def.name, 0, hh / 2 - 20);
+    ctx.restore();
+
+    // Twinkling starlight sprites & warm sparkle motes around the bursting collage
+    const stars = [
+      { x: cx - 84, y: heroCy - 72, sz: 16, ph: 0.2 },
+      { x: cx + 88, y: heroCy - 66, sz: 14, ph: 1.7 },
+      { x: cx - 88, y: heroCy + 64, sz: 13, ph: 2.9 },
+      { x: cx + 84, y: heroCy + 68, sz: 15, ph: 4.1 }
+    ];
+    for (const st of stars) {
+      const pulse = 0.85 + 0.18 * Math.sin(nowMs * 0.004 + st.ph);
+      const sz = st.sz * pulse;
+      this.atlas.drawSprite(ctx, 'icon_star_gold', st.x - sz / 2, st.y - sz / 2, sz, sz);
+    }
+
+    // -----------------------------------------------------------------------
+    // 3) TOP FLOATING STORYBOOK GAME TITLE (NO WOODEN PLANK BACKGROUND!)
+    // -----------------------------------------------------------------------
+    const titleChars = Array.from(GAME_TITLE); // ['推','倒','一','幅','画']
+    const charStep = 44;
+    const totalTitleW = (titleChars.length - 1) * charStep;
+    const tilts = [-4.5, 3.0, -2.0, 3.2, -3.5];
+    const yOffs = [2, -3, 1, -2.5, 2];
+
+    // Soft glowing starlight ribbon behind floating title
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 224, 152, 0.14)';
+    roundRectPath(ctx, cx - 122, titleY - 26, 244, 52, 26);
+    ctx.fill();
+    ctx.restore();
+
+    // Playful bouncing sculpted 3D rounded fairytale characters
+    for (let i = 0; i < titleChars.length; i++) {
+      const ch = titleChars[i];
+      const tx = cx - totalTitleW / 2 + i * charStep;
+      const ty = titleY + yOffs[i] + Math.sin(nowMs * 0.003 + i * 0.7) * 1.8;
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate((tilts[i] * Math.PI) / 180);
+      ctx.font = fontSpec(38, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Extruded warm 3D drop shadow
+      ctx.fillStyle = '#3a1a0a';
+      ctx.strokeStyle = '#3a1a0a';
+      ctx.lineWidth = 8.5;
+      ctx.strokeText(ch, 0, 4);
+      ctx.fillText(ch, 0, 4);
+
+      // Rich chocolate-amber outer contour
+      ctx.strokeStyle = '#5c2b0e';
+      ctx.lineWidth = 7.2;
+      ctx.strokeText(ch, 0, 0);
+
+      // Luscious warm cream-to-honey-gold vertical gradient fill
+      const tg = ctx.createLinearGradient(0, -18, 0, 18);
+      tg.addColorStop(0.0, '#fffef6');
+      tg.addColorStop(0.45, '#ffefc0');
+      tg.addColorStop(1.0, '#ffb952');
+      ctx.fillStyle = tg;
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    }
+
+    // Flanking mini stars beside title
+    this.atlas.drawSprite(ctx, 'icon_star_gold', cx - 126, titleY - 12, 18, 18);
+    this.atlas.drawSprite(ctx, 'icon_star_gold', cx + 108, titleY - 12, 18, 18);
+
+    // Translucent midnight frosted pill subtitle (clean, airy, zero heavy wood sign)
+    const subW = 176;
+    const subH = 24;
+    const subY = titleY + 38;
+    ctx.save();
+    ctx.fillStyle = 'rgba(26, 30, 62, 0.56)';
+    roundRectPath(ctx, cx - subW / 2, subY - subH / 2, subW, subH, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 224, 162, 0.42)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.font = fontSpec(11, 'bold');
+    drawOutlinedText(ctx, '单指多米诺 · 连锁像素画', cx, subY + 0.5, '#ffefd0', '#24274c', 2.2);
+
+    // -----------------------------------------------------------------------
+    // 4) BOTTOM LOADING BAR + QUIET VERSION CAPTION (NO HEALTH ADVICE CARD)
+    // -----------------------------------------------------------------------
+    const barX = 56;
+    const barW = this.logicalW - 112;
+    const barH = 18;
     if (!this.atlas.drawNineSlice(ctx, 'progress_bar_track', barX, barY, barW, barH, 0.4)) {
       ctx.fillStyle = '#4f2a13';
-      roundRectPath(ctx, barX, barY, barW, barH, 10);
+      roundRectPath(ctx, barX, barY, barW, barH, 9);
       ctx.fill();
     }
     const fillW = Math.max(16, Math.round((barW - 8) * progress));
     if (!this.atlas.drawNineSlice(ctx, 'progress_bar_fill', barX + 4, barY + 3, fillW, barH - 6, 0.35)) {
       ctx.fillStyle = '#ff9633';
-      roundRectPath(ctx, barX + 4, barY + 3, fillW, barH - 6, 7);
+      roundRectPath(ctx, barX + 4, barY + 3, fillW, barH - 6, 6);
       ctx.fill();
     }
 
     ctx.font = fontSpec(11, 'bold');
-    drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, this.logicalW / 2, barY + 32, '#e4e7ff', '#23274a', 2.8);
-
-    // Full 32-word Health Game Advice wooden parchment card
-    const cx = 24;
-    const cy = 424;
-    const cw = this.logicalW - 48;
-    const ch = 152;
-    if (!this.atlas.drawNineSlice(ctx, 'frame_modal_wood', cx, cy, cw, ch, 0.36)) {
-      ctx.fillStyle = '#8b512c';
-      roundRectPath(ctx, cx, cy, cw, ch, 16);
-      ctx.fill();
-      ctx.fillStyle = '#faf0dc';
-      roundRectPath(ctx, cx + 8, cy + 8, cw - 16, ch - 16, 10);
-      ctx.fill();
-    }
-
-    if (!this.atlas.drawSprite(ctx, 'badge_cadpa_8plus', cx + 16, cy + 16, 34, 20)) {
-      ctx.fillStyle = '#4fb866';
-      roundRectPath(ctx, cx + 16, cy + 16, 32, 18, 5);
-      ctx.fill();
-      ctx.font = fontSpec(11, '900');
-      drawOutlinedText(ctx, '8+', cx + 32, cy + 25.5, '#fff', '#1e572b', 1.5);
-    }
+    drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, cx, barY + 30, '#e8ebff', '#23274a', 2.6);
 
     ctx.save();
-    ctx.fillStyle = '#4a2b17';
-    ctx.font = fontSpec(12, '900');
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('健康游戏忠告 · 适龄提示 CADPA 8+', cx + 56, cy + 26);
-
-    ctx.fillStyle = '#5e402a';
-    ctx.font = fontSpec(12, 'bold');
-    ctx.textAlign = 'center';
-    const advice = [
-      '抵制不良游戏，拒绝盗版游戏。',
-      '注意自我保护，谨防受骗上当。',
-      '适度游戏益脑，沉迷游戏伤身。',
-      '合理安排时间，享受健康生活。'
-    ];
-    advice.forEach((line, idx) => {
-      ctx.fillText(line, this.logicalW / 2, cy + 58 + idx * 21);
-    });
+    ctx.globalAlpha = 0.76;
+    ctx.font = fontSpec(9.5, 'bold');
+    drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, cx, this.logicalH - safeBot - 12, '#cfd4f2', '#202446', 2.0);
     ctx.restore();
 
-    ctx.font = fontSpec(10, 'bold');
-    drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, this.logicalW / 2, this.logicalH - 22, '#c8cdf0', '#23274a', 2.4);
     this.hitBoxes.push({ id: 'skip_splash', x: 0, y: 0, w: this.logicalW, h: this.logicalH });
   }
 
@@ -2254,38 +2415,18 @@ export class CanvasRenderer {
   }
 
   /**
-   * Bottom footer:
-   * - In gameplay ('play'): subtle version caption only (zero age-badge/health-advice clutter).
-   * - On gallery home ('select'): keeps CADPA 8+ & health-advice entry for WeChat C01 compliance.
+   * Clean bottom version footer (age badge & health advice removed from main HUD;
+   * full compliance info remains accessible inside the Settings/About overlay).
    * @param {CanvasRenderingContext2D} ctx
    */
   drawComplianceFooter(ctx) {
     const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
-    if (this.screen === 'play') {
-      const fy = this.logicalH - safeBot - 9;
-      ctx.save();
-      ctx.globalAlpha = 0.72;
-      ctx.font = fontSpec(9.5, 'bold');
-      drawOutlinedText(ctx, `v${GAME_VERSION}`, this.logicalW / 2, fy, '#cfd4f2', '#202446', 2.0, 'center');
-      ctx.restore();
-      return;
-    }
-    const fy = this.logicalH - safeBot - 18;
-    if (!this.atlas.drawSprite(ctx, 'badge_cadpa_8plus', 12, fy, 26, 16)) {
-      ctx.save();
-      ctx.fillStyle = '#4fb866';
-      roundRectPath(ctx, 12, fy, 25, 15, 4);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = fontSpec(10, '900');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('8+', 24.5, fy + 8);
-      ctx.restore();
-    }
-    ctx.font = fontSpec(10, 'bold');
-    drawOutlinedText(ctx, `v${GAME_VERSION} · 健康游戏忠告`, 44, fy + 8.5, '#d9dcf5', '#22264a', 2.4, 'left');
-    this.hitBoxes.push({ id: 'open_info', x: 10, y: fy - 4, w: 155, h: 24 });
+    const fy = this.logicalH - safeBot - 9;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.font = fontSpec(9.5, 'bold');
+    drawOutlinedText(ctx, `v${GAME_VERSION}`, this.logicalW / 2, fy, '#cfd4f2', '#202446', 2.0, 'center');
+    ctx.restore();
   }
 
   // =========================================================================
@@ -3039,9 +3180,9 @@ export class CanvasRenderer {
   drawInfoOverlay(ctx, _skin) {
     this.hitBoxes = [];
     const mx = 14;
-    const my = 62;
+    const mh = Math.min(this.logicalH - 96, 500);
+    const my = Math.max(54, Math.round((this.logicalH - mh) * 0.44));
     const mw = this.logicalW - 28;
-    const mh = Math.min(this.logicalH - 102, 502);
     this.drawModalBackdrop(ctx, '设置与关于', `${GAME_TITLE} v${GAME_VERSION} · 原创单机休闲益智`, my, mh);
 
     const ix = mx + 16;
@@ -3058,9 +3199,9 @@ export class CanvasRenderer {
      * @param {string} btnId
      */
     const drawToggleRow = (ry, title, sub, isOn, btnId) => {
-      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, 46, 0.35)) {
+      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, 44, 0.35)) {
         ctx.fillStyle = '#f3e4c9';
-        roundRectPath(ctx, ix, ry, iw, 44, 10);
+        roundRectPath(ctx, ix, ry, iw, 42, 10);
         ctx.fill();
       }
       ctx.save();
@@ -3068,38 +3209,38 @@ export class CanvasRenderer {
       ctx.font = fontSpec(12, '900');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(title, ix + 11, ry + 15);
+      ctx.fillText(title, ix + 11, ry + 14.5);
       ctx.fillStyle = '#855c39';
       ctx.font = fontSpec(9.5, 'bold');
-      ctx.fillText(sub, ix + 11, ry + 31);
+      ctx.fillText(sub, ix + 11, ry + 30);
       ctx.restore();
 
       const tw = 46;
       const th = 25;
       const tx = ix + iw - tw - 10;
-      const ty = ry + 9.5;
+      const ty = ry + 8.5;
       const sp = isOn ? 'toggle_on' : 'toggle_off';
       if (!this.atlas.drawSprite(ctx, sp, tx - 2, ty - 2, tw + 4, th + 4)) {
         ctx.fillStyle = isOn ? '#5ab868' : '#a8927a';
         roundRectPath(ctx, tx, ty, tw, th, 13);
         ctx.fill();
       }
-      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: 44 });
+      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: 42 });
     };
 
     drawToggleRow(
-      my + 78,
+      my + 76,
       '月下画室背景音乐',
       muted ? '总音效已静音 · 点击可恢复音乐' : '96 秒 G 调柔音钢琴，舒缓循环不重复',
       bgmEnabled && !muted,
       'toggle_bgm'
     );
-    drawToggleRow(my + 128, '骨牌与五声音阶音效', '开启后按连锁节奏奏响 G 调五声音阶', !muted, 'toggle_mute');
-    drawToggleRow(my + 178, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
+    drawToggleRow(my + 124, '骨牌与五声音阶音效', '开启后按连锁节奏奏响 G 调五声音阶', !muted, 'toggle_mute');
+    drawToggleRow(my + 172, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
 
-    // CADPA 8+ & Health Advice card
-    const cy = my + 230;
-    const ch = 188;
+    // CADPA 8+ & Health Advice card (compact, leaves generous breathing room for bottom buttons)
+    const cy = my + 222;
+    const ch = 176;
     if (!this.atlas.drawNineSlice(ctx, 'card_parchment_panel', ix - 1, cy - 1, iw + 2, ch + 2, 0.35)) {
       ctx.fillStyle = '#f5e8d0';
       roundRectPath(ctx, ix, cy, iw, ch, 12);
@@ -3121,28 +3262,28 @@ export class CanvasRenderer {
 
     ctx.fillStyle = '#6c492d';
     ctx.font = fontSpec(10, 'bold');
-    ctx.fillText('纯单机轻量解谜，无内购付费、无暴力内容。', ix + 12, cy + 44);
+    ctx.fillText('纯单机轻量解谜，无内购付费、无暴力内容。', ix + 12, cy + 43);
 
     ctx.strokeStyle = 'rgba(140, 100, 62, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(ix + 12, cy + 59);
-    ctx.lineTo(ix + iw - 12, cy + 59);
+    ctx.moveTo(ix + 12, cy + 57);
+    ctx.lineTo(ix + iw - 12, cy + 57);
     ctx.stroke();
 
     ctx.fillStyle = '#422613';
     ctx.font = fontSpec(12, '900');
     ctx.textAlign = 'center';
-    ctx.fillText('【健康游戏忠告】', ix + iw / 2, cy + 75);
+    ctx.fillText('【健康游戏忠告】', ix + iw / 2, cy + 72);
     ctx.fillStyle = '#5e3f27';
     ctx.font = fontSpec(11, 'bold');
     ['抵制不良游戏，拒绝盗版游戏。', '注意自我保护，谨防受骗上当。', '适度游戏益脑，沉迷游戏伤身。', '合理安排时间，享受健康生活。'].forEach((l, i) => {
-      ctx.fillText(l, ix + iw / 2, cy + 98 + i * 20);
+      ctx.fillText(l, ix + iw / 2, cy + 94 + i * 19);
     });
     ctx.restore();
 
-    // Bottom action row: native feedback (C10) · privacy guide · close
-    const fbY = my + mh - 50;
+    // Bottom action row lifted cleanly with ~24px comfortable breathing room above the bottom wood frame border
+    const fbY = my + mh - 66;
     const fbGap = 6;
     const fbW = Math.floor((iw - fbGap * 2) * 0.32);
     const okW = iw - fbW * 2 - fbGap * 2;
