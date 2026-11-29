@@ -1,0 +1,810 @@
+{
+  "sourceSheet": "design/ui-assets/ui_master_spritesheet.png",
+  "count": 61,
+  "sprites": {
+    "sign_hanging_wood": {
+      "file": "sign_hanging_wood.png",
+      "width": 303,
+      "height": 168,
+      "category": "chrome",
+      "sourceRect": [
+        24,
+        16,
+        330,
+        174
+      ]
+    },
+    "awning_strip_red_cream": {
+      "file": "awning_strip_red_cream.png",
+      "width": 668,
+      "height": 82,
+      "category": "chrome",
+      "sourceRect": [
+        384,
+        38,
+        676,
+        86
+      ]
+    },
+    "banner_wood_bar": {
+      "file": "banner_wood_bar.png",
+      "width": 478,
+      "height": 117,
+      "category": "chrome",
+      "sourceRect": [
+        1088,
+        32,
+        482,
+        122
+      ],
+      "nineSlice": [
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    "frame_board_wood": {
+      "file": "frame_board_wood.png",
+      "width": 245,
+      "height": 250,
+      "category": "frame",
+      "sourceRect": [
+        20,
+        224,
+        252,
+        254
+      ],
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "frame_modal_wood": {
+      "file": "frame_modal_wood.png",
+      "width": 244,
+      "height": 250,
+      "category": "frame",
+      "sourceRect": [
+        296,
+        224,
+        252,
+        254
+      ],
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "card_parchment_panel": {
+      "file": "card_parchment_panel.png",
+      "width": 228,
+      "height": 188,
+      "category": "frame",
+      "sourceRect": [
+        580,
+        238,
+        232,
+        192
+      ],
+      "nineSlice": [
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    "card_rank_row_normal": {
+      "file": "card_rank_row_normal.png",
+      "width": 348,
+      "height": 84,
+      "category": "frame",
+      "sourceRect": [
+        838,
+        234,
+        352,
+        88
+      ],
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "card_rank_row_me": {
+      "file": "card_rank_row_me.png",
+      "width": 348,
+      "height": 84,
+      "category": "frame",
+      "sourceRect": [
+        838,
+        338,
+        352,
+        88
+      ],
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "progress_bar_track": {
+      "file": "progress_bar_track.png",
+      "width": 348,
+      "height": 46,
+      "category": "bar",
+      "sourceRect": [
+        1216,
+        244,
+        352,
+        50
+      ],
+      "nineSlice": [
+        22,
+        22,
+        22,
+        22
+      ]
+    },
+    "progress_bar_fill": {
+      "file": "progress_bar_fill.png",
+      "width": 334,
+      "height": 32,
+      "category": "bar",
+      "sourceRect": [
+        1220,
+        320,
+        342,
+        40
+      ],
+      "nineSlice": [
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    "btn_circle_base": {
+      "file": "btn_circle_base.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        32,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_help": {
+      "file": "btn_circle_help.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        188,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_sound": {
+      "file": "btn_circle_sound.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        344,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_mute": {
+      "file": "btn_circle_mute.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        500,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_gear": {
+      "file": "btn_circle_gear.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        656,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_trophy": {
+      "file": "btn_circle_trophy.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        812,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_palette": {
+      "file": "btn_circle_palette.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        968,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_back": {
+      "file": "btn_circle_back.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        1124,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_close": {
+      "file": "btn_circle_close.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        1280,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_circle_share": {
+      "file": "btn_circle_share.png",
+      "width": 92,
+      "height": 96,
+      "category": "button",
+      "sourceRect": [
+        1436,
+        520,
+        100,
+        106
+      ]
+    },
+    "btn_pill_wood": {
+      "file": "btn_pill_wood.png",
+      "width": 244,
+      "height": 95,
+      "category": "button",
+      "sourceRect": [
+        26,
+        668,
+        248,
+        100
+      ],
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_orange": {
+      "file": "btn_pill_orange.png",
+      "width": 244,
+      "height": 95,
+      "category": "button",
+      "sourceRect": [
+        294,
+        668,
+        248,
+        100
+      ],
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_green": {
+      "file": "btn_pill_green.png",
+      "width": 244,
+      "height": 95,
+      "category": "button",
+      "sourceRect": [
+        562,
+        668,
+        248,
+        100
+      ],
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_disabled": {
+      "file": "btn_pill_disabled.png",
+      "width": 244,
+      "height": 95,
+      "category": "button",
+      "sourceRect": [
+        830,
+        668,
+        248,
+        100
+      ],
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "icon_undo": {
+      "file": "icon_undo.png",
+      "width": 43,
+      "height": 40,
+      "category": "icon",
+      "sourceRect": [
+        1116,
+        684,
+        64,
+        64
+      ]
+    },
+    "icon_bulb": {
+      "file": "icon_bulb.png",
+      "width": 38,
+      "height": 49,
+      "category": "icon",
+      "sourceRect": [
+        1210,
+        684,
+        64,
+        64
+      ]
+    },
+    "icon_reset": {
+      "file": "icon_reset.png",
+      "width": 44,
+      "height": 48,
+      "category": "icon",
+      "sourceRect": [
+        1304,
+        684,
+        64,
+        64
+      ]
+    },
+    "icon_play": {
+      "file": "icon_play.png",
+      "width": 33,
+      "height": 38,
+      "category": "icon",
+      "sourceRect": [
+        1398,
+        684,
+        64,
+        64
+      ]
+    },
+    "icon_star_gold": {
+      "file": "icon_star_gold.png",
+      "width": 52,
+      "height": 49,
+      "category": "icon",
+      "sourceRect": [
+        1492,
+        684,
+        64,
+        64
+      ]
+    },
+    "badge_red_dot": {
+      "file": "badge_red_dot.png",
+      "width": 34,
+      "height": 34,
+      "category": "badge",
+      "sourceRect": [
+        34,
+        848,
+        40,
+        40
+      ]
+    },
+    "medal_rank_1": {
+      "file": "medal_rank_1.png",
+      "width": 72,
+      "height": 72,
+      "category": "badge",
+      "sourceRect": [
+        104,
+        830,
+        76,
+        76
+      ]
+    },
+    "medal_rank_2": {
+      "file": "medal_rank_2.png",
+      "width": 72,
+      "height": 72,
+      "category": "badge",
+      "sourceRect": [
+        200,
+        830,
+        76,
+        76
+      ]
+    },
+    "medal_rank_3": {
+      "file": "medal_rank_3.png",
+      "width": 72,
+      "height": 72,
+      "category": "badge",
+      "sourceRect": [
+        296,
+        830,
+        76,
+        76
+      ]
+    },
+    "toggle_on": {
+      "file": "toggle_on.png",
+      "width": 104,
+      "height": 56,
+      "category": "control",
+      "sourceRect": [
+        410,
+        838,
+        108,
+        60
+      ]
+    },
+    "toggle_off": {
+      "file": "toggle_off.png",
+      "width": 104,
+      "height": 56,
+      "category": "control",
+      "sourceRect": [
+        542,
+        838,
+        108,
+        60
+      ]
+    },
+    "badge_cadpa_8plus": {
+      "file": "badge_cadpa_8plus.png",
+      "width": 90,
+      "height": 56,
+      "category": "badge",
+      "sourceRect": [
+        680,
+        836,
+        94,
+        60
+      ]
+    },
+    "tag_pending_orange": {
+      "file": "tag_pending_orange.png",
+      "width": 126,
+      "height": 50,
+      "category": "badge",
+      "sourceRect": [
+        790,
+        840,
+        130,
+        54
+      ]
+    },
+    "tag_pending_muted": {
+      "file": "tag_pending_muted.png",
+      "width": 126,
+      "height": 50,
+      "category": "badge",
+      "sourceRect": [
+        936,
+        840,
+        130,
+        54
+      ]
+    },
+    "card_level_cleared": {
+      "file": "card_level_cleared.png",
+      "width": 146,
+      "height": 161,
+      "category": "card",
+      "sourceRect": [
+        1089,
+        807,
+        152,
+        166
+      ]
+    },
+    "card_level_next": {
+      "file": "card_level_next.png",
+      "width": 146,
+      "height": 161,
+      "category": "card",
+      "sourceRect": [
+        1255,
+        807,
+        152,
+        166
+      ]
+    },
+    "card_level_locked": {
+      "file": "card_level_locked.png",
+      "width": 146,
+      "height": 161,
+      "category": "card",
+      "sourceRect": [
+        1421,
+        807,
+        152,
+        166
+      ]
+    },
+    "domino_normal": {
+      "file": "domino_normal.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        30,
+        1016,
+        128,
+        132
+      ]
+    },
+    "domino_turn_up": {
+      "file": "domino_turn_up.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        188,
+        1016,
+        128,
+        132
+      ]
+    },
+    "domino_turn_right": {
+      "file": "domino_turn_right.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        346,
+        1016,
+        128,
+        132
+      ]
+    },
+    "domino_turn_down": {
+      "file": "domino_turn_down.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        504,
+        1016,
+        128,
+        132
+      ]
+    },
+    "domino_turn_left": {
+      "file": "domino_turn_left.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        662,
+        1016,
+        128,
+        132
+      ]
+    },
+    "domino_split": {
+      "file": "domino_split.png",
+      "width": 124,
+      "height": 127,
+      "category": "domino",
+      "sourceRect": [
+        820,
+        1016,
+        128,
+        132
+      ]
+    },
+    "token_push_ready": {
+      "file": "token_push_ready.png",
+      "width": 56,
+      "height": 58,
+      "category": "domino",
+      "sourceRect": [
+        998,
+        1048,
+        60,
+        64
+      ]
+    },
+    "token_push_spent": {
+      "file": "token_push_spent.png",
+      "width": 56,
+      "height": 58,
+      "category": "domino",
+      "sourceRect": [
+        1084,
+        1048,
+        60,
+        64
+      ]
+    },
+    "cell_recessed_slot": {
+      "file": "cell_recessed_slot.png",
+      "width": 124,
+      "height": 124,
+      "category": "domino",
+      "sourceRect": [
+        1194,
+        1016,
+        128,
+        128
+      ]
+    },
+    "tile_R": {
+      "file": "tile_R.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        28,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_O": {
+      "file": "tile_O.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        169,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_Y": {
+      "file": "tile_Y.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        310,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_G": {
+      "file": "tile_G.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        451,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_S": {
+      "file": "tile_S.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        592,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_P": {
+      "file": "tile_P.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        733,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_C": {
+      "file": "tile_C.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        874,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_T": {
+      "file": "tile_T.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        1015,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_B": {
+      "file": "tile_B.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        1156,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_K": {
+      "file": "tile_K.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        1297,
+        1196,
+        122,
+        126
+      ]
+    },
+    "tile_W": {
+      "file": "tile_W.png",
+      "width": 117,
+      "height": 119,
+      "category": "tile",
+      "sourceRect": [
+        1438,
+        1196,
+        122,
+        126
+      ]
+    }
+  }
+}

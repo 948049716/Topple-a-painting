@@ -36,15 +36,24 @@
 | `sprites_domino_tiles_sheet.png` | `1024×760` RGBA 透明 PNG | 立起普通/四向转向/十字分岔骨牌、推力方块、绿呢凹格与 11 色落定立体像素瓷砖切图集 |
 | `app_icon_512.png` | `512×512` PNG | **AI 生图木框遮阳棚 + 实机 1×1 方块骨牌花朵**合成微信小游戏商店图标 |
 | `share_cover_500x400.png` | `500×400` PNG (5:4) | **AI 生图彩虹云倒牌插画 + 高清中文字效**合成微信转发分享封面图 |
+| `ui_master_spritesheet.png` | `1600×1360` RGBA 透明 PNG | **单张全量 UI 主精灵图**（严格按最少生成次数原则，1 张图一次性打包全部 **61 个**独立 UI 部件 + 9-slice 坐标 `ui_master_atlas.json`） |
+| `slices/` | 61 个独立 RGBA PNG + `slices_manifest.json` | 由主精灵图自动裁切出的全部 61 个独立透明游戏素材（含总览验收图 `_slices_contact_sheet.png`） |
 | `ai-raw/` | 3 份高清 JPG | 生图模型直出的原始母版（`ai_bg_night_village.jpg`、`ai_app_icon_raw.jpg`、`ai_share_cover_raw.jpg`） |
 
 ---
 
-## 三、可复现重新导出
-
-任何时候调整配色、文案、替换 `ai-raw/` 母版或更新关卡数据后，执行以下命令即可一键重新合成全部 18 张高清 PNG：
+## 三、可复现导出与自动精灵图裁切
 
 ```bash
+# 1. 重新合成全部 10 张 UI 设计图与商店素材
 node tools/render-ui-design.mjs
+
+# 2. 重新构建单张 61 部件主精灵图 + 一键自动裁切为 61 个独立透明 PNG
+node tools/build-ui-spritesheet.mjs
+python3 tools/slice_ui_atlas.py --mode manifest
+
+# 3. 对后续 AI 生图产出的单张白底超级精灵图自动去背 + 连通域裁切（详见 AI_SPRITESHEET_PROMPT.md）
+python3 tools/slice_ui_atlas.py --mode auto-cut --sheet <ai_sheet.jpg> --out design/ui-assets/slices-ai
 ```
+
 
