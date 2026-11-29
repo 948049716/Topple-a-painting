@@ -56,15 +56,17 @@ export class DominoCache {
   /**
    * Re-bake only when cellSize, dpr, skinId, or atlas availability changes.
    * Keeps the calm matte Plan B standing tile body across all skins, paired with
-   * AI-painted storybook directional arrow & 4-way burst emblems from the master atlas.
+   * AI-painted per-skin emblems (cat paw / moon-star / panda face & custom 4-way split crests).
    * @param {number} cellSize
    * @param {number} dpr
    * @param {SkinDef} skin
    * @param {import('./ui-atlas.js').UIAtlas | null} [atlas=null]
    */
   ensure(cellSize, dpr, skin, atlas = null) {
-    const hasAi = Boolean(atlas && atlas.has('domino_emblem_split') && atlas.has('domino_emblem_right'));
-    const cacheKey = `${skin.id}_planB_v2_${hasAi ? 'ai' : 'vec'}`;
+    const hasArrow = Boolean(atlas && atlas.has('domino_emblem_right'));
+    const hasNormal = Boolean(skin.normalEmblem && atlas && atlas.has(skin.normalEmblem));
+    const hasSplit = Boolean(atlas && atlas.has(skin.splitEmblem || 'domino_emblem_split'));
+    const cacheKey = `${skin.id}_skinV3_${hasArrow ? 1 : 0}${hasNormal ? 1 : 0}${hasSplit ? 1 : 0}`;
     if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === cacheKey) {
       return;
     }
@@ -93,7 +95,7 @@ export class DominoCache {
   }
 
   /**
-   * Pre-bake a single Plan B calm matte standing domino tile.
+   * Pre-bake a single calm matte standing domino tile tailored to `skin`.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} ox
    * @param {number} oy
@@ -120,8 +122,10 @@ export class DominoCache {
 
     ctx.save();
 
-    // 1) Gentle grounded shadow on felt
-    ctx.fillStyle = 'rgba(34, 48, 22, 0.18)';
+    // 1) Gentle grounded shadow on felt harmonized with current skin
+    ctx.fillStyle = skin.id === 'starlight_whale'
+      ? 'rgba(18, 24, 58, 0.24)'
+      : (skin.id === 'sakura_cat' ? 'rgba(66, 30, 42, 0.20)' : 'rgba(34, 48, 22, 0.18)');
     roundRectPath(ctx, x + 0.5, y + depth + 1.5, w - 1, h, r);
     ctx.fill();
 
@@ -138,8 +142,8 @@ export class DominoCache {
     roundRectPath(ctx, x, y, w, h, r);
     ctx.fill();
 
-    // 4) Whisper-thin top inner sheen & soft edge border (no dark outline clutter)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    // 4) Whisper-thin top inner sheen & soft edge border
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
     ctx.lineWidth = 1;
     roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(3, r - 1));
     ctx.stroke();
@@ -149,20 +153,27 @@ export class DominoCache {
     roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
     ctx.stroke();
 
-    // 5) Center Symbol (Plan B micro-dot for normal; AI-painted storybook emblems for arrows & 4-way split)
+    // 5) Center Symbol (custom AI skin emblem or Plan B micro-dot for normal; AI emblems for arrows & 4-way split)
     const cx = x + w / 2;
     const cy = y + h / 2;
 
     if (tp === '.') {
-      // Plan B: Single delicate centered micro-dot
-      const pr = Math.max(1.9, Math.min(3.3, w * 0.084));
-      ctx.fillStyle = skin.pipColor;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
+      const normalSp = skin.normalEmblem;
+      const em = w * 0.78;
+      if (!normalSp || !atlas || !atlas.drawSprite(ctx, normalSp, cx - em / 2, cy - em / 2, em, em)) {
+        // Default Plan B: Single delicate centered micro-dot
+        const pr = Math.max(1.9, Math.min(3.3, w * 0.084));
+        ctx.fillStyle = skin.pipColor;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (tp === '+') {
+      const splitSp = (skin.splitEmblem && atlas && atlas.has(skin.splitEmblem))
+        ? skin.splitEmblem
+        : 'domino_emblem_split';
       const em = w * 0.86;
-      if (!atlas || !atlas.drawSprite(ctx, 'domino_emblem_split', cx - em / 2, cy - em / 2, em, em)) {
+      if (!atlas || !atlas.drawSprite(ctx, splitSp, cx - em / 2, cy - em / 2, em, em)) {
         // Sculpted 4-way compass starburst fallback
         const arm = w * 0.32;
         const waist = w * 0.13;

@@ -57,6 +57,8 @@ export interface LevelProgressRecord {
   bestPushes: number;
 }
 
+export type SkinUnlockType = 'default' | 'free_gift' | 'checkin' | 'invite';
+
 export interface PlayerSaveV1 {
   version: 1;
   updatedAt: number;
@@ -67,6 +69,8 @@ export interface PlayerSaveV1 {
   unlockedSkins: string[];
   equippedSkinId: string;
   skinTrial: { skinId: string; remainingLevels: number } | null;
+  skinCheckInDates: string[];
+  invitedFriendCount: number;
   settings: { muted: boolean; bgmEnabled: boolean; haptics: boolean };
   ftueCompleted: boolean;
 }
@@ -75,13 +79,22 @@ export interface SkinDef {
   id: string;
   name: string;
   soundName: string;
-  unlockGoldFrames: number;
+  unlockType: SkinUnlockType;
+  unlockTarget: number;
+  unlockDesc: string;
   bgTop: string;
   bgBottom: string;
   frameOuter: string;
   frameShadow: string;
   feltBg: string;
+  feltBgBot: string;
   feltDot: string;
+  slotFill: string;
+  slotMotif: 'none' | 'paw' | 'star' | 'bamboo';
+  frameSprite: string;
+  awningSprite: string;
+  normalEmblem?: string;
+  splitEmblem?: string;
   normalTop: string;
   normalBot: string;
   normalEdge: string;
@@ -94,6 +107,7 @@ export interface SkinDef {
   splitBot: string;
   splitEdge: string;
   splitIcon: string;
+  particleColors: readonly string[];
   soundStyle: 'wood' | 'marimba' | 'musicbox' | 'bamboo';
 }
 
@@ -130,6 +144,7 @@ export type GameDomainEvent =
   | { type: 'LEVEL_WON'; levelId: number; pushesUsed: number; bestChain: number; isPerfect: boolean; newlyUnlockedSkins: string[]; isAllCleared: boolean }
   | { type: 'LEVEL_FAILED'; remainingStanding: number; canWatchAd: boolean }
   | { type: 'SKIN_CHANGED'; skinId: string }
+  | { type: 'SKIN_UNLOCKED'; skinId: string; method: SkinUnlockType }
   | { type: 'TOAST'; message: string };
 
 export type LeaderboardTab = 'progress' | 'chain' | 'friends';

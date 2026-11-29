@@ -9,7 +9,7 @@ import {
   SKINS
 } from './constants.js';
 import { evaluateHint } from './hint.js';
-import { SaveManager } from './save.js';
+import { SaveManager, getLocalDateKey } from './save.js';
 import { compileLevel, countStanding, simulatePush } from './simulator.js';
 
 /** @typedef {import('../../../types/domain.d.ts').Dir} Dir */
@@ -431,6 +431,91 @@ export class GameEngine {
     this.emit({ type: 'SKIN_CHANGED', skinId });
     this.emit({ type: 'TOAST', message: `已免费试用新皮肤 ${SKIN_TRIAL_LEVELS} 关！` });
     return true;
+  }
+
+  /**
+   * Directly claim a free-gift skin (e.g. 星海小鲸鱼) and equip it immediately.
+   * @param {string} skinId
+   * @returns {boolean}
+   */
+  claimFreeSkin(skinId) {
+    const skin = SKINS.find(s => s.id === skinId);
+    if (!skin || skin.unlockType !== 'free_gift') return false;
+    if (!this.save.isSkinUnlocked(skin.id)) {
+      this.save.data.unlockedSkins.push(skin.id);
+    }
+    this.save.data.equippedSkinId = skin.id;
+    this.save.data.skinTrial = null;
+    this.save.save();
+    this.emit({ type: 'SKIN_UNLOCKED', skinId: skin.id, method: 'free_gift' });
+    this.emit({ type: 'SKIN_CHANGED', skinId: skin.id });
+    this.emit({ type: 'TOAST', message: `免费领取成功！已换上「${skin.name}」` });
+    return true;
+  }
+
+  /**
+   * Record one daily check-in toward the 3-day check-in skin (e.g. 粉樱猫猫屋).
+   * Prevents duplicate check-in on the same calendar day; unlocks & equips automatically at day 3.
+   * @param {string} [dateKey]
+   * @returns {{ ok: boolean; unlocked: boolean; reason?: 'ALREADY_UNLOCKED' | 'ALREADY_CHECKED_TODAY'; count: number; target: number }}
+   */
+  checkInForSkin(dateKey = getLocalDateKey()) {
+    const skin = SKINS.find(s => s.unlockType === 'checkin');
+    if (!skin) return { ok: false, unlocked: false, count: 0, target: 0 };
+    const target = skin.unlockTarget;
+    if (this.save.isSkinUnlocked(skin.id)) {
+      return { ok: false, unlocked: true, reason: 'ALREADY_UNLOCKED', count: this.save.getCheckInCount(), target };
+    }
+    if (this.save.hasCheckedInToday(dateKey)) {
+      const count = this.save.getCheckInCount();
+      this.emit({ type: 'TOAST', message: `今日已签到（${count}/${target}天），明天再来吧` });
+      return { ok: false, unlocked: false, reason: 'ALREADY_CHECKED_TODAY', count, target };
+    }
+
+    this.save.data.skinCheckInDates.push(dateKey);
+    const count = this.save.getCheckInCount();
+    const newly = this.save.syncSkinUnlocks();
+    const unlockedNow = newly.includes(skin.id) || this.save.isSkinUnlocked(skin.id);
+
+    if (unlockedNow) {
+      this.save.data.equippedSkinId = skin.id;
+      this.save.data.skinTrial = null;
+      this.save.save();
+      this.emit({ type: 'SKIN_UNLOCKED', skinId: skin.id, method: 'checkin' });
+      this.emit({ type: 'SKIN_CHANGED', skinId: skin.id });
+      this.emit({ type: 'TOAST', message: `签到满 ${target} 天！已解锁并换上「${skin.name}」` });
+    } else {
+      this.save.save();
+      this.emit({ type: 'TOAST', message: `今日签到成功（${count}/${target}天），再签 ${target - count} 天解锁` });
+    }
+    return { ok: true, unlocked: unlockedNow, count, target };
+  }
+
+  /**
+   * Record a completed friend invite toward the invite-unlock skin (e.g. 翠竹熊猫院).
+   * Unlocks & equips automatically once invitedFriendCount reaches target (1).
+   * @returns {{ unlocked: boolean; count: number; skinId: string | null }}
+   */
+  recordFriendInvite() {
+    const skin = SKINS.find(s => s.unlockType === 'invite');
+    if (!skin) return { unlocked: false, count: this.save.data.invitedFriendCount, skinId: null };
+    if (this.save.isSkinUnlocked(skin.id)) {
+      return { unlocked: true, count: this.save.data.invitedFriendCount, skinId: skin.id };
+    }
+    this.save.data.invitedFriendCount = Math.max(1, this.save.data.invitedFriendCount + 1);
+    const newly = this.save.syncSkinUnlocks();
+    const unlockedNow = newly.includes(skin.id) || this.save.isSkinUnlocked(skin.id);
+    if (unlockedNow) {
+      this.save.data.equippedSkinId = skin.id;
+      this.save.data.skinTrial = null;
+      this.save.save();
+      this.emit({ type: 'SKIN_UNLOCKED', skinId: skin.id, method: 'invite' });
+      this.emit({ type: 'SKIN_CHANGED', skinId: skin.id });
+      this.emit({ type: 'TOAST', message: `邀请好友成功！已解锁并换上「${skin.name}」` });
+    } else {
+      this.save.save();
+    }
+    return { unlocked: unlockedNow, count: this.save.data.invitedFriendCount, skinId: skin.id };
   }
 
   /**

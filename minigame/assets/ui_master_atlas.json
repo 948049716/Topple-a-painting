@@ -2,8 +2,8 @@
   "meta": {
     "image": "ui_master_spritesheet.png",
     "width": 1600,
-    "height": 1560,
-    "spriteCount": 67,
+    "height": 2480,
+    "spriteCount": 83,
     "styleReference": "design/ui-screens/00_style_reference.jpeg"
   },
   "frames": {
@@ -547,6 +547,136 @@
       "w": 152,
       "h": 166,
       "category": "card"
+    },
+    "domino_sakura_normal": {
+      "x": 906,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_sakura_split": {
+      "x": 1018,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_whale_normal": {
+      "x": 1130,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_whale_split": {
+      "x": 1242,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_panda_normal": {
+      "x": 1354,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_panda_split": {
+      "x": 1466,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "frame_board_sakura_cat": {
+      "x": 20,
+      "y": 1570,
+      "w": 252,
+      "h": 254,
+      "category": "skin_frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "frame_board_starlight_whale": {
+      "x": 296,
+      "y": 1570,
+      "w": 252,
+      "h": 254,
+      "category": "skin_frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "frame_board_bamboo_panda": {
+      "x": 572,
+      "y": 1570,
+      "w": 252,
+      "h": 254,
+      "category": "skin_frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "ornament_sakura_flower": {
+      "x": 880,
+      "y": 1646,
+      "w": 64,
+      "h": 64,
+      "category": "skin_ornament"
+    },
+    "ornament_sakura_petal": {
+      "x": 980,
+      "y": 1646,
+      "w": 64,
+      "h": 64,
+      "category": "skin_ornament"
+    },
+    "ornament_whale_corner": {
+      "x": 1084,
+      "y": 1636,
+      "w": 84,
+      "h": 84,
+      "category": "skin_ornament"
+    },
+    "ornament_panda_knot": {
+      "x": 1208,
+      "y": 1642,
+      "w": 72,
+      "h": 72,
+      "category": "skin_ornament"
+    },
+    "skin_awning_sakura_cat": {
+      "x": 24,
+      "y": 1872,
+      "w": 680,
+      "h": 280,
+      "category": "skin_awning"
+    },
+    "skin_awning_starlight_whale": {
+      "x": 744,
+      "y": 1872,
+      "w": 680,
+      "h": 280,
+      "category": "skin_awning"
+    },
+    "skin_awning_bamboo_panda": {
+      "x": 24,
+      "y": 2176,
+      "w": 680,
+      "h": 280,
+      "category": "skin_awning"
     }
   }
 }
