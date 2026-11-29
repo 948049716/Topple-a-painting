@@ -199,7 +199,7 @@ test('SaveManager: dual-backup CRC32 recovers seamlessly when main save is corru
   assert.ok(st.readStorage(SAVE_KEY_BAK));
 });
 
-test('Full 20-level playthrough unlocks all 3 skins (5/12/18 gold frames), collage flag & respects ad protection', () => {
+test('Full 20-level playthrough earns 20 gold frames, triggers collage flag, respects ad protection, and keeps 3 themed skins locked by default', () => {
   const { engine, save } = makeEngine();
   // Ad rescue strictly blocked on Lv.1-3
   assert.equal(engine.canOfferExtraPush(), false);
@@ -221,8 +221,78 @@ test('Full 20-level playthrough unlocks all 3 skins (5/12/18 gold frames), colla
 
   assert.equal(save.countCleared(), 20);
   assert.equal(save.countGoldFrames(), 20);
-  assert.equal(save.data.unlockedSkins.length, 4); // default + 3 unlockable skins
+  assert.deepEqual(save.data.unlockedSkins, ['warm_wood']); // 3 themed skins stay locked by default
   assert.equal(allClearedFired, true);
+});
+
+test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-in, Bamboo Panda 1-friend invite & legacy migration', () => {
+  const { engine, save, storage } = makeEngine();
+
+  // 1) Initially only default warm_wood is unlocked; red dot alerts player to free gift & check-in
+  assert.deepEqual(save.data.unlockedSkins, ['warm_wood']);
+  assert.equal(save.getActiveSkinId(), 'warm_wood');
+  assert.equal(save.hasSkinRedDot('2026-11-29'), true);
+  assert.equal(engine.equipSkin('starlight_whale'), false);
+
+  // 2) Starlight Whale: direct free gift claim
+  assert.equal(engine.claimFreeSkin('starlight_whale'), true);
+  assert.equal(save.isSkinUnlocked('starlight_whale'), true);
+  assert.equal(save.getActiveSkinId(), 'starlight_whale');
+  assert.equal(engine.claimFreeSkin('sakura_cat'), false); // non-free skin rejected
+
+  // 3) Sakura Cat: 3 unique calendar days check-in (same-day dedup enforced)
+  const d1 = engine.checkInForSkin('2026-11-29');
+  assert.equal(d1.ok, true);
+  assert.equal(d1.unlocked, false);
+  assert.equal(d1.count, 1);
+  assert.equal(save.hasSkinRedDot('2026-11-29'), false); // free gift claimed + today checked in
+  assert.equal(save.hasSkinRedDot('2026-11-30'), true);  // next day available again
+
+  const dup = engine.checkInForSkin('2026-11-29');
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'ALREADY_CHECKED_TODAY');
+  assert.equal(save.getCheckInCount(), 1);
+
+  const d2 = engine.checkInForSkin('2026-11-30');
+  assert.equal(d2.ok, true);
+  assert.equal(d2.unlocked, false);
+  assert.equal(d2.count, 2);
+
+  const d3 = engine.checkInForSkin('2026-12-01');
+  assert.equal(d3.ok, true);
+  assert.equal(d3.unlocked, true);
+  assert.equal(d3.count, 3);
+  assert.equal(save.isSkinUnlocked('sakura_cat'), true);
+  assert.equal(save.getActiveSkinId(), 'sakura_cat');
+  assert.equal(save.hasSkinRedDot('2026-12-02'), false);
+
+  // 4) Bamboo Panda: invite 1 friend unlocks immediately
+  assert.equal(save.isSkinUnlocked('bamboo_panda'), false);
+  const inv = engine.recordFriendInvite();
+  assert.equal(inv.unlocked, true);
+  assert.equal(inv.count, 1);
+  assert.equal(save.isSkinUnlocked('bamboo_panda'), true);
+  assert.equal(save.getActiveSkinId(), 'bamboo_panda');
+  assert.equal(save.data.unlockedSkins.length, 4);
+
+  // 5) Save persistence across reload
+  const reloaded = new SaveManager(storage);
+  reloaded.load();
+  assert.equal(reloaded.data.unlockedSkins.length, 4);
+  assert.equal(reloaded.getCheckInCount(), 3);
+  assert.equal(reloaded.data.invitedFriendCount, 1);
+  assert.equal(reloaded.getActiveSkinId(), 'bamboo_panda');
+
+  // 6) Legacy skin IDs do NOT auto-unlock the 3 redesigned skins
+  const legacySt = memStorage();
+  const legacySm = new SaveManager(legacySt);
+  legacySm.data.unlockedSkins = ['warm_wood', 'oak_marimba', 'crystal_box', 'bamboo_chime'];
+  legacySm.data.equippedSkinId = 'crystal_box';
+  legacySm.save();
+  const migrated = new SaveManager(legacySt);
+  migrated.load();
+  assert.deepEqual(migrated.data.unlockedSkins, ['warm_wood']);
+  assert.equal(migrated.getActiveSkinId(), 'warm_wood');
 });
 
 test('Leaderboard: climbs rank live on level clears and sorts both progress and chain tabs deterministically', () => {
@@ -510,10 +580,34 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.overlay = 'info';
     app.renderer.render(160, 0.016);
 
-    // Verify new AI domino emblems & gallery gold frame exist in the loaded atlas
-    for (const sp of ['domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split', 'card_level_gold']) {
+    // Verify AI domino emblems, gallery gold frame, and all 16 redesigned skin sprites exist in the loaded atlas
+    for (const sp of [
+      'domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split',
+      'card_level_gold',
+      'frame_board_sakura_cat', 'frame_board_starlight_whale', 'frame_board_bamboo_panda',
+      'skin_awning_sakura_cat', 'skin_awning_starlight_whale', 'skin_awning_bamboo_panda',
+      'domino_sakura_normal', 'domino_sakura_split',
+      'domino_whale_normal', 'domino_whale_split',
+      'domino_panda_normal', 'domino_panda_split',
+      'ornament_sakura_flower', 'ornament_sakura_petal', 'ornament_whale_corner', 'ornament_panda_knot'
+    ]) {
       assert.equal(app.atlas.has(sp), true, `UIAtlas must include ${sp}`);
     }
+
+    // Unlock and render all 3 redesigned skins cleanly under strict iOS CoreGraphics checks
+    app.engine.claimFreeSkin('starlight_whale');
+    app.renderer.overlay = 'none';
+    app.renderer.screen = 'play';
+    app.renderer.render(170, 0.016);
+    app.engine.checkInForSkin('2026-11-29');
+    app.engine.checkInForSkin('2026-11-30');
+    app.engine.checkInForSkin('2026-12-01');
+    app.renderer.render(180, 0.016);
+    app.engine.recordFriendInvite();
+    app.renderer.render(190, 0.016);
+    app.renderer.overlay = 'skins';
+    app.renderer.render(195, 0.016);
+    app.engine.equipSkin('warm_wood');
 
     // Verify all 20 levels compile with 2x2 HD art and render cleanly across fusion wave, gallery & 20-art collage
     for (const lv of app.engine.levels) {

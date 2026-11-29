@@ -151,13 +151,18 @@ export async function bootstrap(platform) {
       });
     } else if (ev.type === 'SKIN_CHANGED') {
       sound.soundStyle = getSkinById(ev.skinId).soundStyle;
-      renderer.tableCacheKey = '';
+      renderer.recomputeBoardMetrics();
       sound.playClack(3, 1);
       platform.reportEvent('skin_equip', { skin_id: ev.skinId });
+    } else if (ev.type === 'SKIN_UNLOCKED') {
+      sound.playHint();
+      platform.reportEvent('skin_unlock', { skin_id: ev.skinId, method: ev.method });
     } else if (ev.type === 'TOAST') {
       renderer.showToast(ev.message, now);
     }
   });
+
+  let pendingInviteUnlock = false;
 
   // Helper for rewarded ad + graceful fallback (docs/05 §2.3)
   let adBusy = false;
@@ -338,6 +343,26 @@ export async function bootstrap(platform) {
       sound.playUndo();
     } else if (id === 'equip_skin' && typeof payload === 'string') {
       engine.equipSkin(payload);
+    } else if (id === 'claim_free_skin' && typeof payload === 'string') {
+      engine.claimFreeSkin(payload);
+    } else if (id === 'checkin_skin') {
+      const res = engine.checkInForSkin();
+      if (res.ok && !res.unlocked) sound.playTap();
+      else if (!res.ok) sound.playUndo();
+    } else if (id === 'invite_skin' && typeof payload === 'string') {
+      sound.playTap();
+      const def = engine.currentLevel().def;
+      platform.shareMessage({
+        title: '来和我一起玩《推倒一幅画》！单指推倒骨牌点亮像素画，超解压～',
+        query: `invite=${payload}&level=${def.levelId}`
+      });
+      platform.reportEvent('share_event', { scene: 'invite_skin', skin_id: payload });
+      if (platform.name === 'wx') {
+        pendingInviteUnlock = true;
+        renderer.showToast('选择一位微信好友发出邀请后返回即可解锁', currentNowMs);
+      } else {
+        engine.recordFriendInvite();
+      }
     } else if (id === 'trial_skin' && typeof payload === 'string') {
       void triggerRewardedAction('A3', () => {
         engine.startSkinTrial(payload);
@@ -454,7 +479,13 @@ export async function bootstrap(platform) {
   });
 
   platform.onResize(vp => renderer.resize(vp));
-  platform.onLifecycle(state => sound.onLifecycle(state));
+  platform.onLifecycle(state => {
+    sound.onLifecycle(state);
+    if (state === 'show' && pendingInviteUnlock) {
+      pendingInviteUnlock = false;
+      engine.recordFriendInvite();
+    }
+  });
 
   // Hot-start from a friend's share card while the game was in background
   if (platform.onLaunchQuery) {

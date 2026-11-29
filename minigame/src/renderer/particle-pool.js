@@ -61,11 +61,15 @@ export class ParticlePool {
    * @param {number} cy
    * @param {number} dx
    * @param {number} dy
+   * @param {readonly string[]} [colors]
    */
-  spawnDust(cx, cy, dx, dy) {
+  spawnDust(cx, cy, dx, dy, colors) {
     for (let k = 0; k < 3; k++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 25 + Math.random() * 45;
+      const col = colors && colors.length
+        ? colors[k % colors.length]
+        : 'rgba(255,250,235,0.92)';
       this.spawn(
         cx,
         cy,
@@ -75,8 +79,8 @@ export class ParticlePool {
         5,
         5,
         0.32,
-        'rgba(255,250,235,0.92)',
-        0
+        col,
+        (Math.random() - 0.5) * 4
       );
     }
   }

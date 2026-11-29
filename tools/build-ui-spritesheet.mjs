@@ -9,7 +9,7 @@ const ASSETS_DIR = path.join(ROOT, 'design', 'ui-assets');
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const SHEET_W = 1600;
-const SHEET_H = 1560;
+const SHEET_H = 2480;
 
 const HTML = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -172,6 +172,111 @@ function drawWoodFrame9(ctx, x, y, w, h, innerBg) {
   ctx.strokeStyle = 'rgba(42, 26, 12, 0.28)'; ctx.lineWidth = 2.5; ctx.stroke();
   ctx.strokeStyle = '#3a1e0e'; ctx.lineWidth = 4;
   rr(ctx, x, y, w, h, 32); ctx.stroke();
+  ctx.restore();
+}
+
+function drawThemedBoardFrame9(ctx, x, y, w, h, style) {
+  ctx.save();
+  // Grounded ambient drop shadow
+  ctx.fillStyle = 'rgba(12, 14, 34, 0.36)';
+  rr(ctx, x + 2, y + 9, w, h, 34); ctx.fill();
+
+  const pad = 24;
+  if (style === 'sakura_cat') {
+    // Honey-maple light warm wood molding matching skin_01_sakura_cat.jpg
+    ctx.fillStyle = '#995e25';
+    rr(ctx, x, y + 6, w, h, 32); ctx.fill();
+    ctx.strokeStyle = '#472410'; ctx.lineWidth = 4; ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#f4ca84');
+    fg.addColorStop(0.45, '#dea358');
+    fg.addColorStop(1.0, '#be7e39');
+    ctx.fillStyle = fg;
+    rr(ctx, x, y, w, h, 32); ctx.fill();
+    drawWoodTexture(ctx, x, y, w, h, 32);
+
+    ctx.strokeStyle = 'rgba(255, 244, 212, 0.56)'; ctx.lineWidth = 3;
+    rr(ctx, x + 4.5, y + 4.5, w - 9, h - 9, 28); ctx.stroke();
+
+    // Inner rabbet & muted dusty-mauve felt
+    ctx.fillStyle = '#965b28';
+    rr(ctx, x + pad - 5, y + pad - 5, w - (pad - 5) * 2, h - (pad - 5) * 2, 20); ctx.fill();
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, '#ba8f96');
+    bg.addColorStop(1, '#a37881');
+    ctx.fillStyle = bg;
+    rr(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 34, 46, 0.32)'; ctx.lineWidth = 2.6; ctx.stroke();
+
+    ctx.strokeStyle = '#472410'; ctx.lineWidth = 4;
+    rr(ctx, x, y, w, h, 32); ctx.stroke();
+  } else if (style === 'starlight_whale') {
+    // Deep sapphire lacquered wood inlaid with brushed antique champagne gold matching skin_02_starlight_whale.jpg
+    ctx.fillStyle = '#152245';
+    rr(ctx, x, y + 6, w, h, 30); ctx.fill();
+    ctx.strokeStyle = '#0e1730'; ctx.lineWidth = 4; ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#3e5a96');
+    fg.addColorStop(0.5, '#273f73');
+    fg.addColorStop(1.0, '#1b2d57');
+    ctx.fillStyle = fg;
+    rr(ctx, x, y, w, h, 30); ctx.fill();
+
+    // Soft top satin gleam
+    ctx.strokeStyle = 'rgba(176, 204, 255, 0.32)'; ctx.lineWidth = 2.6;
+    rr(ctx, x + 4, y + 4, w - 8, h - 8, 26); ctx.stroke();
+
+    // Brushed antique gold inner frame inlay border
+    const goldG = ctx.createLinearGradient(x, y, x + w, y + h);
+    goldG.addColorStop(0.0, '#f5d98e');
+    goldG.addColorStop(0.5, '#d4a652');
+    goldG.addColorStop(1.0, '#b58435');
+    ctx.fillStyle = goldG;
+    rr(ctx, x + pad - 7, y + pad - 7, w - (pad - 7) * 2, h - (pad - 7) * 2, 21); ctx.fill();
+    ctx.strokeStyle = '#1b274a'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Inner twilight-periwinkle velvet mat
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, '#7080b0');
+    bg.addColorStop(1, '#5b6a99');
+    ctx.fillStyle = bg;
+    rr(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 15); ctx.fill();
+    ctx.strokeStyle = 'rgba(18, 26, 62, 0.36)'; ctx.lineWidth = 2.6; ctx.stroke();
+
+    ctx.strokeStyle = '#0e1730'; ctx.lineWidth = 4;
+    rr(ctx, x, y, w, h, 30); ctx.stroke();
+  } else if (style === 'bamboo_panda') {
+    // Segmented jade-green bamboo pole molding matching skin_03_bamboo_panda.jpg
+    ctx.fillStyle = '#3f6b24';
+    rr(ctx, x, y + 6, w, h, 28); ctx.fill();
+    ctx.strokeStyle = '#2d4217'; ctx.lineWidth = 4; ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#a6db74');
+    fg.addColorStop(0.45, '#78b84c');
+    fg.addColorStop(1.0, '#558c34');
+    ctx.fillStyle = fg;
+    rr(ctx, x, y, w, h, 28); ctx.fill();
+
+    // Cylindrical bamboo glossy highlight rim
+    ctx.strokeStyle = 'rgba(232, 255, 194, 0.50)'; ctx.lineWidth = 3.2;
+    rr(ctx, x + 5, y + 5, w - 10, h - 10, 24); ctx.stroke();
+
+    // Inner forest shadow lip & calm celadon-teal stone courtyard felt
+    ctx.fillStyle = '#47732b';
+    rr(ctx, x + pad - 5, y + pad - 5, w - (pad - 5) * 2, h - (pad - 5) * 2, 18); ctx.fill();
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, '#89b3a7');
+    bg.addColorStop(1, '#749e92');
+    ctx.fillStyle = bg;
+    rr(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(26, 58, 50, 0.30)'; ctx.lineWidth = 2.6; ctx.stroke();
+
+    ctx.strokeStyle = '#2d4217'; ctx.lineWidth = 4;
+    rr(ctx, x, y, w, h, 28); ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1005,6 +1110,65 @@ async function build() {
   drawGalleryGoldCard(ctx, 724, 1368, 140, 152);
   reg('card_level_gold', 719, 1363, 152, 166, 'card');
 
+  // === ROW 8 RIGHT (x=906..1560, y=1394..1490): 6 AI Custom Skin Domino Emblems ===
+  const skinEmblems = [
+    'domino_sakura_normal',
+    'domino_sakura_split',
+    'domino_whale_normal',
+    'domino_whale_split',
+    'domino_panda_normal',
+    'domino_panda_split'
+  ];
+  for (let i = 0; i < skinEmblems.length; i++) {
+    const name = skinEmblems[i];
+    const ex = 906 + i * 112;
+    const ey = 1394;
+    const aiEm = await loadAi(name);
+    if (aiEm) {
+      ctx.drawImage(aiEm, ex, ey, 96, 96);
+    }
+    reg(name, ex, ey, 96, 96, 'skin_domino');
+  }
+
+  // === ROW 9 (y=1568..1840): 3 Custom 9-Slice Skin Board Frames + 4 AI Corner Ornaments ===
+  const skinFrames = [
+    ['frame_board_sakura_cat', 'sakura_cat', 28],
+    ['frame_board_starlight_whale', 'starlight_whale', 304],
+    ['frame_board_bamboo_panda', 'bamboo_panda', 580]
+  ];
+  for (const [name, style, fx] of skinFrames) {
+    drawThemedBoardFrame9(ctx, fx, 1578, 236, 236, style);
+    reg(name, fx - 8, 1570, 252, 254, 'skin_frame', [46, 46, 46, 46]);
+  }
+
+  const ornaments = [
+    ['ornament_sakura_flower', 880, 1646, 64, 64],
+    ['ornament_sakura_petal', 980, 1646, 64, 64],
+    ['ornament_whale_corner', 1084, 1636, 84, 84],
+    ['ornament_panda_knot', 1208, 1642, 72, 72]
+  ];
+  for (const [name, ox, oy, ow, oh] of ornaments) {
+    const aiOrn = await loadAi(name);
+    if (aiOrn) {
+      ctx.drawImage(aiOrn, ox, oy, ow, oh);
+    }
+    reg(name, ox, oy, ow, oh, 'skin_ornament');
+  }
+
+  // === ROW 10–11 (y=1868..2456): 3 Full-Width Themed Scalloped Awnings with Cute Mascots ===
+  const awnings = [
+    ['skin_awning_sakura_cat', 24, 1872],
+    ['skin_awning_starlight_whale', 744, 1872],
+    ['skin_awning_bamboo_panda', 24, 2176]
+  ];
+  for (const [name, ax, ay] of awnings) {
+    const aiAwn = await loadAi(name);
+    if (aiAwn) {
+      ctx.drawImage(aiAwn, ax, ay, 680, 280);
+    }
+    reg(name, ax, ay, 680, 280, 'skin_awning');
+  }
+
   const payload = {
     meta: {
       image: 'ui_master_spritesheet.png',
@@ -1028,6 +1192,9 @@ build().catch(e => fetch('/error', { method: 'POST', body: String(e.stack || e) 
 
 let doneResolve, doneReject;
 const done = new Promise((res, rej) => { doneResolve = res; doneReject = rej; });
+
+const MINIGAME_ASSETS_DIR = path.join(ROOT, 'minigame', 'assets');
+fs.mkdirSync(MINIGAME_ASSETS_DIR, { recursive: true });
 
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/') {
@@ -1062,10 +1229,13 @@ const server = http.createServer((req, res) => {
     const body = Buffer.concat(chunks).toString('utf8');
     if (req.url === '/save-sheet') {
       const b64 = body.replace(/^data:image\/png;base64,/, '');
-      fs.writeFileSync(path.join(ASSETS_DIR, 'ui_master_spritesheet.png'), Buffer.from(b64, 'base64'));
+      const buf = Buffer.from(b64, 'base64');
+      fs.writeFileSync(path.join(ASSETS_DIR, 'ui_master_spritesheet.png'), buf);
+      fs.writeFileSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png'), buf);
       res.writeHead(200); res.end('ok');
     } else if (req.url === '/save-atlas') {
       fs.writeFileSync(path.join(ASSETS_DIR, 'ui_master_atlas.json'), body, 'utf8');
+      fs.writeFileSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_atlas.json'), body, 'utf8');
       res.writeHead(200); res.end('ok');
     } else if (req.url === '/done') {
       res.writeHead(200); res.end('ok');
@@ -1091,7 +1261,8 @@ const chrome = execFile('/usr/bin/google-chrome', [
 try {
   await Promise.race([done, new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 20000))]);
   const atlas = JSON.parse(fs.readFileSync(path.join(ASSETS_DIR, 'ui_master_atlas.json'), 'utf8'));
-  console.log(`Built ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}) with ${atlas.meta.spriteCount} packed UI sprites.`);
+  const kb = (fs.statSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png')).size / 1024).toFixed(1);
+  console.log(`Built ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}, ${kb} KB) with ${atlas.meta.spriteCount} packed UI sprites (synced to minigame/assets/).`);
 } finally {
   chrome.kill();
   server.close();

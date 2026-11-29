@@ -36,6 +36,9 @@ import { UIAtlas, drawOutlinedText, fontSpec } from './ui-atlas.js';
  */
 
 const SPLASH_DURATION_MS = 1850;
+const TABLE_TOP_OVER = 96;
+const TABLE_BOT_OVER = 14;
+const TABLE_SIDE_OVER = 12;
 
 export class CanvasRenderer {
   /**
@@ -212,7 +215,7 @@ export class CanvasRenderer {
     };
   }
 
-  /** Compute exact board frame & cell grid metrics (preserving scalloped awning room + E10 >= 24px). */
+  /** Compute exact board frame & cell grid metrics (preserving scalloped awning + mascot room & E10 >= 24px). */
   recomputeBoardMetrics() {
     const snap = this.engine.getSnapshot();
     const { W, H } = snap.level;
@@ -222,16 +225,19 @@ export class CanvasRenderer {
       ? Math.ceil(this.vp.capsuleRect.bottom / this.scale)
       : safeTopLogical + 36;
 
-    // Row 1 (left-only back + level sign aligned with capsule) + Row 2 (utility buttons + push tokens below capsule & "更多游戏")
+    // Row 1 (left-only back + level sign aligned with capsule) + Row 2 (utility buttons + push tokens)
     const headerBottom = Math.max(safeTopLogical + 80, capsuleBotLogical + 40);
-    const bottomReserve = 152 + safeBotLogical;
+    const isThemedMascot = this.getSkin().id !== 'warm_wood';
+    // Generous vertical headroom above board so cat ears / whale moon / panda chime clear Row 2 HUD cleanly
+    const mascotGap = isThemedMascot ? (this.logicalH >= 700 ? 52 : 24) : 10;
+    const bottomReserve = (isThemedMascot && this.logicalH < 700 ? 136 : 152) + safeBotLogical;
 
     const frameMarginX = 6;
     const sideInset = 13; // wood rim + felt inner margin (360 - 38 = 322 >= 12*24 + 11*3 = 321)
     const awningPadTop = 28;
     const padBot = 14;
     const availW = this.logicalW - (frameMarginX + sideInset) * 2;
-    const maxFrameH = Math.max(252, this.logicalH - headerBottom - bottomReserve);
+    const maxFrameH = Math.max(252, this.logicalH - headerBottom - mascotGap - bottomReserve + 10);
     const availH = Math.max(200, maxFrameH - awningPadTop - padBot);
 
     const csW = Math.floor((availW - (W - 1) * CELL_GAP_PX) / W);
@@ -244,7 +250,7 @@ export class CanvasRenderer {
     const frameH = Math.min(maxFrameH, Math.max(gridH + awningPadTop + padBot, Math.min(frameW + 18, maxFrameH)));
 
     const frameX = Math.round((this.logicalW - frameW) / 2);
-    const frameY = Math.round(headerBottom + 10);
+    const frameY = Math.round(headerBottom + mascotGap);
     const gridX = Math.round(frameX + (frameW - gridW) / 2);
     const gridY = Math.round(frameY + awningPadTop + (frameH - awningPadTop - padBot - gridH) / 2);
 
@@ -602,25 +608,23 @@ export class CanvasRenderer {
       grad.addColorStop(1, '#87a36e');
     } else {
       grad.addColorStop(0, skin.feltBg);
-      grad.addColorStop(1, skin.feltBg);
+      grad.addColorStop(1, skin.feltBgBot || skin.feltBg);
     }
     ctx.fillStyle = grad;
     roundRectPath(ctx, ix, iy, iw, ih, 10);
     ctx.fill();
 
-    // Subtle warm golden gallery inner border framing the finished painting
-    ctx.strokeStyle = 'rgba(255, 246, 214, 0.48)';
+    // Subtle warm gallery inner border framing the finished painting
+    ctx.strokeStyle = skin.id === 'starlight_whale'
+      ? 'rgba(244, 214, 138, 0.45)'
+      : (skin.id === 'sakura_cat' ? 'rgba(255, 236, 240, 0.48)' : 'rgba(255, 246, 214, 0.48)');
     ctx.lineWidth = 1.6;
     roundRectPath(ctx, ix + 6, iy + 22, iw - 12, ih - 28, 8);
     ctx.stroke();
     ctx.restore();
 
-    // Re-stamp scalloped awning cleanly over top edge of the felt mat so overhang shadow stays crisp
-    if (this.atlas.has('awning_strip_red_cream')) {
-      this.atlas.drawSprite(ctx, 'awning_strip_red_cream', frameX + 12, frameY - 7, frameW - 24, 34);
-    } else {
-      this.drawFallbackAwning(ctx, frameX + 14, frameY - 6, frameW - 28, 28, 11);
-    }
+    // Re-stamp themed scalloped awning & mascot cleanly over top edge of the felt mat
+    this.drawSkinAwning(ctx, skin, frameX, frameY, frameW);
   }
 
   /**
@@ -683,7 +687,7 @@ export class CanvasRenderer {
     const [dy, dx] = DV[dir];
     const cx = gridX + (cellIndex % W) * (cellSize + gap) + cellSize / 2 + dx * cellSize * 0.45;
     const cy = gridY + Math.floor(cellIndex / W) * (cellSize + gap) + cellSize / 2 + dy * cellSize * 0.45;
-    this.particles.spawnDust(cx, cy, dx, dy);
+    this.particles.spawnDust(cx, cy, dx, dy, this.getSkin().particleColors);
 
     this.comboCount = comboN;
     this.comboLabel = `×${comboN}`;
@@ -763,22 +767,22 @@ export class CanvasRenderer {
   }
 
   /**
-   * Layer 0 offscreen cache: carved wooden frame + recessed grid wells + scalloped red-cream awning.
+   * Layer 0 offscreen cache: themed board frame + recessed grid wells + embossed motifs + corner decor + mascot awning.
    * @param {SkinDef} skin
    */
   ensureTableCache(skin) {
     const { W, H } = this.engine.currentLevel();
     const { frameX, frameY, frameW, frameH, gridX, gridY, cellSize, gap } = this.board;
     const dpr = this.vp.dpr * this.scale;
-    const key = `${skin.id}_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${this.atlas.loaded ? 1 : 0}`;
+    const key = `${skin.id}_v3_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${this.atlas.loaded ? 1 : 0}`;
     if (this.tableCache && this.tableCacheKey === key) return;
     this.tableCacheKey = key;
 
-    const topOver = 8;
-    const botOver = 8;
+    const ox = TABLE_SIDE_OVER;
+    const oy = TABLE_TOP_OVER;
     this.tableCache = this.platform.createOffscreenCanvas(
-      Math.max(1, Math.ceil(frameW * dpr)),
-      Math.max(1, Math.ceil((frameH + topOver + botOver) * dpr))
+      Math.max(1, Math.ceil((frameW + TABLE_SIDE_OVER * 2) * dpr)),
+      Math.max(1, Math.ceil((frameH + TABLE_TOP_OVER + TABLE_BOT_OVER) * dpr))
     );
     const tctx = this.tableCache.getContext('2d');
     if (!tctx) return;
@@ -786,31 +790,39 @@ export class CanvasRenderer {
     tctx.save();
     tctx.scale(dpr, dpr);
 
-    // 1) Carved wood frame + inner felt
-    if (skin.id === 'warm_wood' && this.atlas.loaded) {
-      this.atlas.drawNineSlice(tctx, 'frame_board_wood', 0, topOver, frameW, frameH, 0.36);
+    // 1) Protruding bamboo pole stubs (drawn behind frame corners for Bamboo Panda skin)
+    if (skin.id === 'bamboo_panda') {
+      this.drawBambooCornerStubs(tctx, ox, oy, frameW, frameH);
+    }
+
+    // 2) Themed 9-slice frame + inner felt mat
+    if (this.atlas.loaded && this.atlas.has(skin.frameSprite)) {
+      this.atlas.drawNineSlice(tctx, skin.frameSprite, ox, oy, frameW, frameH, 0.36);
     } else {
       tctx.fillStyle = skin.frameShadow;
-      roundRectPath(tctx, 0, topOver + 4, frameW, frameH, 18);
+      roundRectPath(tctx, ox, oy + 4, frameW, frameH, 18);
       tctx.fill();
       tctx.fillStyle = skin.frameOuter;
-      roundRectPath(tctx, 0, topOver, frameW, frameH, 18);
+      roundRectPath(tctx, ox, oy, frameW, frameH, 18);
       tctx.fill();
       tctx.strokeStyle = '#3a1e0e';
       tctx.lineWidth = 2;
       tctx.stroke();
       const b = 9;
-      tctx.fillStyle = skin.feltBg;
-      roundRectPath(tctx, b, topOver + b, frameW - b * 2, frameH - b * 2, 12);
+      const feltG = tctx.createLinearGradient(ox, oy + b, ox, oy + frameH - b);
+      feltG.addColorStop(0, skin.feltBg);
+      feltG.addColorStop(1, skin.feltBgBot || skin.feltBg);
+      tctx.fillStyle = feltG;
+      roundRectPath(tctx, ox + b, oy + b, frameW - b * 2, frameH - b * 2, 12);
       tctx.fill();
     }
 
-    // 2) Soft borderless recessed felt depressions baked into Layer 0 (zero per-frame cost, zero visual grid clutter)
-    const localGx = gridX - frameX;
-    const localGy = gridY - frameY + topOver;
+    // 3) Soft recessed felt depressions + subtle embossed theme watermark (zero per-frame cost)
+    const localGx = gridX - frameX + ox;
+    const localGy = gridY - frameY + oy;
     const step = cellSize + gap;
     const slotR = Math.max(4, cellSize * 0.22);
-    tctx.fillStyle = skin.id === 'warm_wood' ? 'rgba(36, 56, 26, 0.095)' : 'rgba(0, 0, 0, 0.08)';
+    tctx.fillStyle = skin.slotFill || 'rgba(0, 0, 0, 0.08)';
     for (let r = 0; r < H; r++) {
       for (let c = 0; c < W; c++) {
         const cx = localGx + c * step;
@@ -819,15 +831,272 @@ export class CanvasRenderer {
         tctx.fill();
       }
     }
-
-    // 3) Iconic red-and-cream striped scalloped awning on top edge
-    if (this.atlas.has('awning_strip_red_cream')) {
-      this.atlas.drawSprite(tctx, 'awning_strip_red_cream', 12, 1, frameW - 24, 34);
-    } else {
-      this.drawFallbackAwning(tctx, 14, 2, frameW - 28, 28, 11);
+    if (skin.slotMotif && skin.slotMotif !== 'none') {
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const cx = localGx + c * step + cellSize / 2;
+          const cy = localGy + r * step + cellSize / 2;
+          this.drawRecessedSlotMotif(tctx, skin.slotMotif, cx, cy, cellSize);
+        }
+      }
     }
 
+    // 4) Bespoke frame accents (sakura flower corner studs / gold crescent L-brackets / bamboo joints + rope knots)
+    this.drawSkinFrameDecor(tctx, skin, ox, oy, frameW, frameH);
+
+    // 5) Themed scalloped awning + cute animal mascot perched cleanly on top
+    this.drawSkinAwning(tctx, skin, ox, oy, frameW);
+
     tctx.restore();
+  }
+
+  /**
+   * Subtle embossed watermark inside empty recessed board slots matching the 3 skin designs.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {'paw' | 'star' | 'bamboo'} motif
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} cs
+   */
+  drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (motif === 'paw') {
+      ctx.fillStyle = 'rgba(78, 32, 48, 0.14)';
+      const r = cs * 0.145;
+      // Main soft heart-oval pad
+      ctx.beginPath();
+      ctx.arc(0, r * 0.55, r * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      // 4 tiny toe beans in an arc above
+      const toes = [
+        [-r * 1.15, -r * 0.25, r * 0.36],
+        [-r * 0.42, -r * 0.88, r * 0.40],
+        [r * 0.42, -r * 0.88, r * 0.40],
+        [r * 1.15, -r * 0.25, r * 0.36]
+      ];
+      for (const [tx, ty, tr] of toes) {
+        ctx.beginPath();
+        ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (motif === 'star') {
+      ctx.fillStyle = 'rgba(22, 32, 74, 0.18)';
+      const arm = cs * 0.23;
+      const waist = cs * 0.068;
+      ctx.beginPath();
+      ctx.moveTo(0, -arm);
+      ctx.lineTo(waist, -waist);
+      ctx.lineTo(arm, 0);
+      ctx.lineTo(waist, waist);
+      ctx.lineTo(0, arm);
+      ctx.lineTo(-waist, waist);
+      ctx.lineTo(-arm, 0);
+      ctx.lineTo(-waist, -waist);
+      ctx.closePath();
+      ctx.fill();
+      // Tiny diagonal starlight micro-dots
+      const d = cs * 0.22;
+      const dr = Math.max(0.8, cs * 0.028);
+      for (const [dx, dy] of [[-d, -d], [d, -d], [-d, d], [d, d]]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (motif === 'bamboo') {
+      ctx.strokeStyle = 'rgba(24, 62, 52, 0.16)';
+      ctx.fillStyle = 'rgba(24, 62, 52, 0.15)';
+      ctx.lineWidth = Math.max(1.1, cs * 0.042);
+      ctx.lineCap = 'round';
+      const h = cs * 0.24;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, -h * 0.85);
+      ctx.stroke();
+      // 3 dainty bamboo leaves branching off stem
+      const drawLeaf = (lx, ly, ang, len) => {
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(len * 0.5, -len * 0.24);
+        ctx.lineTo(len, 0);
+        ctx.lineTo(len * 0.5, len * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawLeaf(0, -h * 0.25, -0.55, cs * 0.22);
+      drawLeaf(0, 0.05 * h, Math.PI + 0.52, cs * 0.21);
+      drawLeaf(0, -h * 0.65, -1.15, cs * 0.18);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw protruding cut bamboo pole ends at the 4 frame corners for Bamboo Panda skin.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} ox
+   * @param {number} oy
+   * @param {number} fw
+   * @param {number} fh
+   */
+  drawBambooCornerStubs(ctx, ox, oy, fw, fh) {
+    ctx.save();
+    const stubs = [
+      [ox - 6, oy + fh - 12, 14, 9],
+      [ox + fw - 8, oy + fh - 12, 14, 9],
+      [ox + 3, oy + fh - 6, 9, 13],
+      [ox + fw - 12, oy + fh - 6, 9, 13],
+      [ox - 6, oy + 20, 14, 9],
+      [ox + fw - 8, oy + 20, 14, 9]
+    ];
+    for (const [sx, sy, sw, sh] of stubs) {
+      ctx.fillStyle = '#7bb84d';
+      roundRectPath(ctx, sx, sy, sw, sh, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#2d4217';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw corner hardware, bamboo node joints, and floating accents matching each approved skin sheet.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {SkinDef} skin
+   * @param {number} ox
+   * @param {number} oy
+   * @param {number} fw
+   * @param {number} fh
+   */
+  drawSkinFrameDecor(ctx, skin, ox, oy, fw, fh) {
+    if (skin.id === 'sakura_cat') {
+      // Bottom golden 5-petal sakura corner studs + dainty floating pink sakura petals along sides
+      const sz = 14;
+      const pts = [
+        [ox + 1.5, oy + fh - sz - 2.5],
+        [ox + fw - sz - 1.5, oy + fh - sz - 2.5]
+      ];
+      for (const [px, py] of pts) {
+        this.atlas.drawSprite(ctx, 'ornament_sakura_flower', px, py, sz, sz);
+      }
+      ctx.save();
+      ctx.translate(ox - 1, oy + 48);
+      ctx.rotate(-0.45);
+      this.atlas.drawSprite(ctx, 'ornament_sakura_petal', -7, -7, 14, 14);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(ox + fw + 1, oy + 44);
+      ctx.rotate(0.72);
+      this.atlas.drawSprite(ctx, 'ornament_sakura_petal', -7, -7, 14, 14);
+      ctx.restore();
+    } else if (skin.id === 'starlight_whale') {
+      // 4 antique brushed-gold crescent L-brackets on corners (top-left mirrored symmetrically)
+      const sz = 23;
+      const corners = [
+        { cx: ox - 1 + sz / 2, cy: oy - 1 + sz / 2, sx: 1, sy: 1 },
+        { cx: ox + fw + 1 - sz / 2, cy: oy - 1 + sz / 2, sx: -1, sy: 1 },
+        { cx: ox - 1 + sz / 2, cy: oy + fh + 1 - sz / 2, sx: 1, sy: -1 },
+        { cx: ox + fw + 1 - sz / 2, cy: oy + fh + 1 - sz / 2, sx: -1, sy: -1 }
+      ];
+      for (const c of corners) {
+        ctx.save();
+        ctx.translate(c.cx, c.cy);
+        ctx.scale(c.sx, c.sy);
+        this.atlas.drawSprite(ctx, 'ornament_whale_corner', -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+    } else if (skin.id === 'bamboo_panda') {
+      // Segmented bamboo node joint rings along left, right, and bottom rails
+      ctx.save();
+      const sideSegs = 4;
+      for (let i = 1; i < sideSegs; i++) {
+        const ny = oy + 30 + ((fh - 50) * i) / sideSegs;
+        for (const nx of [ox + 1, ox + fw - 10]) {
+          ctx.fillStyle = '#477328';
+          roundRectPath(ctx, nx, ny - 2, 9, 4.2, 2);
+          ctx.fill();
+          ctx.fillStyle = '#c2ec94';
+          roundRectPath(ctx, nx + 1, ny - 1.2, 7, 1.5, 1);
+          ctx.fill();
+        }
+      }
+      const botSegs = 3;
+      for (let i = 1; i < botSegs; i++) {
+        const nx = ox + 28 + ((fw - 56) * i) / botSegs;
+        const ny = oy + fh - 10;
+        ctx.fillStyle = '#477328';
+        roundRectPath(ctx, nx - 2, ny, 4.2, 9, 2);
+        ctx.fill();
+        ctx.fillStyle = '#c2ec94';
+        roundRectPath(ctx, nx - 1.2, ny + 1, 1.5, 7, 1);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Bottom cream braided hemp-rope X-lashed bamboo corner knots
+      const ksz = 20;
+      const botKnots = [
+        [ox - 4, oy + fh - ksz + 3],
+        [ox + fw - ksz + 4, oy + fh - ksz + 3]
+      ];
+      for (const [kx, ky] of botKnots) {
+        this.atlas.drawSprite(ctx, 'ornament_panda_knot', kx, ky, ksz, ksz);
+      }
+    }
+  }
+
+  /**
+   * Draw the active skin's scalloped awning and sitting animal mascot cleanly aligned to the board top.
+   * Also stamps foreground top corner studs/knots that sit right beneath the awning rim.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {SkinDef} skin
+   * @param {number} frameX
+   * @param {number} frameY
+   * @param {number} frameW
+   */
+  drawSkinAwning(ctx, skin, frameX, frameY, frameW) {
+    if (skin.id === 'sakura_cat' && this.atlas.has('skin_awning_sakura_cat')) {
+      const dw = frameW + 8;
+      const dh = Math.round(dw * 0.285);
+      const ax = frameX - 4;
+      const ay = frameY + 25 - dh;
+      this.atlas.drawSprite(ctx, 'skin_awning_sakura_cat', ax, ay, dw, dh);
+      // Top-left & top-right golden 5-petal sakura studs peeking right below the pink awning scallops
+      const sz = 14;
+      this.atlas.drawSprite(ctx, 'ornament_sakura_flower', frameX + 1.5, frameY + 20, sz, sz);
+      this.atlas.drawSprite(ctx, 'ornament_sakura_flower', frameX + frameW - sz - 1.5, frameY + 20, sz, sz);
+      return;
+    }
+    if (skin.id === 'starlight_whale' && this.atlas.has('skin_awning_starlight_whale')) {
+      const dw = frameW - 14;
+      const dh = Math.round(dw * 0.315);
+      const ax = frameX + 7;
+      const ay = frameY + 24 - dh;
+      this.atlas.drawSprite(ctx, 'skin_awning_starlight_whale', ax, ay, dw, dh);
+      return;
+    }
+    if (skin.id === 'bamboo_panda' && this.atlas.has('skin_awning_bamboo_panda')) {
+      const dw = frameW + 8;
+      const dh = Math.round(dw * 0.295);
+      const ax = frameX - 4;
+      const ay = frameY + 25 - dh;
+      this.atlas.drawSprite(ctx, 'skin_awning_bamboo_panda', ax, ay, dw, dh);
+      // Top-left & top-right hemp-rope X-knots lashing the bamboo roof to the side poles
+      const ksz = 18;
+      this.atlas.drawSprite(ctx, 'ornament_panda_knot', frameX - 4, frameY + 16, ksz, ksz);
+      this.atlas.drawSprite(ctx, 'ornament_panda_knot', frameX + frameW - ksz + 4, frameY + 16, ksz, ksz);
+      return;
+    }
+
+    if (this.atlas.has('awning_strip_red_cream')) {
+      this.atlas.drawSprite(ctx, 'awning_strip_red_cream', frameX + 12, frameY - 7, frameW - 24, 34);
+    } else {
+      this.drawFallbackAwning(ctx, frameX + 14, frameY - 6, frameW - 28, 28, 11);
+    }
   }
 
   /**
@@ -921,16 +1190,16 @@ export class CanvasRenderer {
         shakeY = Math.cos(nowMs * 0.11) * 2 * p;
       }
 
-      // ===== LAYER 0: WOOD + AWNING + RECESSED FELT TABLE =====
+      // ===== LAYER 0: THEMED FRAME + MASCOT AWNING + RECESSED FELT TABLE =====
       ctx.save();
       ctx.translate(shakeX, shakeY);
       if (this.tableCache) {
         ctx.drawImage(
           /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.tableCache)),
-          this.board.frameX,
-          this.board.frameY - 8,
-          this.board.frameW,
-          this.board.frameH + 16
+          this.board.frameX - TABLE_SIDE_OVER,
+          this.board.frameY - TABLE_TOP_OVER,
+          this.board.frameW + TABLE_SIDE_OVER * 2,
+          this.board.frameH + TABLE_TOP_OVER + TABLE_BOT_OVER
         );
       }
 
@@ -1400,8 +1669,9 @@ export class CanvasRenderer {
    * @param {string} spriteName
    * @param {string} id
    * @param {string} [subLabel]
+   * @param {boolean} [redDot=false]
    */
-  drawWoodCircleBtn(ctx, cx, cy, r, spriteName, id, subLabel) {
+  drawWoodCircleBtn(ctx, cx, cy, r, spriteName, id, subLabel, redDot = false) {
     const size = r * 2 + 4;
     if (!this.atlas.drawSprite(ctx, spriteName, cx - size / 2, cy - size / 2 + 1, size, size * 1.05)) {
       ctx.save();
@@ -1413,6 +1683,16 @@ export class CanvasRenderer {
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
+    }
+    if (redDot) {
+      if (!this.atlas.drawSprite(ctx, 'badge_red_dot', cx + r - 9, cy - r - 3, 13, 13)) {
+        ctx.save();
+        ctx.fillStyle = '#e63329';
+        ctx.beginPath();
+        ctx.arc(cx + r - 3, cy - r + 3, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
     if (subLabel) {
       ctx.font = fontSpec(9, 'bold');
@@ -1890,7 +2170,16 @@ export class CanvasRenderer {
     const r = 14.5;
     const btnStep = 36;
     this.drawWoodCircleBtn(ctx, 26, row2Cy, r, 'btn_circle_trophy', 'open_leaderboard');
-    this.drawWoodCircleBtn(ctx, 26 + btnStep, row2Cy, r, 'btn_circle_palette', 'open_skins');
+    this.drawWoodCircleBtn(
+      ctx,
+      26 + btnStep,
+      row2Cy,
+      r,
+      'btn_circle_palette',
+      'open_skins',
+      undefined,
+      this.engine.save.hasSkinRedDot()
+    );
     this.drawWoodCircleBtn(
       ctx,
       26 + btnStep * 2,
@@ -2019,11 +2308,15 @@ export class CanvasRenderer {
     const cx = x + size / 2;
     const cy = y + h / 2;
     if (tp === '.') {
-      const pr = Math.max(1.5, Math.min(2.8, size * 0.09));
-      ctx.fillStyle = skin.pipColor;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-      ctx.fill();
+      const normalSp = skin.normalEmblem;
+      const em = size * 0.78;
+      if (!normalSp || !this.atlas.drawSprite(ctx, normalSp, cx - em / 2, cy - em / 2, em, em)) {
+        const pr = Math.max(1.5, Math.min(2.8, size * 0.09));
+        ctx.fillStyle = skin.pipColor;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (tp === '>') {
       const em = size * 0.78;
       if (!this.atlas.drawSprite(ctx, 'domino_emblem_right', cx - em / 2, cy - em / 2, em, em)) {
@@ -2045,8 +2338,11 @@ export class CanvasRenderer {
         ctx.fill();
       }
     } else {
+      const splitSp = (skin.splitEmblem && this.atlas.has(skin.splitEmblem))
+        ? skin.splitEmblem
+        : 'domino_emblem_split';
       const em = size * 0.86;
-      if (!this.atlas.drawSprite(ctx, 'domino_emblem_split', cx - em / 2, cy - em / 2, em, em)) {
+      if (!this.atlas.drawSprite(ctx, splitSp, cx - em / 2, cy - em / 2, em, em)) {
         const arm = size * 0.32;
         const waist = size * 0.13;
         ctx.fillStyle = skin.splitIcon;
@@ -2463,7 +2759,16 @@ export class CanvasRenderer {
     const rankCx = skinCx - btnStep;
 
     this.drawWoodCircleBtn(ctx, rankCx, row2Cy, r, 'btn_circle_trophy', 'open_leaderboard', '排行');
-    this.drawWoodCircleBtn(ctx, skinCx, row2Cy, r, 'btn_circle_palette', 'open_skins', '皮肤');
+    this.drawWoodCircleBtn(
+      ctx,
+      skinCx,
+      row2Cy,
+      r,
+      'btn_circle_palette',
+      'open_skins',
+      '皮肤',
+      this.engine.save.hasSkinRedDot()
+    );
     this.drawWoodCircleBtn(
       ctx,
       muteCx,
@@ -3023,27 +3328,36 @@ export class CanvasRenderer {
 
   /**
    * 08 Skins & Sound Packs Modal.
+   * Shows themed mini-board + mascot swatches and per-skin unlock flows:
+   * - Default: 暖木绿呢
+   * - Free Gift: 星海小鲸鱼 (免费领取)
+   * - 3-Day Check-in: 粉樱猫猫屋 (今日签到 / 3-day stamps)
+   * - Invite 1 Friend: 翠竹熊猫院 (邀请好友)
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
    */
   drawSkinsOverlay(ctx, _skin) {
     this.hitBoxes = [];
-    const gold = this.engine.save.countGoldFrames();
+    const unlockedCount = this.engine.save.data.unlockedSkins.length;
     const activeId = this.engine.save.getActiveSkinId();
-    const mx = 14;
-    const my = 72;
-    const mw = this.logicalW - 28;
-    const mh = Math.min(this.logicalH - 110, 486);
-    this.drawModalBackdrop(ctx, '骨牌皮肤与音色', `当前完美金框 ★ ${gold}（0提示0额外推力通关可得）`, my, mh);
+    const checkInCount = this.engine.save.getCheckInCount();
+    const checkedToday = this.engine.save.hasCheckedInToday();
+    const invitedCount = this.engine.save.data.invitedFriendCount;
 
-    const listX = mx + 16;
-    const listW = mw - 32;
-    const cardH = 84;
-    const gap = 9;
+    const mx = 14;
+    const mh = Math.min(this.logicalH - 96, 494);
+    const my = Math.max(54, Math.round((this.logicalH - mh) * 0.46));
+    const mw = this.logicalW - 28;
+    this.drawModalBackdrop(ctx, '骨牌皮肤与音色', `已收集 ${unlockedCount}/${SKINS.length} 套 · 换上喜欢的主题棋盘与治愈音色`, my, mh);
+
+    const listX = mx + 15;
+    const listW = mw - 30;
+    const cardH = 88;
+    const gap = 8;
     let cy = my + 82;
 
     for (const s of SKINS) {
-      const unlocked = this.engine.save.data.unlockedSkins.includes(s.id);
+      const unlocked = this.engine.save.isSkinUnlocked(s.id);
       const isActive = activeId === s.id;
       const cardSp = isActive ? 'card_rank_row_me' : 'card_rank_row_normal';
       if (!this.atlas.drawNineSlice(ctx, cardSp, listX - 1, cy - 1, listW + 2, cardH + 2, 0.35)) {
@@ -3052,50 +3366,103 @@ export class CanvasRenderer {
         ctx.fill();
       }
 
-      // Swatch preview
-      const sx = listX + 10;
-      const sy = cy + 12;
-      const ss = 60;
+      // Miniature themed board + mascot awning + hero domino swatch
+      const sx = listX + 9;
+      const sw = 62;
+      const sh = 58;
+      const sy = cy + 20;
       ctx.save();
-      ctx.fillStyle = s.frameOuter;
-      roundRectPath(ctx, sx, sy, ss, ss, 10);
-      ctx.fill();
-      ctx.strokeStyle = '#4a2812';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.fillStyle = s.feltBg;
-      roundRectPath(ctx, sx + 5, sy + 5, ss - 10, ss - 10, 7);
-      ctx.fill();
+      if (!this.atlas.drawNineSlice(ctx, s.frameSprite, sx, sy, sw, sh, 0.16)) {
+        ctx.fillStyle = s.frameOuter;
+        roundRectPath(ctx, sx, sy, sw, sh, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#4a2812';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = s.feltBg;
+        roundRectPath(ctx, sx + 5, sy + 5, sw - 10, sh - 10, 6);
+        ctx.fill();
+      }
+      // Mini themed awning + sitting mascot across the top of the swatch
+      if (s.id !== 'warm_wood' && this.atlas.has(s.awningSprite)) {
+        const aw = sw + 4;
+        const ah = Math.round(aw * 0.38);
+        this.atlas.drawSprite(ctx, s.awningSprite, sx - 2, sy + 11 - ah, aw, ah);
+      } else if (this.atlas.has('awning_strip_red_cream')) {
+        this.atlas.drawSprite(ctx, 'awning_strip_red_cream', sx + 4, sy - 2, sw - 8, 10);
+      }
 
-      const ds = 32;
-      const dx = sx + (ss - ds) / 2;
-      const dy = sy + (ss - ds) / 2;
+      // Centered miniature normal domino of this skin
+      const ds = 28;
+      const dx = sx + (sw - ds) / 2;
+      const dy = sy + 14 + (sh - 16 - ds) / 2;
       this.drawMiniDominoIcon(ctx, dx, dy, ds, '.', s);
 
+      // Skin title & sound label
+      const infoX = sx + sw + 10;
       ctx.fillStyle = '#422613';
-      ctx.font = fontSpec(14, '900');
+      ctx.font = fontSpec(13.5, '900');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(s.name, sx + ss + 11, cy + 25);
+      ctx.fillText(s.name, infoX, cy + 23);
 
       ctx.fillStyle = '#855c39';
-      ctx.font = fontSpec(10.5, 'bold');
-      ctx.fillText(`音色：${s.soundName}`, sx + ss + 11, cy + 44);
+      ctx.font = fontSpec(10, 'bold');
+      ctx.fillText(`音色：${s.soundName}`, infoX, cy + 43);
 
+      // Unlock status / progress row
+      if (unlocked) {
+        const doneLabel = s.unlockType === 'default'
+          ? '✓ 默认已拥有'
+          : (s.unlockType === 'free_gift'
+            ? '✓ 免费福利已领取'
+            : (s.unlockType === 'checkin' ? '✓ 签到满 3 天已解锁' : '✓ 邀请好友已解锁'));
+        ctx.fillStyle = '#3f8f4d';
+        ctx.font = fontSpec(10, 'bold');
+        ctx.fillText(doneLabel, infoX, cy + 64);
+      } else if (s.unlockType === 'free_gift') {
+        ctx.fillStyle = '#d45a0a';
+        ctx.font = fontSpec(10, 'bold');
+        ctx.fillText('限时福利 · 直接免费送', infoX, cy + 64);
+      } else if (s.unlockType === 'checkin') {
+        const shown = Math.min(s.unlockTarget, checkInCount);
+        const label = `签到 ${shown}/${s.unlockTarget} 天`;
+        ctx.fillStyle = '#b86c14';
+        ctx.font = fontSpec(10, 'bold');
+        ctx.fillText(label, infoX, cy + 64);
+        const labelW = ctx.measureText(label).width;
+        // 3 mini check-in stamp dots right beside the label
+        for (let d = 0; d < s.unlockTarget; d++) {
+          const dotX = infoX + labelW + 10 + d * 14;
+          const dotY = cy + 64;
+          const done = d < shown;
+          ctx.fillStyle = done ? '#52b362' : '#e6d4b5';
+          ctx.strokeStyle = done ? '#2c6e37' : '#a8895e';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          if (done) {
+            ctx.fillStyle = '#fff';
+            ctx.font = fontSpec(7.5, '900');
+            ctx.textAlign = 'center';
+            ctx.fillText('✓', dotX, dotY + 0.5);
+            ctx.textAlign = 'left';
+          }
+        }
+      } else {
+        const shown = Math.min(s.unlockTarget, invitedCount);
+        ctx.fillStyle = '#b86c14';
+        ctx.font = fontSpec(10, 'bold');
+        ctx.fillText(`邀请好友 ${shown}/${s.unlockTarget} 解锁`, infoX, cy + 64);
+      }
       ctx.restore();
-      this.drawRichText(
-        ctx,
-        unlocked ? '✓ 已永久解锁' : `★ ${gold}/${s.unlockGoldFrames} 金框解锁`,
-        sx + ss + 11,
-        cy + 62,
-        10,
-        unlocked ? '#3f8f4d' : '#b87614',
-        'left'
-      );
 
-      const bw = 72;
+      // Right action button
+      const bw = 74;
       const bh = 32;
-      const bx = listX + listW - bw - 9;
+      const bx = listX + listW - bw - 8;
       const by = cy + (cardH - bh) / 2;
       if (unlocked) {
         this.drawWoodBtn(ctx, bx, by, bw, bh, isActive ? '使用中' : '使用', 'equip_skin', {
@@ -3104,10 +3471,23 @@ export class CanvasRenderer {
           fontSize: 11,
           payload: s.id
         });
+      } else if (s.unlockType === 'free_gift') {
+        this.drawWoodBtn(ctx, bx, by, bw, bh, '免费领取', 'claim_free_skin', {
+          variant: 'orange',
+          redDot: true,
+          fontSize: 11,
+          payload: s.id
+        });
+      } else if (s.unlockType === 'checkin') {
+        this.drawWoodBtn(ctx, bx, by, bw, bh, checkedToday ? '明日再来' : '今日签到', 'checkin_skin', {
+          variant: checkedToday ? 'wood' : 'orange',
+          redDot: !checkedToday,
+          fontSize: 11,
+          payload: s.id
+        });
       } else {
-        this.drawWoodBtn(ctx, bx, by, bw, bh, isActive ? '试用中' : '试用3关', 'trial_skin', {
-          variant: isActive ? 'green' : 'wood',
-          disabled: isActive,
+        this.drawWoodBtn(ctx, bx, by, bw, bh, '邀请好友', 'invite_skin', {
+          variant: 'orange',
           fontSize: 11,
           payload: s.id
         });

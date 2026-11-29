@@ -33,7 +33,19 @@ export function crc32Hex(str) {
 }
 
 /**
- * Create a clean default v1 save state.
+ * Format a Date as local calendar date key `YYYY-MM-DD`.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function getLocalDateKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Create a clean default v1 save state (only default warm_wood skin unlocked).
  * @returns {PlayerSaveV1}
  */
 export function createDefaultSave() {
@@ -47,6 +59,8 @@ export function createDefaultSave() {
     unlockedSkins: ['warm_wood'],
     equippedSkinId: 'warm_wood',
     skinTrial: null,
+    skinCheckInDates: [],
+    invitedFriendCount: 0,
     settings: { muted: false, bgmEnabled: true, haptics: true },
     ftueCompleted: false
   };
@@ -75,12 +89,44 @@ function parseEnvelope(raw) {
 }
 
 /**
- * Pure migration chain ensuring all required fields exist.
+ * Pure migration chain ensuring all required fields exist and legacy skin IDs stay clean.
  * @param {any} data
  * @returns {PlayerSaveV1}
  */
 function migrateSave(data) {
   const base = createDefaultSave();
+  const validSkinIds = new Set(SKINS.map(s => s.id));
+  /** @type {string[]} */
+  const unlocked = ['warm_wood'];
+  if (Array.isArray(data.unlockedSkins)) {
+    for (const id of data.unlockedSkins) {
+      if (typeof id === 'string' && validSkinIds.has(id) && !unlocked.includes(id)) {
+        unlocked.push(id);
+      }
+    }
+  }
+  const rawEquipped = typeof data.equippedSkinId === 'string' ? data.equippedSkinId : 'warm_wood';
+  const equippedSkinId = unlocked.includes(rawEquipped) ? rawEquipped : 'warm_wood';
+  const rawTrial = data.skinTrial && typeof data.skinTrial.skinId === 'string' && typeof data.skinTrial.remainingLevels === 'number'
+    ? data.skinTrial
+    : null;
+  const skinTrial = rawTrial && validSkinIds.has(rawTrial.skinId) && rawTrial.remainingLevels > 0
+    ? { skinId: rawTrial.skinId, remainingLevels: rawTrial.remainingLevels }
+    : null;
+
+  /** @type {string[]} */
+  const checkInDates = [];
+  if (Array.isArray(data.skinCheckInDates)) {
+    for (const d of data.skinCheckInDates) {
+      if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !checkInDates.includes(d)) {
+        checkInDates.push(d);
+      }
+    }
+  }
+  const invitedFriendCount = typeof data.invitedFriendCount === 'number' && data.invitedFriendCount > 0
+    ? Math.floor(data.invitedFriendCount)
+    : 0;
+
   return {
     version: 1,
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : base.updatedAt,
@@ -88,10 +134,11 @@ function migrateSave(data) {
     currentLevelId: typeof data.currentLevelId === 'number' ? Math.max(1, data.currentLevelId) : 1,
     clearedLevels: (data.clearedLevels && typeof data.clearedLevels === 'object') ? data.clearedLevels : {},
     globalBestChain: typeof data.globalBestChain === 'number' ? data.globalBestChain : 0,
-    unlockedSkins: Array.isArray(data.unlockedSkins) && data.unlockedSkins.length ? data.unlockedSkins : ['warm_wood'],
-    equippedSkinId: typeof data.equippedSkinId === 'string' ? data.equippedSkinId : 'warm_wood',
-    skinTrial: data.skinTrial && typeof data.skinTrial.skinId === 'string' && typeof data.skinTrial.remainingLevels === 'number'
-      ? data.skinTrial : null,
+    unlockedSkins: unlocked,
+    equippedSkinId,
+    skinTrial,
+    skinCheckInDates: checkInDates,
+    invitedFriendCount,
     settings: {
       muted: Boolean(data.settings?.muted),
       bgmEnabled: data.settings?.bgmEnabled !== false,
@@ -180,15 +227,63 @@ export class SaveManager {
   }
 
   /**
-   * Unlock any skins whose gold-frame milestone has been reached.
+   * Whether a skin is permanently unlocked.
+   * @param {string} skinId
+   * @returns {boolean}
+   */
+  isSkinUnlocked(skinId) {
+    return this.data.unlockedSkins.includes(skinId);
+  }
+
+  /**
+   * Total unique calendar days checked in toward the check-in skin.
+   * @returns {number}
+   */
+  getCheckInCount() {
+    return this.data.skinCheckInDates.length;
+  }
+
+  /**
+   * Whether the player has already checked in on `dateKey`.
+   * @param {string} [dateKey]
+   * @returns {boolean}
+   */
+  hasCheckedInToday(dateKey = getLocalDateKey()) {
+    return this.data.skinCheckInDates.includes(dateKey);
+  }
+
+  /**
+   * Whether the skin palette button should display a subtle red notification dot
+   * (either the free gift skin is unclaimed, or today's check-in is still available).
+   * @param {string} [dateKey]
+   * @returns {boolean}
+   */
+  hasSkinRedDot(dateKey = getLocalDateKey()) {
+    for (const skin of SKINS) {
+      if (this.isSkinUnlocked(skin.id)) continue;
+      if (skin.unlockType === 'free_gift') return true;
+      if (skin.unlockType === 'checkin' && !this.hasCheckedInToday(dateKey)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Sync threshold-based skin unlocks (check-in days & invited friends).
+   * Free-gift skins require explicit claim so non-default skins start strictly locked.
    * @returns {string[]} newly unlocked skin ids
    */
   syncSkinUnlocks() {
-    const gold = this.countGoldFrames();
     /** @type {string[]} */
     const newly = [];
     for (const skin of SKINS) {
-      if (gold >= skin.unlockGoldFrames && !this.data.unlockedSkins.includes(skin.id)) {
+      if (this.data.unlockedSkins.includes(skin.id)) continue;
+      if (skin.unlockType === 'default') {
+        this.data.unlockedSkins.push(skin.id);
+        newly.push(skin.id);
+      } else if (skin.unlockType === 'checkin' && this.getCheckInCount() >= skin.unlockTarget) {
+        this.data.unlockedSkins.push(skin.id);
+        newly.push(skin.id);
+      } else if (skin.unlockType === 'invite' && this.data.invitedFriendCount >= skin.unlockTarget) {
         this.data.unlockedSkins.push(skin.id);
         newly.push(skin.id);
       }
