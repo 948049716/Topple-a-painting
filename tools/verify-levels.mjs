@@ -64,6 +64,41 @@ for (let idx = 0; idx < levels.length; idx++) {
     }
   }
 
+  // Validate optional 2x2 hdArt sub-pixel grid strictly matches present domino mask
+  if (def.hdArt !== undefined) {
+    if (!Array.isArray(def.hdArt) || def.hdArt.length !== lv.H * 2) {
+      throw new Error(`Lv.${def.levelId} hdArt height mismatch: expected ${lv.H * 2}`);
+    }
+    for (let hy = 0; hy < lv.H * 2; hy++) {
+      if (typeof def.hdArt[hy] !== 'string' || def.hdArt[hy].length !== lv.W * 2) {
+        throw new Error(`Lv.${def.levelId} hdArt row ${hy} width mismatch: expected ${lv.W * 2}`);
+      }
+    }
+    for (let by = 0; by < lv.H; by++) {
+      for (let bx = 0; bx < lv.W; bx++) {
+        const hasDomino = Boolean(lv.present[by * lv.W + bx]);
+        let filled = 0;
+        for (let dy = 0; dy < 2; dy++) {
+          for (let dx = 0; dx < 2; dx++) {
+            const ch = def.hdArt[by * 2 + dy][bx * 2 + dx];
+            if (ch !== '.') {
+              if (!ART_PALETTE[ch]) {
+                throw new Error(`Lv.${def.levelId} hdArt invalid palette color "${ch}"`);
+              }
+              if (!hasDomino) {
+                throw new Error(`Lv.${def.levelId} hdArt pixel (${by * 2 + dy},${bx * 2 + dx}) outside domino mask`);
+              }
+              filled++;
+            }
+          }
+        }
+        if (hasDomino && filled === 0) {
+          throw new Error(`Lv.${def.levelId} hdArt domino (${by},${bx}) has 0 filled sub-pixels`);
+        }
+      }
+    }
+  }
+
   const pSpec = spec / lv.total;
   if (pSpec < 0.08 || pSpec > 0.30 || turns < 1 || splits < 1) {
     throw new Error(`Lv.${def.levelId} special ratio violation: ${(pSpec * 100).toFixed(1)}% (T${turns}/S${splits})`);
@@ -98,7 +133,8 @@ for (let idx = 0; idx < levels.length; idx++) {
       throw new Error(`Lv.${def.levelId} failed tightness proof: solvable in ${def.limit - 1} pushes!`);
     }
   }
-  console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}, n=${lv.total}, L=${def.limit}, ${sizes.join('+')}, L-1 proven unsolvable)`);
+  const hdTag = lv.hdScale === 2 ? `, hd=${lv.hdW}x${lv.hdH}` : '';
+  console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}${hdTag}, n=${lv.total}, L=${def.limit}, ${sizes.join('+')}, L-1 proven unsolvable)`);
 }
 
 console.log(`ALL ${levels.length} LEVELS VERIFIED (L3 GATE PASSED)`);

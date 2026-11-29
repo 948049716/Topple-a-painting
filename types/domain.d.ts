@@ -13,6 +13,7 @@ export interface LevelDef {
   emoji: string;
   limit: number;
   art: string[];
+  hdArt?: string[];
   types: string[];
   sol: [number, number, Dir][];
 }
@@ -24,6 +25,10 @@ export interface CompiledLevel {
   present: Uint8Array;
   types: DominoCellType[];
   colors: (string | null)[];
+  hdScale: 1 | 2;
+  hdW: number;
+  hdH: number;
+  hdColors: (string | null)[];
   total: number;
 }
 

@@ -456,6 +456,29 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.overlay = 'skins';
     app.renderer.render(140, 0.016);
 
+    // Verify all 20 levels compile with 2x2 HD art and render cleanly across fusion wave, gallery & 20-art collage
+    for (const lv of app.engine.levels) {
+      assert.equal(lv.hdScale, 2, `Lv.${lv.def.levelId} must have 2x2 hdArt`);
+      assert.equal(lv.hdW, lv.W * 2);
+      assert.equal(lv.hdH, lv.H * 2);
+    }
+    app.engine.loadLevelById(7, false);
+    const lv7 = app.engine.currentLevel();
+    for (const [y, x, d] of lv7.def.sol) {
+      app.engine.pushCell(y * lv7.W + x, d);
+      app.engine.completeCascade();
+    }
+    app.renderer.screen = 'play';
+    app.renderer.winWaveStartMs = 1000;
+    app.renderer.render(1400, 0.016); // mid-fusion wave
+    app.renderer.render(2400, 0.016); // settled fused masterpiece
+    assert.equal(app.renderer.winFusionComplete, true);
+    app.renderer.screen = 'select';
+    app.renderer.render(2500, 0.016); // HD mini-art cards in gallery
+    app.renderer.overlay = 'collage';
+    app.renderer.render(2600, 0.016); // HD 20-art graduation collage poster
+    app.renderer.renderCollageExportCanvas();
+
     // Verify iOS WebAudio non-chainable connect() does not throw
     app.sound.ensureReady();
     app.sound.playClack(0, 1);

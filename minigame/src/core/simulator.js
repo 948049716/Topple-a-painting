@@ -56,7 +56,35 @@ export function compileLevel(def) {
       }
     }
   }
-  return { def, H, W, present, types, colors, total };
+  /** @type {1 | 2} */
+  let hdScale = 1;
+  let hdW = W;
+  let hdH = H;
+  /** @type {(string | null)[]} */
+  let hdColors = colors;
+
+  if (
+    Array.isArray(def.hdArt) &&
+    def.hdArt.length === H * 2 &&
+    def.hdArt[0] &&
+    def.hdArt[0].length === W * 2
+  ) {
+    hdScale = 2;
+    hdW = W * 2;
+    hdH = H * 2;
+    hdColors = new Array(hdW * hdH).fill(null);
+    for (let hy = 0; hy < hdH; hy++) {
+      const hRow = def.hdArt[hy];
+      for (let hx = 0; hx < hdW; hx++) {
+        const ch = hRow[hx];
+        if (ch && ch !== '.') {
+          hdColors[hy * hdW + hx] = ch;
+        }
+      }
+    }
+  }
+
+  return { def, H, W, present, types, colors, hdScale, hdW, hdH, hdColors, total };
 }
 
 /**

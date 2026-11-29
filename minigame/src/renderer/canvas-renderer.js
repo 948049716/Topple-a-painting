@@ -82,6 +82,10 @@ export class CanvasRenderer {
     this.settledCache = null;
     /** @type {CanvasRenderingContext2D | null} */
     this.settledCtx = null;
+    /** @type {CanvasLike | null} */
+    this.fusedCache = null;
+    this.fusedCacheKey = '';
+    this.hdArtEnabled = true;
 
     /** @type {Uint8Array} */
     this.visualDown = new Uint8Array(0);
@@ -92,6 +96,7 @@ export class CanvasRenderer {
     /** @type {{ cellIndex: number; startMs: number } | null} */
     this.wiggleAnim = null;
     this.winWaveStartMs = 0;
+    this.winFusionComplete = false;
     this.shakeEndMs = 0;
 
     this.comboCount = 0;
@@ -280,6 +285,27 @@ export class CanvasRenderer {
     return null;
   }
 
+  /**
+   * Whether 2x2 HD sub-pixel art + seamless win fusion is active for `level`.
+   * @param {CompiledLevel | null | undefined} level
+   * @returns {boolean}
+   */
+  isHdMode(level) {
+    return Boolean(this.hdArtEnabled && level && level.hdScale === 2);
+  }
+
+  /**
+   * Toggle HD 2x2 sub-pixel + win fusion mode (used for live before/after previews).
+   * @param {boolean} enabled
+   */
+  setHdArtEnabled(enabled) {
+    this.hdArtEnabled = Boolean(enabled);
+    this.fusedCacheKey = '';
+    const snap = this.engine.getSnapshot();
+    this.winFusionComplete = snap.ended === 'won' && this.isHdMode(snap.level) && this.winWaveStartMs === 0;
+    this.rebuildSettledCache();
+  }
+
   syncLevelVisuals() {
     const snap = this.engine.getSnapshot();
     this.visualDown = new Uint8Array(snap.fallen);
@@ -287,6 +313,8 @@ export class CanvasRenderer {
     this.undoAnims = [];
     this.wiggleAnim = null;
     this.winWaveStartMs = 0;
+    this.winFusionComplete = snap.ended === 'won' && this.isHdMode(snap.level);
+    this.fusedCacheKey = '';
     this.comboCount = 0;
     this.comboLabel = '';
     this.comboHideAtMs = 0;
@@ -296,7 +324,8 @@ export class CanvasRenderer {
   }
 
   rebuildSettledCache() {
-    const { W, H, present, colors } = this.engine.currentLevel();
+    const level = this.engine.currentLevel();
+    const { W, H, present } = level;
     const { cellSize, gap } = this.board;
     const gridW = W * cellSize + (W - 1) * gap;
     const gridH = H * cellSize + (H - 1) * gap;
@@ -314,7 +343,7 @@ export class CanvasRenderer {
       if (present[i] && this.visualDown[i]) {
         const x = (i % W) * (cellSize + gap);
         const y = Math.floor(i / W) * (cellSize + gap);
-        this.drawPixelTile(this.settledCtx, x, y, cellSize, colors[i]);
+        this.drawCellTile(this.settledCtx, level, i, x, y, cellSize, 0);
       }
     }
     this.settledCtx.restore();
@@ -323,15 +352,260 @@ export class CanvasRenderer {
   /** @param {number} cellIndex */
   stampSettledTile(cellIndex) {
     if (!this.settledCtx) return;
-    const { W, colors } = this.engine.currentLevel();
+    const level = this.engine.currentLevel();
+    const { W } = level;
     const { cellSize, gap } = this.board;
     const dpr = this.vp.dpr * this.scale;
     const x = (cellIndex % W) * (cellSize + gap);
     const y = Math.floor(cellIndex / W) * (cellSize + gap);
     this.settledCtx.save();
     this.settledCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.drawPixelTile(this.settledCtx, x, y, cellSize, colors[cellIndex]);
+    this.drawCellTile(this.settledCtx, level, cellIndex, x, y, cellSize, 0);
     this.settledCtx.restore();
+  }
+
+  /**
+   * Draw one domino's revealed tile: either 2x2 HD sub-pixels (Scheme A) or legacy 1x1 glossy tile.
+   * When `fusionT > 0` (0..1), expands symmetrically into adjacent cell gaps and dissolves inner tile rims.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {CompiledLevel} level
+   * @param {number} cellIndex
+   * @param {number} x
+   * @param {number} y
+   * @param {number} cs
+   * @param {number} [fusionT=0]
+   */
+  drawCellTile(ctx, level, cellIndex, x, y, cs, fusionT = 0) {
+    if (!this.isHdMode(level)) {
+      this.drawPixelTile(ctx, x, y, cs, level.colors[cellIndex]);
+      return;
+    }
+
+    const gx = cellIndex % level.W;
+    const gy = Math.floor(cellIndex / level.W);
+    const gap = this.board.gap;
+    const expand = gap * fusionT;
+    const bx = x - expand * 0.5;
+    const by = y - expand * 0.5;
+    const bw = cs + expand;
+    const bh = cs + expand;
+    const halfW = bw * 0.5;
+    const halfH = bh * 0.5;
+
+    const baseX = gx * 2;
+    const baseY = gy * 2;
+    const hdW = level.hdW;
+    const c00 = level.hdColors[baseY * hdW + baseX];
+    const c10 = level.hdColors[baseY * hdW + baseX + 1];
+    const c01 = level.hdColors[(baseY + 1) * hdW + baseX];
+    const c11 = level.hdColors[(baseY + 1) * hdW + baseX + 1];
+    const subCols = [c00, c10, c01, c11];
+
+    ctx.save();
+    // Subtle dark ink rim around filled sub-pixels while in tiled domino mode (fades cleanly to 0 during fusion)
+    const rimAlpha = Math.max(0, 1 - fusionT);
+    if (rimAlpha > 0.04) {
+      const rimPad = Math.max(1, cs * 0.04);
+      ctx.fillStyle = `rgba(58, 30, 14, ${(0.48 * rimAlpha).toFixed(3)})`;
+      for (let idx = 0; idx < 4; idx++) {
+        if (!subCols[idx]) continue;
+        const dx = idx & 1;
+        const dy = idx >> 1;
+        roundRectPath(
+          ctx,
+          bx + dx * halfW - rimPad,
+          by + dy * halfH - rimPad,
+          halfW + rimPad * 2,
+          halfH + rimPad * 2,
+          Math.max(2, rimPad * 1.6)
+        );
+        ctx.fill();
+      }
+    }
+
+    // Draw the 4 crisp sub-pixels with zero inner hairline seam
+    for (let idx = 0; idx < 4; idx++) {
+      const ch = subCols[idx];
+      if (!ch) continue;
+      const dx = idx & 1;
+      const dy = idx >> 1;
+      const sx = bx + dx * halfW;
+      const sy = by + dy * halfH;
+      const bleedX = dx === 0 && subCols[idx + 1] ? 0.55 : (fusionT > 0.05 ? 0.35 : 0);
+      const bleedY = dy === 0 && subCols[idx + 2] ? 0.55 : (fusionT > 0.05 ? 0.35 : 0);
+      ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+      ctx.fillRect(sx, sy, halfW + bleedX, halfH + bleedY);
+    }
+
+    // Subtle tactile porcelain tile sheen while playing (dissolves smoothly into crisp flat pixel art on fusion)
+    if (rimAlpha > 0.04) {
+      const hiH = Math.max(1.5, halfH * 0.16);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.24 * rimAlpha).toFixed(3)})`;
+      if (c00) ctx.fillRect(bx + 1, by + 0.5, halfW - 1.5, hiH);
+      if (c10) ctx.fillRect(bx + halfW + 0.5, by + 0.5, halfW - 1.5, hiH);
+      ctx.fillStyle = `rgba(42, 16, 12, ${(0.15 * rimAlpha).toFixed(3)})`;
+      if (c01) ctx.fillRect(bx, by + bh - hiH, halfW, hiH);
+      if (c11) ctx.fillRect(bx + halfW, by + bh - hiH, halfW, hiH);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Pre-bake seamless fused HD pixel painting with storybook dark-brown contour and soft drop shadow (Scheme B).
+   * @param {CompiledLevel} level
+   * @returns {number} logical padding around seamless grid box
+   */
+  ensureFusedCache(level) {
+    const pad = 12;
+    const { cellSize, gap } = this.board;
+    const step = cellSize + gap;
+    const subSize = step * 0.5;
+    const dpr = this.vp.dpr * this.scale;
+    const key = `${level.def.levelId}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(2)}`;
+    if (this.fusedCache && this.fusedCacheKey === key) return pad;
+    this.fusedCacheKey = key;
+
+    const totalW = level.W * step + pad * 2;
+    const totalH = level.H * step + pad * 2;
+    this.fusedCache = this.platform.createOffscreenCanvas(
+      Math.max(1, Math.ceil(totalW * dpr)),
+      Math.max(1, Math.ceil(totalH * dpr))
+    );
+    const fctx = this.fusedCache.getContext('2d');
+    if (!fctx) return pad;
+
+    fctx.save();
+    fctx.scale(dpr, dpr);
+    fctx.clearRect(0, 0, totalW, totalH);
+
+    // Precompute integer-snapped sub-pixel boundaries -> 0.0px seams at every DPR
+    /** @type {number[]} */
+    const px = [];
+    /** @type {number[]} */
+    const py = [];
+    for (let i = 0; i <= level.hdW; i++) px[i] = Math.round(pad + i * subSize);
+    for (let j = 0; j <= level.hdH; j++) py[j] = Math.round(pad + j * subSize);
+
+    const outPx = Math.max(2, Math.round(subSize * 0.24));
+
+    // Pass 1: Soft grounded drop-shadow beneath finished sticker
+    fctx.fillStyle = 'rgba(34, 20, 10, 0.24)';
+    for (let hy = 0; hy < level.hdH; hy++) {
+      for (let hx = 0; hx < level.hdW; hx++) {
+        if (!level.hdColors[hy * level.hdW + hx]) continue;
+        roundRectPath(
+          fctx,
+          px[hx] - outPx + 1,
+          py[hy] - outPx + 4,
+          (px[hx + 1] - px[hx]) + outPx * 2,
+          (py[hy + 1] - py[hy]) + outPx * 2,
+          outPx + 1
+        );
+        fctx.fill();
+      }
+    }
+
+    // Pass 2: Unified storybook dark-brown ink contour (#3b2216 matching wood/tile UI ink)
+    fctx.fillStyle = '#3b2216';
+    for (let hy = 0; hy < level.hdH; hy++) {
+      for (let hx = 0; hx < level.hdW; hx++) {
+        if (!level.hdColors[hy * level.hdW + hx]) continue;
+        roundRectPath(
+          fctx,
+          px[hx] - outPx,
+          py[hy] - outPx,
+          (px[hx + 1] - px[hx]) + outPx * 2,
+          (py[hy + 1] - py[hy]) + outPx * 2,
+          Math.max(2, outPx)
+        );
+        fctx.fill();
+      }
+    }
+
+    // Pass 3: Crisp zero-seam sub-pixel artwork (extend interior shared edges by +0.6px to prevent fractional-DPR hairlines)
+    for (let hy = 0; hy < level.hdH; hy++) {
+      for (let hx = 0; hx < level.hdW; hx++) {
+        const ch = level.hdColors[hy * level.hdW + hx];
+        if (!ch) continue;
+        const rightFilled = hx + 1 < level.hdW && Boolean(level.hdColors[hy * level.hdW + (hx + 1)]);
+        const botFilled = hy + 1 < level.hdH && Boolean(level.hdColors[(hy + 1) * level.hdW + hx]);
+        fctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+        fctx.fillRect(
+          px[hx],
+          py[hy],
+          (px[hx + 1] - px[hx]) + (rightFilled ? 0.65 : 0),
+          (py[hy + 1] - py[hy]) + (botFilled ? 0.65 : 0)
+        );
+      }
+    }
+
+    // Pass 4: Whisper-thin outer edge rim highlight & bottom grounding bevel on silhouette boundary only
+    for (let hy = 0; hy < level.hdH; hy++) {
+      for (let hx = 0; hx < level.hdW; hx++) {
+        if (!level.hdColors[hy * level.hdW + hx]) continue;
+        const w = px[hx + 1] - px[hx];
+        const h = py[hy + 1] - py[hy];
+        const topEmpty = hy === 0 || !level.hdColors[(hy - 1) * level.hdW + hx];
+        const botEmpty = hy === level.hdH - 1 || !level.hdColors[(hy + 1) * level.hdW + hx];
+        if (topEmpty) {
+          fctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          fctx.fillRect(px[hx], py[hy], w, Math.max(1.5, Math.min(2.5, h * 0.16)));
+        }
+        if (botEmpty) {
+          fctx.fillStyle = 'rgba(38, 12, 16, 0.16)';
+          const bh = Math.max(1.5, Math.min(2.5, h * 0.16));
+          fctx.fillRect(px[hx], py[hy + 1] - bh, w, bh);
+        }
+      }
+    }
+
+    fctx.restore();
+    return pad;
+  }
+
+  /**
+   * Soft gallery felt mat that gently melts away empty recessed grid slots on victory (Scheme B).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {SkinDef} skin
+   * @param {number} alpha
+   */
+  drawTableWinBackdrop(ctx, skin, alpha) {
+    if (alpha <= 0.01) return;
+    const { frameX, frameY, frameW, frameH } = this.board;
+    const inset = 11;
+    const ix = frameX + inset;
+    const iy = frameY + inset;
+    const iw = frameW - inset * 2;
+    const ih = frameH - inset * 2;
+
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha) * 0.96;
+    const grad = ctx.createLinearGradient(ix, iy, ix, iy + ih);
+    if (skin.id === 'warm_wood') {
+      grad.addColorStop(0, '#acc491');
+      grad.addColorStop(0.55, '#9ab680');
+      grad.addColorStop(1, '#87a36e');
+    } else {
+      grad.addColorStop(0, skin.feltBg);
+      grad.addColorStop(1, skin.feltBg);
+    }
+    ctx.fillStyle = grad;
+    roundRectPath(ctx, ix, iy, iw, ih, 10);
+    ctx.fill();
+
+    // Subtle warm golden gallery inner border framing the finished painting
+    ctx.strokeStyle = 'rgba(255, 246, 214, 0.48)';
+    ctx.lineWidth = 1.6;
+    roundRectPath(ctx, ix + 6, iy + 22, iw - 12, ih - 28, 8);
+    ctx.stroke();
+    ctx.restore();
+
+    // Re-stamp scalloped awning cleanly over top edge of the felt mat so overhang shadow stays crisp
+    if (this.atlas.has('awning_strip_red_cream')) {
+      this.atlas.drawSprite(ctx, 'awning_strip_red_cream', frameX + 12, frameY - 7, frameW - 24, 34);
+    } else {
+      this.drawFallbackAwning(ctx, frameX + 14, frameY - 6, frameW - 28, 28, 11);
+    }
   }
 
   /**
@@ -416,7 +690,8 @@ export class CanvasRenderer {
 
   /** @param {number} nowMs */
   triggerWinCelebration(nowMs) {
-    this.winWaveStartMs = nowMs + 150;
+    this.winWaveStartMs = nowMs + 120;
+    this.winFusionComplete = false;
     this.particles.spawnConfetti(
       this.board.frameX,
       this.board.frameY + this.board.frameH,
@@ -437,6 +712,7 @@ export class CanvasRenderer {
     }
     this.fallAnims = [];
     this.winWaveStartMs = 0;
+    this.winFusionComplete = false;
     this.rebuildSettledCache();
   }
 
@@ -623,9 +899,29 @@ export class CanvasRenderer {
         );
       }
 
-      // ===== LAYER 1: SETTLED PIXEL-ART TILES =====
+      // ===== LAYER 1: SETTLED PIXEL-ART TILES OR FUSED HD MASTERPIECE =====
       if (this.winWaveStartMs > 0 && nowMs >= this.winWaveStartMs) {
-        this.drawWinRippleTiles(ctx, snap, nowMs);
+        this.drawWinRippleTiles(ctx, snap, nowMs, skin);
+      } else if (this.winFusionComplete && this.isHdMode(snap.level)) {
+        this.drawTableWinBackdrop(ctx, skin, 1);
+        const pad = this.ensureFusedCache(snap.level);
+        if (this.fusedCache) {
+          const { W, H } = snap.level;
+          const { gridX, gridY, cellSize, gap } = this.board;
+          const step = cellSize + gap;
+          const fw = W * step + pad * 2;
+          const fh = H * step + pad * 2;
+          const cx = gridX - gap * 0.5 + (W * step) * 0.5;
+          const cy = gridY - gap * 0.5 + (H * step) * 0.5 + 5;
+          const sc = 0.94;
+          ctx.drawImage(
+            /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.fusedCache)),
+            cx - (fw * sc) * 0.5,
+            cy - (fh * sc) * 0.5,
+            fw * sc,
+            fh * sc
+          );
+        }
       } else if (this.settledCache) {
         const { W, H } = snap.level;
         const { gridX, gridY, cellSize, gap } = this.board;
@@ -973,7 +1269,8 @@ export class CanvasRenderer {
    */
   drawFallingAnims(ctx, nowMs) {
     if (!this.fallAnims.length) return;
-    const { W } = this.engine.currentLevel();
+    const level = this.engine.currentLevel();
+    const { W } = level;
     const { gridX, gridY, cellSize, gap } = this.board;
     const step = cellSize + gap;
 
@@ -995,7 +1292,7 @@ export class CanvasRenderer {
       ctx.globalAlpha = 0.3 + 0.7 * easeOut;
       ctx.translate(x + cellSize / 2 + tOx, y + cellSize / 2 + tOy);
       ctx.scale(tileScaleX * overshoot, tileScaleY * overshoot);
-      this.drawPixelTile(ctx, -cellSize / 2, -cellSize / 2, cellSize, a.color);
+      this.drawCellTile(ctx, level, a.cellIndex, -cellSize / 2, -cellSize / 2, cellSize, 0);
       ctx.restore();
 
       if (el < FALL_DOMINO_MS) {
@@ -1024,16 +1321,134 @@ export class CanvasRenderer {
   }
 
   /**
+   * Victory animation:
+   * - HD mode (Scheme B): diagonal golden wave melts gaps into seamless 2x2 masterpiece + gallery mat + gloss sweep.
+   * - Legacy 1x1 mode: classic diagonal ripple bounce.
    * @param {CanvasRenderingContext2D} ctx
    * @param {EngineSnapshot} snap
    * @param {number} nowMs
+   * @param {SkinDef} skin
    */
-  drawWinRippleTiles(ctx, snap, nowMs) {
-    const { W, H, present, colors } = snap.level;
-    const { gridX, gridY, cellSize, gap } = this.board;
+  drawWinRippleTiles(ctx, snap, nowMs, skin) {
+    const level = snap.level;
+    const { W, H, present, colors } = level;
+    const { gridX, gridY, cellSize, gap, frameX, frameY, frameW, frameH } = this.board;
     const step = cellSize + gap;
     const el = nowMs - this.winWaveStartMs;
 
+    if (this.isHdMode(level)) {
+      const waveStepMs = 30;
+      const cellFusionMs = 320;
+      const maxDiag = (W - 1) + (H - 1);
+      const cellsDoneMs = maxDiag * waveStepMs + cellFusionMs; // ~740ms for 8x8
+      const totalMs = cellsDoneMs + 480; // ~1220ms including final gloss sheen
+
+      // 1) Gently fade in warm gallery felt mat over recessed empty slots
+      const bgT = Math.max(0, Math.min(1, el / 520));
+      const bgEase = 1 - Math.pow(1 - bgT, 3);
+      this.drawTableWinBackdrop(ctx, skin, bgEase);
+
+      // 2) Pre-bake & smoothly cross-fade unified storybook outline + fused painting
+      const pad = this.ensureFusedCache(level);
+      const fw = W * step + pad * 2;
+      const fh = H * step + pad * 2;
+      const settleT = Math.max(0, Math.min(1, (el - (cellsDoneMs - 40)) / 320));
+      const settleEase = 1 - Math.pow(1 - settleT, 3);
+      const sc = 1 - 0.06 * settleEase;
+      const cx = gridX - gap * 0.5 + (W * step) * 0.5;
+      const cy = gridY - gap * 0.5 + (H * step) * 0.5 + 5 * settleEase;
+      const outlineAlpha = Math.max(0, Math.min(1, (el - cellsDoneMs * 0.48) / 320));
+      if (outlineAlpha > 0.01 && this.fusedCache) {
+        ctx.save();
+        ctx.globalAlpha = outlineAlpha;
+        ctx.drawImage(
+          /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.fusedCache)),
+          cx - (fw * sc) * 0.5,
+          cy - (fh * sc) * 0.5,
+          fw * sc,
+          fh * sc
+        );
+        ctx.restore();
+      }
+
+      // 3) Diagonal wave: close gaps (fusionT: 0 -> 1), elastic pop & warm golden wave flash
+      const cellFadeOut = Math.max(0, Math.min(1, 1 - (el - (cellsDoneMs - 80)) / 180));
+      if (cellFadeOut > 0.01) {
+        for (let i = 0; i < W * H; i++) {
+          if (!present[i] || !this.visualDown[i]) continue;
+          const gx = i % W;
+          const gy = Math.floor(i / W);
+          const delay = (gx + gy) * waveStepMs;
+          const local = el - delay;
+          const cellT = Math.max(0, Math.min(1, local / cellFusionMs));
+          const fusionT = 1 - Math.pow(1 - cellT, 3);
+          const pop = (local > 0 && local < cellFusionMs)
+            ? 1 + Math.sin(cellT * Math.PI) * 0.09
+            : 1;
+          const x = gridX + gx * step;
+          const y = gridY + gy * step;
+
+          ctx.save();
+          ctx.globalAlpha = cellFadeOut;
+          ctx.translate(x + cellSize / 2, y + cellSize / 2);
+          ctx.scale(pop, pop);
+          this.drawCellTile(ctx, level, i, -cellSize / 2, -cellSize / 2, cellSize, fusionT);
+
+          // Warm golden-white shimmer crest passing across filled sub-pixels
+          if (local > 0 && local < cellFusionMs) {
+            const flash = Math.sin(cellT * Math.PI) * 0.42;
+            if (flash > 0.02) {
+              const expand = gap * fusionT;
+              const bw = cellSize + expand;
+              const bh = cellSize + expand;
+              const halfW = bw * 0.5;
+              const halfH = bh * 0.5;
+              const bx = -bw * 0.5;
+              const by = -bh * 0.5;
+              const baseX = gx * 2;
+              const baseY = gy * 2;
+              ctx.fillStyle = `rgba(255, 250, 214, ${flash.toFixed(3)})`;
+              for (let dy = 0; dy < 2; dy++) {
+                for (let dx = 0; dx < 2; dx++) {
+                  if (level.hdColors[(baseY + dy) * level.hdW + (baseX + dx)]) {
+                    ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.4, halfH + 0.4);
+                  }
+                }
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // 4) Final silky diagonal gloss sweep across the newly framed painting
+      if (el >= cellsDoneMs - 60 && el < totalMs) {
+        const sweepT = Math.max(0, Math.min(1, (el - (cellsDoneMs - 60)) / 500));
+        ctx.save();
+        roundRectPath(ctx, frameX + 16, frameY + 28, frameW - 32, frameH - 40, 8);
+        ctx.clip();
+        const diagSpan = frameW + frameH;
+        const pos = -frameH * 0.4 + sweepT * (diagSpan * 1.15);
+        const bandW = 58;
+        ctx.translate(frameX + pos, frameY + 20);
+        ctx.rotate((28 * Math.PI) / 180);
+        const sheen = ctx.createLinearGradient(-bandW, 0, bandW, 0);
+        sheen.addColorStop(0, 'rgba(255, 252, 230, 0)');
+        sheen.addColorStop(0.5, 'rgba(255, 252, 230, 0.36)');
+        sheen.addColorStop(1, 'rgba(255, 252, 230, 0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(-bandW, -frameH, bandW * 2, frameH * 3);
+        ctx.restore();
+      }
+
+      if (el >= totalMs) {
+        this.winWaveStartMs = 0;
+        this.winFusionComplete = true;
+      }
+      return;
+    }
+
+    // Legacy 1x1 ripple bounce
     let anyActive = false;
     for (let i = 0; i < W * H; i++) {
       if (!present[i] || !this.visualDown[i]) continue;
@@ -2233,6 +2648,44 @@ export class CanvasRenderer {
    * @param {number} h
    */
   drawMiniArt(ctx, lv, x, y, w, h) {
+    if (this.isHdMode(lv)) {
+      const sub = Math.min((w - 2) / lv.hdW, (h - 2) / lv.hdH);
+      if (sub < 1) return;
+      const ox = x + (w - sub * lv.hdW) / 2;
+      const oy = y + (h - sub * lv.hdH) / 2;
+      const out = Math.max(1, Math.min(2, sub * 0.34));
+      ctx.save();
+      ctx.fillStyle = '#3b2216';
+      for (let hy = 0; hy < lv.hdH; hy++) {
+        for (let hx = 0; hx < lv.hdW; hx++) {
+          if (!lv.hdColors[hy * lv.hdW + hx]) continue;
+          ctx.fillRect(
+            ox + hx * sub - out,
+            oy + hy * sub - out,
+            sub + out * 2 + 0.3,
+            sub + out * 2 + 0.3
+          );
+        }
+      }
+      for (let hy = 0; hy < lv.hdH; hy++) {
+        for (let hx = 0; hx < lv.hdW; hx++) {
+          const ch = lv.hdColors[hy * lv.hdW + hx];
+          if (!ch) continue;
+          const rightFilled = hx + 1 < lv.hdW && Boolean(lv.hdColors[hy * lv.hdW + (hx + 1)]);
+          const botFilled = hy + 1 < lv.hdH && Boolean(lv.hdColors[(hy + 1) * lv.hdW + hx]);
+          ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+          ctx.fillRect(
+            ox + hx * sub,
+            oy + hy * sub,
+            sub + (rightFilled ? 0.6 : 0),
+            sub + (botFilled ? 0.6 : 0)
+          );
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
     const cs = Math.floor(Math.min(w / lv.W, h / lv.H));
     if (cs < 2) return;
     const ox = x + (w - cs * lv.W) / 2;

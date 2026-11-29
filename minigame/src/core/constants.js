@@ -27,20 +27,35 @@ export const DIR_RAD = {
   '^': -Math.PI / 2
 };
 
-/** 11-color Master Art Palette (docs/06 §2.2) */
+/** 24-color Master Art Palette (original 11 uppercase codes + rich shade/highlight pairs) */
 /** @type {Record<string, string>} */
 export const ART_PALETTE = {
-  R: '#ef5a5f',
-  O: '#f59d45',
-  Y: '#ffd23f',
-  G: '#5bbf6e',
-  S: '#4ea3f5',
-  P: '#ff8fb0',
-  C: '#f6dfb3',
-  T: '#e8c48a',
-  B: '#9a6440',
-  K: '#3d3530',
-  W: '#ffffff'
+  // Original 11 core colors (preserved 1:1)
+  R: '#ef5a5f', // 鲜红 / 高光红
+  O: '#f59d45', // 暖橙
+  Y: '#ffd23f', // 明黄
+  G: '#5bbf6e', // 翠绿
+  S: '#4ea3f5', // 天蓝
+  P: '#ff8fb0', // 樱花粉
+  C: '#f6dfb3', // 奶油米
+  T: '#e8c48a', // 浅麦色
+  B: '#9a6440', // 暖木棕
+  K: '#3d3530', // 深炭黑
+  W: '#ffffff', // 纯白高光
+  // Expanded shading, highlight & accent tones (Scheme C)
+  c: '#e03444', // 莓果正红
+  r: '#b82234', // 深莓暗红
+  d: '#8a1627', // 深酒红阴影
+  h: '#ffccd4', // 柔粉高光
+  p: '#dc5b87', // 深玫粉
+  o: '#d67422', // 深焦橙
+  y: '#e6a322', // 金琥珀
+  l: '#8fe36a', // 嫩叶亮绿
+  g: '#318a49', // 深叶绿
+  s: '#2b6ec7', // 深海蓝
+  b: '#693e22', // 深咖棕
+  V: '#9b6be8', // 薰衣草紫
+  N: '#8c96a8'  // 银灰
 };
 
 /** Gameplay feel & rhythm constants (docs/01 §6.4 & docs/02 §7.1) */
