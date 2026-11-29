@@ -20,6 +20,10 @@ export class WxMiniGameAdapter {
   constructor() {
     /** @type {'wx'} */
     this.name = 'wx';
+    /** @type {WechatMinigame.FeedbackButton | null} */
+    this.feedbackBtn = null;
+    this.feedbackKey = '';
+    this.feedbackVisible = false;
     // CRITICAL (WeChat Mini-Game iOS/Android):
     // The VERY FIRST wx.createCanvas() call MUST happen synchronously at boot and be cached
     // as the sole on-screen canvas. Every subsequent wx.createCanvas() call returns an offscreen canvas.
@@ -452,11 +456,148 @@ export class WxMiniGameAdapter {
         wx.saveImageToPhotosAlbum({
           filePath,
           success: () => resolve(true),
-          fail: () => resolve(false)
+          fail: err => {
+            const msg = String((err && err.errMsg) || '');
+            // Album permission previously denied → guide the user to the settings page (tap-triggered via modal confirm)
+            if (/auth|authorize|deny|denied/i.test(msg) && !/cancel/i.test(msg) && wx.showModal && wx.openSetting) {
+              wx.showModal({
+                title: '需要相册权限',
+                content: '保存海报需要“添加到相册”权限，是否前往设置开启？',
+                confirmText: '去设置',
+                success: res => {
+                  if (res.confirm && wx.openSetting) wx.openSetting({});
+                }
+              });
+            }
+            resolve(false);
+          }
         });
       } catch {
         resolve(false);
       }
+    });
+  }
+
+  /**
+   * Privacy guide gate (WeChat 隐私保护指引). When no custom handler is registered,
+   * WeChat shows its official privacy popup. Older base libraries without the API resolve true.
+   * @returns {Promise<boolean>}
+   */
+  requestPrivacy() {
+    return new Promise(resolve => {
+      if (!wx.requirePrivacyAuthorize) return resolve(true);
+      try {
+        wx.requirePrivacyAuthorize({
+          success: () => resolve(true),
+          fail: () => resolve(false)
+        });
+      } catch {
+        resolve(true);
+      }
+    });
+  }
+
+  /** @returns {boolean} */
+  openPrivacyContract() {
+    if (!wx.openPrivacyContract) return false;
+    try {
+      wx.openPrivacyContract({});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Keep a transparent native feedback button aligned to the drawn "意见反馈" button.
+   * @param {{ left: number; top: number; width: number; height: number } | null} rect
+   */
+  syncFeedbackButton(rect) {
+    if (!rect) {
+      if (this.feedbackBtn && this.feedbackVisible) {
+        try {
+          this.feedbackBtn.hide();
+        } catch {
+          // ignore
+        }
+        this.feedbackVisible = false;
+      }
+      return;
+    }
+    if (!wx.createFeedbackButton) return;
+    const left = Math.round(rect.left);
+    const top = Math.round(rect.top);
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
+    const key = `${left},${top},${width},${height}`;
+    try {
+      if (!this.feedbackBtn) {
+        this.feedbackBtn = wx.createFeedbackButton({
+          type: 'text',
+          text: '',
+          style: {
+            left,
+            top,
+            width,
+            height,
+            lineHeight: height,
+            backgroundColor: 'rgba(0,0,0,0)',
+            borderColor: 'rgba(0,0,0,0)',
+            borderWidth: 0,
+            borderRadius: 0,
+            color: 'rgba(0,0,0,0)',
+            textAlign: 'center',
+            fontSize: 12
+          }
+        });
+        this.feedbackKey = key;
+        this.feedbackVisible = true;
+        this.feedbackBtn.show();
+        return;
+      }
+      if (this.feedbackKey !== key) {
+        const st = this.feedbackBtn.style;
+        st.left = left;
+        st.top = top;
+        st.width = width;
+        st.height = height;
+        st.lineHeight = height;
+        this.feedbackKey = key;
+      }
+      if (!this.feedbackVisible) {
+        this.feedbackBtn.show();
+        this.feedbackVisible = true;
+      }
+    } catch {
+      // ignore native button failures
+    }
+  }
+
+  /** @returns {boolean} */
+  openFeedback() {
+    // The transparent native button above the canvas opens the official feedback page itself.
+    return Boolean(this.feedbackBtn);
+  }
+
+  /**
+   * Hot-start: a share card tapped while the game sits in background re-enters through wx.onShow.
+   * Only *changed* queries fire, so returning from the share panel never re-triggers the cold-start level.
+   * @param {(levelId: number) => void} cb
+   */
+  onLaunchQuery(cb) {
+    let lastKey = '';
+    try {
+      const q = wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined;
+      lastKey = q && q.level ? String(q.level) : '';
+    } catch {
+      lastKey = '';
+    }
+    wx.onShow(res => {
+      const lv = res && res.query && res.query.level ? String(res.query.level) : '';
+      if (!lv || lv === lastKey) return;
+      lastKey = lv;
+      const n = Number(lv);
+      if (Number.isInteger(n) && n >= 1) cb(n);
     });
   }
 }

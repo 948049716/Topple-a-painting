@@ -125,6 +125,9 @@ export class CanvasRenderer {
 
     /** @type {HitBox[]} */
     this.hitBoxes = [];
+    /** Logical rect of the drawn "意见反馈" button while the settings overlay is open (native button anchor). */
+    /** @type {{ x: number; y: number; w: number; h: number } | null} */
+    this.feedbackRect = null;
 
     this.resize(this.vp);
     this.syncLevelVisuals();
@@ -838,6 +841,7 @@ export class CanvasRenderer {
   render(nowMs, dtSec) {
     this.particles.update(dtSec);
     this.hitBoxes = [];
+    this.feedbackRect = null;
 
     // Auto-advance C01 splash screen after SPLASH_DURATION_MS
     if (this.screen === 'splash') {
@@ -2036,6 +2040,20 @@ export class CanvasRenderer {
       ctx.fill();
     }
 
+    // "发给好友出主意" — top-right share circle with a tiny caption on its left (pure help, no reward)
+    const helpCx = x + w - 26;
+    const helpCy = y + 27;
+    this.drawWoodCircleBtn(ctx, helpCx, helpCy, 13, 'btn_circle_share', 'help_share');
+    ctx.save();
+    ctx.fillStyle = '#9c6b3b';
+    ctx.font = `bold 9px ${FONT_STACK}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('问好友', helpCx - 17, helpCy - 5);
+    ctx.fillText('出主意', helpCx - 17, helpCy + 6);
+    ctx.restore();
+    this.hitBoxes.push({ id: 'help_share', x: helpCx - 50, y: helpCy - 16, w: 66, h: 32 });
+
     ctx.save();
     ctx.fillStyle = '#4a2b17';
     ctx.font = `900 17px ${FONT_STACK}`;
@@ -2149,14 +2167,29 @@ export class CanvasRenderer {
       ctx.stroke();
     }
 
-    ctx.font = `900 13px ${FONT_STACK}`;
-    drawOutlinedText(ctx, `已完成 ${cleared} / ${totalLevels} 幅画`, bx + 12, by + 18, '#fff8eb', '#3b1f0e', 2.6, 'left');
-    ctx.font = `bold 10px ${FONT_STACK}`;
-    drawOutlinedText(ctx, `★ ${gold} 枚金框 · 最高连 ×${this.engine.save.data.globalBestChain} · 排行第${rankInfo.myEntry.rank}名`, bx + 12, by + 36, '#ffe0a8', '#3b1f0e', 2.2, 'left');
+    const allGold = gold >= totalLevels;
+    if (allCleared) {
+      // Post-20 承接: gold-frame chase + "coming soon" teaser
+      ctx.font = `900 13px ${FONT_STACK}`;
+      drawOutlinedText(ctx, `20 幅画全部点亮 · ★ ${gold}/${totalLevels}`, bx + 12, by + 18, '#fff8eb', '#3b1f0e', 2.6, 'left');
+      ctx.font = `bold 10px ${FONT_STACK}`;
+      drawOutlinedText(ctx, '更多画作与新机关即将上线，敬请期待', bx + 12, by + 36, '#ffe0a8', '#3b1f0e', 2.2, 'left');
+    } else {
+      ctx.font = `900 13px ${FONT_STACK}`;
+      drawOutlinedText(ctx, `已完成 ${cleared} / ${totalLevels} 幅画`, bx + 12, by + 18, '#fff8eb', '#3b1f0e', 2.6, 'left');
+      ctx.font = `bold 10px ${FONT_STACK}`;
+      drawOutlinedText(ctx, `★ ${gold} 枚金框 · 最高连 ×${this.engine.save.data.globalBestChain} · 排行第${rankInfo.myEntry.rank}名`, bx + 12, by + 36, '#ffe0a8', '#3b1f0e', 2.2, 'left');
+    }
 
     const ctaW = 94;
     const ctaH = 34;
-    if (allCleared) {
+    if (allCleared && !allGold) {
+      this.drawWoodBtn(ctx, bx + bw - ctaW - 8, by + 9, ctaW, ctaH, `补金框 ${gold}/${totalLevels}`, 'jump_gold', {
+        variant: 'orange',
+        iconSprite: 'icon_star_gold',
+        fontSize: 11
+      });
+    } else if (allCleared) {
       this.drawWoodBtn(ctx, bx + bw - ctaW - 8, by + 9, ctaW, ctaH, '★ 全家福', 'open_collage', { variant: 'orange', fontSize: 12 });
     } else {
       this.drawWoodBtn(
@@ -2844,7 +2877,15 @@ export class CanvasRenderer {
     });
     ctx.restore();
 
-    this.drawWoodBtn(ctx, ix + 56, my + mh - 50, iw - 112, 36, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 13 });
+    // Bottom action row: native feedback (C10) · privacy guide · close
+    const fbY = my + mh - 50;
+    const fbGap = 6;
+    const fbW = Math.floor((iw - fbGap * 2) * 0.32);
+    const okW = iw - fbW * 2 - fbGap * 2;
+    this.drawWoodBtn(ctx, ix, fbY, fbW, 36, '意见反馈', 'open_feedback', { variant: 'wood', fontSize: 11.5 });
+    this.feedbackRect = { x: ix, y: fbY, w: fbW, h: 36 };
+    this.drawWoodBtn(ctx, ix + fbW + fbGap, fbY, fbW, 36, '隐私指引', 'open_privacy', { variant: 'wood', fontSize: 11.5 });
+    this.drawWoodBtn(ctx, ix + fbW * 2 + fbGap * 2, fbY, okW, 36, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 13 });
   }
 
   /**

@@ -188,6 +188,23 @@ export async function bootstrap(platform) {
     }
   }
 
+  /**
+   * Friend leaderboard reads WeChat friend relations → gate behind the privacy guide first.
+   * @param {'progress' | 'chain' | 'friends'} [tab]
+   */
+  async function openLeaderboardGuarded(tab) {
+    const target = tab || renderer.rankTab;
+    if (target === 'friends' && renderer.hasWeChatFriendsRank() && platform.requestPrivacy) {
+      const agreed = await platform.requestPrivacy();
+      if (!agreed) {
+        renderer.openLeaderboard('progress');
+        renderer.showToast('同意隐私保护指引后可查看好友排行', currentNowMs);
+        return;
+      }
+    }
+    renderer.openLeaderboard(tab);
+  }
+
   // Gesture state machine (docs/04 §3.2)
   /** @type {{ cellIndex: number; x0: number; y0: number; dir: Dir | null } | null} */
   let boardDrag = null;
@@ -211,11 +228,11 @@ export async function bootstrap(platform) {
       renderer.screen = 'select';
       sound.playUndo();
     } else if (id === 'open_leaderboard') {
-      renderer.openLeaderboard();
+      void openLeaderboardGuarded();
       sound.playUndo();
       platform.reportEvent('open_leaderboard', { cleared: save.countCleared() });
     } else if (id === 'switch_rank_tab' && (payload === 'progress' || payload === 'chain' || payload === 'friends')) {
-      renderer.openLeaderboard(payload);
+      void openLeaderboardGuarded(payload);
       sound.playUndo();
     } else if (id === 'open_skins') {
       renderer.overlay = 'skins';
@@ -225,6 +242,30 @@ export async function bootstrap(platform) {
       sound.playUndo();
     } else if (id === 'open_info') {
       renderer.overlay = 'info';
+      sound.playUndo();
+    } else if (id === 'open_feedback') {
+      if (!(platform.openFeedback && platform.openFeedback())) {
+        renderer.showToast('可点右上角「···」→「反馈与投诉」提交意见', currentNowMs);
+      }
+    } else if (id === 'open_privacy') {
+      if (!(platform.openPrivacyContract && platform.openPrivacyContract())) {
+        renderer.showToast('当前环境暂不支持打开隐私保护指引', currentNowMs);
+      }
+      sound.playUndo();
+    } else if (id === 'jump_gold') {
+      if (engine.busy) return;
+      const target = engine.levels.find(lv => {
+        const rec = save.data.clearedLevels[lv.def.levelId];
+        return Boolean(rec && !rec.perfect);
+      });
+      if (!target) {
+        renderer.showToast('已集齐全部 20 枚完美金框！', currentNowMs);
+      } else {
+        renderer.overlay = 'none';
+        renderer.screen = 'play';
+        engine.loadLevelById(target.def.levelId, false);
+        renderer.showToast('补金框：不用提示/撤销/加推力，一次推倒即得 ★', currentNowMs);
+      }
       sound.playUndo();
     } else if (id === 'toggle_mute') {
       sound.muted = engine.toggleMute();
@@ -306,14 +347,28 @@ export async function bootstrap(platform) {
       platform.reportEvent('share_event', { scene: 'win', level_id: def.levelId });
       renderer.showToast('已呼出战绩分享', currentNowMs);
     } else if (id === 'save_collage') {
-      const exportCanvas = renderer.renderCollageExportCanvas();
-      if (platform.saveCanvasToAlbum) {
-        void platform.saveCanvasToAlbum(exportCanvas).then(ok => {
-          renderer.showToast(ok ? '已保存 20 画全家福海报' : '保存失败，请检查相册权限', currentNowMs);
-        });
+      const saveToAlbum = platform.saveCanvasToAlbum;
+      if (saveToAlbum) {
+        void (async () => {
+          const agreed = platform.requestPrivacy ? await platform.requestPrivacy() : true;
+          if (!agreed) {
+            renderer.showToast('同意隐私保护指引后才能保存到相册', currentNowMs);
+            return;
+          }
+          const ok = await saveToAlbum.call(platform, renderer.renderCollageExportCanvas());
+          renderer.showToast(ok ? '已保存 20 画全家福海报' : '保存未完成，可在设置中开启相册权限', currentNowMs);
+        })();
       } else {
         renderer.showToast('当前环境不支持保存相册', currentNowMs);
       }
+    } else if (id === 'help_share') {
+      // Pure help request: never grants any reward (anti-induced-sharing rule)
+      const def = engine.currentLevel().def;
+      platform.shareMessage({
+        title: `《${def.name}》还差 ${engine.getSnapshot().remainingStanding} 块推不倒，快来帮我想想先推哪一块？`,
+        query: `level=${def.levelId}`
+      });
+      platform.reportEvent('share_event', { scene: 'help', level_id: def.levelId });
     } else if (id === 'share_collage') {
       const gold = save.countGoldFrames();
       platform.shareMessage({
@@ -397,6 +452,22 @@ export async function bootstrap(platform) {
   platform.onResize(vp => renderer.resize(vp));
   platform.onLifecycle(state => sound.onLifecycle(state));
 
+  // Hot-start from a friend's share card while the game was in background
+  if (platform.onLaunchQuery) {
+    platform.onLaunchQuery(levelId => {
+      if (levelId < 1 || levelId > levelDefs.length || !engine.isLevelUnlocked(levelId) || engine.busy) return;
+      boardDrag = null;
+      renderer.dragVisual = null;
+      renderer.overlay = 'none';
+      renderer.screen = 'play';
+      engine.loadLevelById(levelId, false);
+      renderer.showToast(`好友邀请你挑战第 ${levelId} 关`, currentNowMs);
+    });
+  }
+
+  /** @type {string} */
+  let feedbackKey = '';
+
   const bootEpochMs = Date.now();
 
   // Main render & cascade playback loop
@@ -422,7 +493,23 @@ export async function bootstrap(platform) {
     }
 
     renderer.render(ts, dtSec);
+    syncNativeFeedback();
     platform.requestAnimationFrame(frame);
+  }
+
+  // Align the transparent native feedback button (WeChat) with the drawn settings button
+  function syncNativeFeedback() {
+    if (!platform.syncFeedbackButton) return;
+    const r = renderer.overlay === 'info' ? renderer.feedbackRect : null;
+    const key = r ? `${r.x},${r.y},${r.w},${r.h},${renderer.scale},${renderer.offsetX}` : '';
+    if (key === feedbackKey) return;
+    feedbackKey = key;
+    platform.syncFeedbackButton(r ? {
+      left: renderer.offsetX + r.x * renderer.scale,
+      top: r.y * renderer.scale,
+      width: r.w * renderer.scale,
+      height: r.h * renderer.scale
+    } : null);
   }
 
   renderer.render(0, 1 / 60);

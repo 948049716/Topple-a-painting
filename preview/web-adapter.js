@@ -313,4 +313,24 @@ export class WebPreviewAdapter {
       return false;
     }
   }
+
+  /** @returns {Promise<boolean>} */
+  async requestPrivacy() {
+    return true;
+  }
+
+  /** @returns {boolean} */
+  openPrivacyContract() {
+    return false;
+  }
+
+  /** @returns {boolean} */
+  openFeedback() {
+    return false;
+  }
+
+  /** @param {(levelId: number) => void} _cb */
+  onLaunchQuery(_cb) {
+    // Browser preview has no hot-start share entry.
+  }
 }

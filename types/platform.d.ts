@@ -63,5 +63,18 @@ export interface IPlatformAdapter {
   loadImage?(relPath: string): Promise<CanvasImageSource | null>;
   getLaunchLevelId?(): number | null;
   saveCanvasToAlbum?(canvas: CanvasLike): Promise<boolean>;
+  /** Ensure the user agreed to the privacy guide before calling privacy-sensitive APIs. Resolves false on refusal. */
+  requestPrivacy?(): Promise<boolean>;
+  /** Open the official privacy guide page (WeChat `openPrivacyContract`). Returns false if unsupported. */
+  openPrivacyContract?(): boolean;
+  /**
+   * Position (CSS px, viewport coords) the native feedback button over a drawn row, or hide it with `null`.
+   * Called every frame; implementations must be cheap when unchanged.
+   */
+  syncFeedbackButton?(rect: { left: number; top: number; width: number; height: number } | null): void;
+  /** Fallback when the drawn feedback row is tapped. Returns true if the platform handled it natively. */
+  openFeedback?(): boolean;
+  /** Hot-start share-card query: fires when the game returns to foreground with a new `level` query. */
+  onLaunchQuery?(cb: (levelId: number) => void): void;
 }
 

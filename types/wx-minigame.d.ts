@@ -68,8 +68,50 @@ declare namespace WechatMinigame {
     destroy(): void;
     onError?(cb: (err: unknown) => void): void;
   }
+  interface ShowResult {
+    scene?: number;
+    query?: Record<string, string>;
+  }
+  interface FeedbackButtonStyle {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    lineHeight?: number;
+    backgroundColor?: string;
+    borderColor?: string;
+    borderWidth?: number;
+    borderRadius?: number;
+    color?: string;
+    textAlign?: string;
+    fontSize?: number;
+  }
+  interface FeedbackButton {
+    style: FeedbackButtonStyle;
+    show(): void;
+    hide(): void;
+    destroy(): void;
+  }
+  interface CallbackOpts {
+    success?: (res?: unknown) => void;
+    fail?: (err?: { errMsg?: string }) => void;
+    complete?: () => void;
+  }
   interface Wx {
     createCanvas(): Canvas;
+    requirePrivacyAuthorize?(opts: CallbackOpts): void;
+    openPrivacyContract?(opts?: CallbackOpts): void;
+    createFeedbackButton?(opts: { type: 'text' | 'image'; text?: string; image?: string; style: FeedbackButtonStyle }): FeedbackButton;
+    openSetting?(opts?: CallbackOpts): void;
+    showModal?(opts: {
+      title?: string;
+      content?: string;
+      confirmText?: string;
+      cancelText?: string;
+      showCancel?: boolean;
+      success?: (res: { confirm: boolean; cancel: boolean }) => void;
+      fail?: () => void;
+    }): void;
     createImage?(): HTMLImageElement;
     getWindowInfo?(): WindowInfo;
     getSystemInfoSync(): WindowInfo;
@@ -80,7 +122,7 @@ declare namespace WechatMinigame {
     onTouchCancel(cb: (e: TouchEvent) => void): void;
     onWindowResize?(cb: () => void): void;
     onHide(cb: () => void): void;
-    onShow(cb: () => void): void;
+    onShow(cb: (res?: ShowResult) => void): void;
     onAudioInterruptionBegin?(cb: () => void): void;
     onAudioInterruptionEnd?(cb: () => void): void;
     createWebAudioContext?(): AudioContext;
@@ -96,7 +138,7 @@ declare namespace WechatMinigame {
     onShareAppMessage?(cb: () => { title: string; query?: string; imageUrl?: string }): void;
     onShareTimeline?(cb: () => { title: string; query?: string; imageUrl?: string }): void;
     getLaunchOptionsSync?(): { query?: Record<string, string> };
-    saveImageToPhotosAlbum?(opts: { filePath: string; success?: () => void; fail?: (err: unknown) => void }): void;
+    saveImageToPhotosAlbum?(opts: { filePath: string; success?: () => void; fail?: (err?: { errMsg?: string }) => void }): void;
     reportEvent?(eventId: string, data?: Record<string, string | number | boolean>): void;
     setUserCloudStorage?(opts: { KVDataList: KVData[]; success?: () => void; fail?: (err: unknown) => void }): void;
     getOpenDataContext?(): OpenDataContext;
