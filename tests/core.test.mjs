@@ -296,4 +296,176 @@ test('Settings: toggleMute and toggleHaptics persist cleanly in SaveManager', ()
   assert.equal(reloaded.data.settings.haptics, false);
 });
 
+test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays audio with strict Mini-Game wx APIs', async () => {
+  const { bootstrap } = await import('../minigame/src/main.js');
+  const { WxMiniGameAdapter } = await import('../minigame/src/platform/wx-adapter.js');
+
+  let canvasCreateCalls = 0;
+  let mainCanvasDrawOps = 0;
+
+  function makeMockCtx(isMain) {
+    const grad = { addColorStop() {} };
+    return {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineJoin: 'miter',
+      lineCap: 'butt',
+      font: '12px sans-serif',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      globalAlpha: 1,
+      setTransform() {},
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      rotate() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      arcTo() {},
+      clip() {},
+      clearRect() {},
+      fillRect() { if (isMain) mainCanvasDrawOps++; },
+      fill() { if (isMain) mainCanvasDrawOps++; },
+      stroke() { if (isMain) mainCanvasDrawOps++; },
+      fillText() { if (isMain) mainCanvasDrawOps++; },
+      strokeText() { if (isMain) mainCanvasDrawOps++; },
+      drawImage(img, ...args) {
+        assert.ok(img, 'drawImage source must be truthy');
+        // Validate positive width/height arguments (iOS CoreGraphics strict check)
+        if (args.length === 8) {
+          assert.ok(args[2] > 0 && args[3] > 0, `sw/sh must be > 0, got ${args[2]},${args[3]}`);
+          assert.ok(args[6] > 0 && args[7] > 0, `dw/dh must be > 0, got ${args[6]},${args[7]}`);
+        }
+        if (isMain) mainCanvasDrawOps++;
+      },
+      measureText(txt) { return { width: String(txt).length * 8 }; },
+      createLinearGradient() { return grad; }
+      // Deliberately omit setLineDash to test guard
+    };
+  }
+
+  const prevWx = globalThis.wx;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const storage = new Map();
+  /** @type {Array<(ts?: number) => void>} */
+  const rafQueue = [];
+
+  globalThis.requestAnimationFrame = cb => {
+    rafQueue.push(cb);
+    return rafQueue.length;
+  };
+
+  // Strict WeChat Mini-Game wx mock: NO createOffscreenCanvas, AudioNode.connect() returns undefined
+  globalThis.wx = {
+    createCanvas() {
+      canvasCreateCalls++;
+      const isMain = canvasCreateCalls === 1;
+      const ctx = makeMockCtx(isMain);
+      return { width: 390, height: 844, getContext: () => ctx };
+    },
+    // createOffscreenCanvas intentionally undefined (does not exist in WeChat Mini-Game!)
+    createImage() {
+      const img = { width: 1600, height: 1360, onload: null, onerror: null, _src: '' };
+      Object.defineProperty(img, 'src', {
+        set(v) {
+          img._src = v;
+          queueMicrotask(() => { if (img.onload) img.onload(); });
+        },
+        get() { return img._src; }
+      });
+      return img;
+    },
+    getWindowInfo() {
+      return { windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, width: 390, height: 763 } };
+    },
+    getSystemInfoSync() {
+      return { windowWidth: 390, windowHeight: 844, pixelRatio: 3 };
+    },
+    getMenuButtonBoundingClientRect() {
+      return { left: 296, top: 51, right: 383, bottom: 83, width: 87, height: 32 };
+    },
+    getFileSystemManager() {
+      return {
+        readFileSync(relPath, enc) {
+          const clean = relPath.replace(/^\.?\//, '');
+          return fs.readFileSync(path.join(ROOT, 'minigame', clean), enc);
+        }
+      };
+    },
+    getStorageSync(k) { return storage.get(k) || ''; },
+    setStorageSync(k, v) { storage.set(k, v); },
+    onTouchStart() {},
+    onTouchMove() {},
+    onTouchEnd() {},
+    onTouchCancel() {},
+    onHide() {},
+    onShow() {},
+    showShareMenu() {},
+    onShareAppMessage() {},
+    onShareTimeline() {},
+    vibrateShort() {},
+    createWebAudioContext() {
+      const makeNode = () => ({
+        connect() { return undefined; }, // Real iOS WeChat returns undefined!
+        start() {},
+        stop() {},
+        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        frequency: { value: 0 },
+        Q: { value: 1 },
+        type: 'sine',
+        buffer: null
+      });
+      return {
+        sampleRate: 44100,
+        currentTime: 0,
+        state: 'running',
+        destination: {},
+        createBuffer(_ch, len) { return { getChannelData: () => new Float32Array(len) }; },
+        createBufferSource: makeNode,
+        createBiquadFilter: makeNode,
+        createGain: makeNode,
+        createOscillator: makeNode,
+        resume() {},
+        suspend() {}
+      };
+    }
+  };
+
+  try {
+    const adapter = new WxMiniGameAdapter();
+    assert.equal(canvasCreateCalls, 1, 'First wx.createCanvas() must run synchronously in constructor');
+    const app = await bootstrap(adapter);
+    assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
+    assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
+    assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
+
+    // Simulate iOS rAF passing undefined timestamp across all screens
+    const rafCb = rafQueue.shift();
+    assert.ok(rafCb);
+    app.renderer.screen = 'select';
+    rafCb(undefined);
+    app.renderer.screen = 'play';
+    app.renderer.render(100, 0.016);
+    app.renderer.overlay = 'leaderboard';
+    app.renderer.render(120, 0.016);
+    app.renderer.overlay = 'skins';
+    app.renderer.render(140, 0.016);
+
+    // Verify iOS WebAudio non-chainable connect() does not throw
+    app.sound.ensureReady();
+    app.sound.playClack(0, 1);
+    app.sound.playUndo();
+    app.sound.playWin();
+  } finally {
+    globalThis.wx = prevWx;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
+
 

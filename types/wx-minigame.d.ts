@@ -2,6 +2,8 @@ declare namespace WechatMinigame {
   interface WindowInfo {
     windowWidth: number;
     windowHeight: number;
+    screenWidth?: number;
+    screenHeight?: number;
     pixelRatio: number;
     safeArea?: { top: number; bottom: number; left: number; right: number; width: number; height: number };
   }
@@ -55,7 +57,6 @@ declare namespace WechatMinigame {
   }
   interface Wx {
     createCanvas(): Canvas;
-    createOffscreenCanvas(opts: { type: '2d'; width: number; height: number }): Canvas;
     createImage?(): HTMLImageElement;
     getWindowInfo?(): WindowInfo;
     getSystemInfoSync(): WindowInfo;

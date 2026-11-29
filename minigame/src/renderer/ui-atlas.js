@@ -58,25 +58,27 @@ export class UIAtlas {
    * @param {number} h
    */
   drawBgCover(ctx, w, h) {
-    if (this.bgImage) {
+    if (this.bgImage && w > 0 && h > 0) {
       const imgAny = /** @type {any} */ (this.bgImage);
       const iw = imgAny.width || 750;
       const ih = imgAny.height || 1334;
-      const ir = iw / ih;
-      const dr = w / h;
-      let sx = 0;
-      let sy = 0;
-      let sw = iw;
-      let sh = ih;
-      if (ir > dr) {
-        sw = ih * dr;
-        sx = (iw - sw) / 2;
-      } else {
-        sh = iw / dr;
-        sy = (ih - sh) / 2;
+      if (iw > 0 && ih > 0) {
+        const ir = iw / ih;
+        const dr = w / h;
+        let sx = 0;
+        let sy = 0;
+        let sw = iw;
+        let sh = ih;
+        if (ir > dr) {
+          sw = ih * dr;
+          sx = (iw - sw) / 2;
+        } else {
+          sh = iw / dr;
+          sy = (ih - sh) / 2;
+        }
+        ctx.drawImage(this.bgImage, sx, sy, sw, sh, 0, 0, w, h);
+        return;
       }
-      ctx.drawImage(this.bgImage, sx, sy, sw, sh, 0, 0, w, h);
-      return;
     }
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#2a2f57');
@@ -97,9 +99,9 @@ export class UIAtlas {
    * @returns {boolean}
    */
   drawSprite(ctx, name, dx, dy, dw, dh) {
-    if (!this.sheetImage) return false;
+    if (!this.sheetImage || dw <= 0 || dh <= 0) return false;
     const f = this.frames[name];
-    if (!f) return false;
+    if (!f || f.w <= 0 || f.h <= 0) return false;
     ctx.drawImage(this.sheetImage, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
     return true;
   }
@@ -116,9 +118,9 @@ export class UIAtlas {
    * @returns {boolean}
    */
   drawNineSlice(ctx, name, dx, dy, dw, dh, cornerScale = 0.48) {
-    if (!this.sheetImage) return false;
+    if (!this.sheetImage || dw <= 0 || dh <= 0) return false;
     const f = this.frames[name];
-    if (!f) return false;
+    if (!f || f.w <= 0 || f.h <= 0) return false;
     if (!f.nineSlice) {
       ctx.drawImage(this.sheetImage, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
       return true;
@@ -142,20 +144,20 @@ export class UIAtlas {
     const sy1 = f.y + st;
     const sy2 = f.y + f.h - sb;
 
-    // 4 corners
-    ctx.drawImage(img, sx0, sy0, sl, st, dx, dy, dl, dt);
-    ctx.drawImage(img, sx2, sy0, sr, st, dx + dl + dwMid, dy, dr, dt);
-    ctx.drawImage(img, sx0, sy2, sl, sb, dx, dy + dt + dhMid, dl, db);
-    ctx.drawImage(img, sx2, sy2, sr, sb, dx + dl + dwMid, dy + dt + dhMid, dr, db);
+    // 4 corners (guarded for positive dimensions on iOS CoreGraphics)
+    if (sl > 0 && st > 0 && dl > 0 && dt > 0) ctx.drawImage(img, sx0, sy0, sl, st, dx, dy, dl, dt);
+    if (sr > 0 && st > 0 && dr > 0 && dt > 0) ctx.drawImage(img, sx2, sy0, sr, st, dx + dl + dwMid, dy, dr, dt);
+    if (sl > 0 && sb > 0 && dl > 0 && db > 0) ctx.drawImage(img, sx0, sy2, sl, sb, dx, dy + dt + dhMid, dl, db);
+    if (sr > 0 && sb > 0 && dr > 0 && db > 0) ctx.drawImage(img, sx2, sy2, sr, sb, dx + dl + dwMid, dy + dt + dhMid, dr, db);
 
     // 4 edges + center
     if (dwMid > 0) {
-      ctx.drawImage(img, sx1, sy0, swMid, st, dx + dl, dy, dwMid, dt);
-      ctx.drawImage(img, sx1, sy2, swMid, sb, dx + dl, dy + dt + dhMid, dwMid, db);
+      if (st > 0 && dt > 0) ctx.drawImage(img, sx1, sy0, swMid, st, dx + dl, dy, dwMid, dt);
+      if (sb > 0 && db > 0) ctx.drawImage(img, sx1, sy2, swMid, sb, dx + dl, dy + dt + dhMid, dwMid, db);
     }
     if (dhMid > 0) {
-      ctx.drawImage(img, sx0, sy1, sl, shMid, dx, dy + dt, dl, dhMid);
-      ctx.drawImage(img, sx2, sy1, sr, shMid, dx + dl + dwMid, dy + dt, dr, dhMid);
+      if (sl > 0 && dl > 0) ctx.drawImage(img, sx0, sy1, sl, shMid, dx, dy + dt, dl, dhMid);
+      if (sr > 0 && dr > 0) ctx.drawImage(img, sx2, sy1, sr, shMid, dx + dl + dwMid, dy + dt, dr, dhMid);
     }
     if (dwMid > 0 && dhMid > 0) {
       ctx.drawImage(img, sx1, sy1, swMid, shMid, dx + dl, dy + dt, dwMid, dhMid);

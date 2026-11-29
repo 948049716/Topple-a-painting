@@ -1642,7 +1642,7 @@ export class CanvasRenderer {
           ctx.save();
           ctx.strokeStyle = 'rgba(125, 95, 65, 0.48)';
           ctx.lineWidth = 1.2;
-          ctx.setLineDash([3, 2]);
+          if (ctx.setLineDash) ctx.setLineDash([3, 2]);
           roundRectPath(ctx, fx, iconY, fw, fh, 4);
           ctx.stroke();
           ctx.restore();

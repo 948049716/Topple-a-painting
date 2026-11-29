@@ -20,47 +20,87 @@ export class WxMiniGameAdapter {
   constructor() {
     /** @type {'wx'} */
     this.name = 'wx';
-    if (wx.showShareMenu) {
-      wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+    // CRITICAL (WeChat Mini-Game iOS/Android):
+    // The VERY FIRST wx.createCanvas() call MUST happen synchronously at boot and be cached
+    // as the sole on-screen canvas. Every subsequent wx.createCanvas() call returns an offscreen canvas.
+    this.mainCanvas = wx.createCanvas();
+    try {
+      const ctx = this.mainCanvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#262b4f';
+        ctx.fillRect(0, 0, this.mainCanvas.width || 375, this.mainCanvas.height || 667);
+      }
+    } catch {
+      // ignore pre-paint failures
     }
-    if (wx.onShareAppMessage) {
-      wx.onShareAppMessage(() => ({
-        title: '《推倒一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
-        imageUrl: 'assets/share_cover.jpg'
-      }));
+
+    try {
+      if (wx.showShareMenu) {
+        wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+      }
+    } catch {
+      // ignore unsupported share menu
     }
-    if (wx.onShareTimeline) {
-      wx.onShareTimeline(() => ({
-        title: '《推倒一幅画》超解压多米诺连锁像素画',
-        imageUrl: 'assets/share_cover.jpg'
-      }));
+    try {
+      if (wx.onShareAppMessage) {
+        wx.onShareAppMessage(() => ({
+          title: '《推倒一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
+          imageUrl: 'assets/share_cover.jpg'
+        }));
+      }
+      if (wx.onShareTimeline) {
+        wx.onShareTimeline(() => ({
+          title: '《推倒一幅画》超解压多米诺连锁像素画',
+          imageUrl: 'assets/share_cover.jpg'
+        }));
+      }
+    } catch {
+      // ignore share registration errors
     }
   }
 
   /** @returns {CanvasLike} */
   createMainCanvas() {
-    return wx.createCanvas();
+    return this.mainCanvas;
   }
 
   /**
+   * WeChat Mini-Game offscreen canvas: subsequent calls to wx.createCanvas() return 2D offscreen canvases.
+   * (wx.createOffscreenCanvas is a Mini-Program API and does NOT exist in Mini-Game runtime!)
    * @param {number} w
    * @param {number} h
    * @returns {CanvasLike}
    */
   createOffscreenCanvas(w, h) {
-    return wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
+    const c = wx.createCanvas();
+    c.width = Math.max(1, Math.floor(w));
+    c.height = Math.max(1, Math.floor(h));
+    return c;
   }
 
   /** @returns {ViewportMetrics} */
   getViewportMetrics() {
     const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-    const capsule = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null;
+    /** @type {WechatMinigame.MenuButtonRect | null} */
+    let capsule = null;
+    try {
+      if (wx.getMenuButtonBoundingClientRect) {
+        const rect = wx.getMenuButtonBoundingClientRect();
+        if (rect && rect.width > 0 && rect.left > 0) {
+          capsule = rect;
+        }
+      }
+    } catch {
+      capsule = null;
+    }
+    const width = info.windowWidth || info.screenWidth || 375;
+    const height = info.windowHeight || info.screenHeight || 667;
     const safeTop = capsule ? capsule.top : (info.safeArea ? info.safeArea.top : 20);
-    const safeBottom = info.safeArea ? Math.max(0, info.windowHeight - info.safeArea.bottom) : 0;
+    const safeBottom = info.safeArea ? Math.max(0, height - info.safeArea.bottom) : 0;
     return {
-      width: info.windowWidth,
-      height: info.windowHeight,
-      dpr: info.pixelRatio || 2,
+      width,
+      height,
+      dpr: Math.min(2, info.pixelRatio || 2),
       safeTop,
       safeBottom,
       capsuleRect: capsule
@@ -82,8 +122,48 @@ export class WxMiniGameAdapter {
    */
   async loadJson(relPath) {
     const fs = wx.getFileSystemManager();
-    const txt = fs.readFileSync(relPath, 'utf8');
-    return JSON.parse(txt);
+    const candidates = relPath.startsWith('./') || relPath.startsWith('/')
+      ? [relPath]
+      : [relPath, `./${relPath}`, `/${relPath}`];
+    /** @type {unknown} */
+    let lastErr = null;
+    for (const p of candidates) {
+      try {
+        const txt = fs.readFileSync(p, 'utf8');
+        if (typeof txt === 'string' && txt.length > 0) {
+          return JSON.parse(txt);
+        }
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error(`Failed to load JSON: ${relPath}`);
+  }
+
+  /**
+   * Paint a visible diagnostic message on the main canvas if bootstrap ever encounters a fatal error.
+   * @param {unknown} err
+   */
+  showFatalError(err) {
+    try {
+      const ctx = this.mainCanvas.getContext('2d');
+      if (!ctx) return;
+      const w = this.mainCanvas.width || 375;
+      const h = this.mainCanvas.height || 667;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#262b4f';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fff5e2';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('《推倒一幅画》启动异常', w / 2, h * 0.42);
+      ctx.fillStyle = '#ffd08a';
+      ctx.font = '13px sans-serif';
+      const msg = err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err);
+      ctx.fillText(msg.slice(0, 48), w / 2, h * 0.48);
+    } catch {
+      // ignore fallback draw errors
+    }
   }
 
   /** @param {(p: PointerPayload) => void} cb */
@@ -266,10 +346,23 @@ export class WxMiniGameAdapter {
   loadImage(relPath) {
     return new Promise(resolve => {
       if (!wx.createImage) return resolve(null);
-      const img = wx.createImage();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = relPath;
+      let settled = false;
+      /** @param {CanvasImageSource | null} val */
+      const done = val => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(null), 3000);
+      try {
+        const img = wx.createImage();
+        img.onload = () => done(img);
+        img.onerror = () => done(null);
+        img.src = relPath;
+      } catch {
+        done(null);
+      }
     });
   }
 

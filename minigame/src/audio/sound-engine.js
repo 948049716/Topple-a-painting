@@ -37,24 +37,24 @@ export class SoundEngine {
    * Lazily initialize or resume AudioContext on first user gesture.
    */
   ensureReady() {
-    if (!this.ctx) {
-      this.ctx = this.platform.createAudioContext();
-      if (this.ctx) {
-        const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.03));
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const ch = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+    try {
+      if (!this.ctx) {
+        this.ctx = this.platform.createAudioContext();
+        if (this.ctx && this.ctx.createBuffer) {
+          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.03));
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+          }
+          this.noiseBuf = buf;
         }
-        this.noiseBuf = buf;
       }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      try {
+      if (this.ctx && this.ctx.state === 'suspended' && this.ctx.resume) {
         this.ctx.resume();
-      } catch {
-        // ignore gesture race
       }
+    } catch {
+      // ignore unsupported audio devices
     }
   }
 
@@ -65,8 +65,8 @@ export class SoundEngine {
   onLifecycle(state) {
     if (!this.ctx) return;
     try {
-      if (state === 'hide' && this.ctx.state === 'running') this.ctx.suspend();
-      if (state === 'show' && this.ctx.state === 'suspended') this.ctx.resume();
+      if (state === 'hide' && this.ctx.state === 'running' && this.ctx.suspend) this.ctx.suspend();
+      if (state === 'show' && this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume();
     } catch {
       // ignore
     }
@@ -83,48 +83,55 @@ export class SoundEngine {
     const vol = voiceInLayer === 1 ? 1.0 : 0.6;
     if (!this.ctx || this.muted) return;
 
-    const t = this.ctx.currentTime;
-    const f = pentatonicFreq(layer);
+    try {
+      const t = this.ctx.currentTime;
+      const f = pentatonicFreq(layer);
 
-    // Percussive clack transient (3200Hz bandpass noise, 30ms)
-    if (this.noiseBuf) {
-      const n = this.ctx.createBufferSource();
-      n.buffer = this.noiseBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = this.soundStyle === 'bamboo' ? 2400 : 3200;
-      bp.Q.value = this.soundStyle === 'musicbox' ? 2.2 : 1.4;
-      const g = this.ctx.createGain();
-      const noiseGain = this.soundStyle === 'musicbox' ? 0.28 : 0.52;
-      g.gain.setValueAtTime(noiseGain * vol, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-      n.connect(bp).connect(g).connect(this.ctx.destination);
-      n.start(t);
-    }
+      // Percussive clack transient (3200Hz bandpass noise, 30ms)
+      if (this.noiseBuf) {
+        const n = this.ctx.createBufferSource();
+        n.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = this.soundStyle === 'bamboo' ? 2400 : 3200;
+        bp.Q.value = this.soundStyle === 'musicbox' ? 2.2 : 1.4;
+        const g = this.ctx.createGain();
+        const noiseGain = this.soundStyle === 'musicbox' ? 0.28 : 0.52;
+        g.gain.setValueAtTime(noiseGain * vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+        n.connect(bp);
+        bp.connect(g);
+        g.connect(this.ctx.destination);
+        n.start(t);
+      }
 
-    // Melodic tone tailored by active sound pack
-    /** @type {[number, OscillatorType, number, number][]} */
-    let partials;
-    if (this.soundStyle === 'marimba') {
-      partials = [[f, 'sine', 0.22, 0.24], [f * 4, 'sine', 0.06, 0.08]];
-    } else if (this.soundStyle === 'musicbox') {
-      partials = [[f * 2, 'sine', 0.16, 0.34], [f * 4, 'triangle', 0.05, 0.18]];
-    } else if (this.soundStyle === 'bamboo') {
-      partials = [[f, 'triangle', 0.19, 0.16], [f * 2.75, 'sine', 0.05, 0.09]];
-    } else {
-      partials = [[f, 'sine', 0.2, 0.18], [f * 4, 'sine', 0.035, 0.14]];
-    }
+      // Melodic tone tailored by active sound pack
+      /** @type {[number, OscillatorType, number, number][]} */
+      let partials;
+      if (this.soundStyle === 'marimba') {
+        partials = [[f, 'sine', 0.22, 0.24], [f * 4, 'sine', 0.06, 0.08]];
+      } else if (this.soundStyle === 'musicbox') {
+        partials = [[f * 2, 'sine', 0.16, 0.34], [f * 4, 'triangle', 0.05, 0.18]];
+      } else if (this.soundStyle === 'bamboo') {
+        partials = [[f, 'triangle', 0.19, 0.16], [f * 2.75, 'sine', 0.05, 0.09]];
+      } else {
+        partials = [[f, 'sine', 0.2, 0.18], [f * 4, 'sine', 0.035, 0.14]];
+      }
 
-    for (const [freq, type, amp, dur] of partials) {
-      const o = this.ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = freq;
-      const g2 = this.ctx.createGain();
-      g2.gain.setValueAtTime(amp * vol, t);
-      g2.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g2).connect(this.ctx.destination);
-      o.start(t);
-      o.stop(t + dur + 0.02);
+      for (const [freq, type, amp, dur] of partials) {
+        const o = this.ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = freq;
+        const g2 = this.ctx.createGain();
+        g2.gain.setValueAtTime(amp * vol, t);
+        g2.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g2);
+        g2.connect(this.ctx.destination);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+    } catch {
+      // ignore iOS WebAudio edge errors
     }
   }
 
@@ -174,15 +181,20 @@ export class SoundEngine {
    */
   playTone(freq, dur, vol, delay, type) {
     if (!this.ctx || this.muted) return;
-    const t = this.ctx.currentTime + delay;
-    const o = this.ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = freq;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(this.ctx.destination);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+    try {
+      const t = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    } catch {
+      // ignore iOS WebAudio edge errors
+    }
   }
 }

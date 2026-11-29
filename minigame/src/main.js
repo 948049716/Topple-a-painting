@@ -380,9 +380,12 @@ export async function bootstrap(platform) {
   platform.onResize(vp => renderer.resize(vp));
   platform.onLifecycle(state => sound.onLifecycle(state));
 
+  const bootEpochMs = Date.now();
+
   // Main render & cascade playback loop
-  /** @param {number} ts */
-  function frame(ts) {
+  /** @param {number} [_ts] */
+  function frame(_ts) {
+    const ts = Date.now() - bootEpochMs;
     currentNowMs = ts;
     const dtSec = lastFrameMs ? Math.min(0.05, Math.max(0.001, (ts - lastFrameMs) / 1000)) : 1 / 60;
     lastFrameMs = ts;
