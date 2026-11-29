@@ -1,0 +1,134 @@
+# AGENTS.md — 《推倒一幅画》项目全量交接与开发规范
+
+> 本文档面向所有接手本仓库的开发者与 AI Coding Agent，确保上下文零丢失、已确认的设计决策不被意外回退，并清晰记录当前线上状态与后续演进路线。
+
+---
+
+## 1. 项目概览与当前版本状态
+
+- **游戏名称**：《推倒一幅画》（微信小游戏原生工程，首发 20 关）
+- **AppID**：`wx923bf8440b65a1af`（见 `minigame/project.config.json`）
+- **技术栈**：纯原生 ES Module + Canvas 2D + WebAudio / `InnerAudioContext` + 外置 TypeScript JSDoc 校验（`jsconfig.json` + `types/*.d.ts`），**零运行时构建依赖**。
+- **当前线上/开发版状态**：主包体积约 `1753.5 KB`（上限 `4096 KB`），已通过四级自动化门禁并部署至微信小游戏开发版 `1.0.11`。
+- **自动发版 CI**：`.github/workflows/wx-upload.yml` —— 每次推送至 `main` 且改动 `minigame/**`、`types/**` 或 workflow 本身时，自动运行 `npm run verify:all` 并通过 `miniprogram-ci` 上传新开发版 `1.0.<run_number>`。**严禁将任何 `*.key` 密钥提交入库。**
+
+---
+
+## 2. 后端、用户数据、排行与商业化现状
+
+### 2.1 当前架构（纯前端零后端）
+1. **用户存档（本机存储，无跨设备同步）**
+   - 实现：`minigame/src/core/save.js` + `minigame/src/platform/wx-adapter.js`
+   - 使用微信本地 `wx.setStorageSync` 双份备份（`SAVE_KEY_MAIN` / `SAVE_KEY_BAK`）+ CRC32 校验防损坏。
+   - **现状**：仅存当前设备；换机、卸载重装或清理缓存后本地存档会重置。
+2. **排行榜体系（真好友榜 + 本地标杆榜）**
+   - **微信好友榜（第 3 切页，真实云端数据）**：过关时调用 `wx.setUserCloudStorage` 上报 `wxgame_score` / `cleared_count` / `gold_frames` / `best_chain`，由开放数据域 `minigame/openDataContext/index.js` 读取真实微信好友成绩与头像昵称并绘制。
+   - **通关画师榜 / 最强连锁榜（前 2 切页，本地单机标杆）**：由 `minigame/src/core/leaderboard.js` 内置的 10 位固定标杆画师（`MASTER_BENCHMARKS`）与玩家自身实时成绩合并排序，非全服真榜。
+   - 说明：榜单中如「`74 连`」指**单次滑动触发的历史最高多米诺连锁倒牌数**（第 15 关「彩虹云」一推全倒 74 块为首发 20 关的最高单推连锁）。
+3. **数据统计与流量主广告**
+   - 埋点已接微信免费官方 `wx.reportEvent`。
+   - **流量主 UV 统计**：纯无后端版本发布为微信小游戏**正式版**后，玩家访问会自动计入微信官方「累计独立访客（UV）」门槛（目前官方条件为累计 UV 达标，部分账号已下调至 `> 100` / 部分为 `> 500`，或通过开通内置「游戏圈」有效活跃 + 5 篇官方帖快速开通），**完全不依赖自建后端**。
+   - **激励视频广告预留**：3 个广告位（`A1` 失败加 1 推力、`A2` 补提示、`A3` 皮肤试用）已在 `minigame/src/platform/wx-adapter.js` 的 `AD_UNIT_IDS` 与 `minigame/src/core/constants.js` 的 `FeatureFlags.adEnabled` 完整预留。开通流量主拿到 `adunit-xxx` 后，填入 `AD_UNIT_IDS` 即可开启变现（无广告位时自动优雅降级）。
+
+### 2.2 后续扩展后端推荐路线（待做）
+若后续需要**跨设备存档同步**、**全服真实玩家排行榜**或**免发版热更第 21+ 关**：
+- **首选方案：微信云开发（CloudBase / `wx.cloud`）**（免买服务器、免域名备案、云函数自带用户 `OPENID` 免自建登录）。
+  1. 新增云存档同步模块：启动拉取云端存档并与本地按关取并集（保留更高通关数、更多金框、更少推数），离线仍走本地存储。
+  2. 新增云函数排行榜：聚合全服 Top 50 与玩家实时全服名次，替换 `MASTER_BENCHMARKS`。
+  3. 后续关卡 JSON 托管于云存储/云数据库，按章懒加载。
+
+---
+
+## 3. 已定稿的视觉、布局与音频设计规范（严禁随意回退）
+
+以下设计均已经用户多轮真机实测拍板，后续迭代务必严格遵守：
+
+1. **微信真机顶部安全区避让**
+   - 微信真机会在右上角系统胶囊**左侧**动态叠加约 `82px` 宽的「🎮 更多游戏」悬浮胶囊，且该区域**不包含**在 `wx.getMenuButtonBoundingClientRect()` 中。
+   - **规则**：选关页与局内页的顶部第一行**严格只占左半屏（`x < 198`）**，右上角完全留空；所有圆形功能钮（排行/皮肤/音效/设置）与推力指示统一放在**第二行**（胶囊底边下移 `>= 10px`）。
+   - 悬挂木牌标题（`drawHangingWoodSign`）已支持自动缩放字号，长关名（如 `第14关 · 复古相机`）绝不能溢出木牌边界。
+2. **《健康游戏忠告》与适龄提示布局**
+   - **启动加载页（`drawSplashScreen`）**：底部居中展示清晰 2 行 32 字《健康游戏忠告》+ 轻量版本号提示。
+   - **选关首页 & 局内页面（`drawComplianceFooter`）**：**严禁**放 `8+` 年龄标或健康游戏忠告，底部仅保留居中轻量版本号 `v1.0.0`。
+   - **设置与关于弹窗（`drawInfoOverlay`）**：保留完整 `CADPA 8+` 与《健康游戏忠告》说明卡片；底部三按钮（意见反馈 / 隐私指引 / 我知道了）已上提留白（`fbY = my + mh - 66`），并与原生透明 `wx.createFeedbackButton` 坐标严格对齐。
+3. **启动加载页构图**
+   - 顶部主标题 `推倒一幅画` 采用 **3D 浮空圆体字**（**不要加悬挂木板背景**）。
+   - 居中为金色画框的「爱心」（第 2 关）主图，四周 6 幅画作自由向外飞出（**不要画任何连接线或拖尾弧线**）。
+4. **骨牌、画作与画廊视觉**
+   - 全 20 关均采用 **2×2 高清子像素**，通关时播放波浪融合显画动画。
+   - 未倒骨牌采用 **Plan B 极简磨砂牌身** + AI 生图高辨识符号（圆润皇室蓝四向箭头 + 四向琥珀星芒分岔符），严禁恢复杂乱底纹。
+   - 局内底部「成画进度」条使用 `visualFallenCount` / `progressAnimCount` 与骨牌倒下过程实时缓动同步增长，禁止一推瞬间跳满。
+   - 所有星星图标（含标题条、金框统计、排行榜、微信好友榜子域）统一使用 AI 生成的 `icon_star_gold` 贴图（主域通过 `drawRichText`，子域从总精灵图裁取），严禁裸画文字 `★`。
+   - 画廊采用香槟金斜切画框（`card_level_gold`）、暖枫木通关框（`card_level_cleared`）、圆角编号徽章与枕状立体胶囊按钮。
+5. **统一圆体字库与自动子集化**
+   - 全局字体采用开源圆体 **ChillRoundGothic Bold**（寒蝉圆黑体，SIL OFL 协议），打包产物为 `minigame/assets/game_font.ttf`（约 `171 KB`）。
+   - **强制规范**：只要修改或新增了 `minigame/` 内的任何中文文本，**必须执行 `npm run build:font`** 重新扫描文字并生成子集字库，确保输出 `MISSING_CJK=0`！
+6. **背景音乐与日系治愈音效**
+   - **BGM**：`minigame/assets/bgm_sunny_atelier.mp3`（《午后画室》，G 大调 88 BPM，98.2 秒无缝循环，由 `python3 tools/compose-bgm.py` 经 FluidSynth + `FluidR3_GM.sf2` 真实采样乐器合成：尼龙吉他、三角钢琴、低音提琴、铝板琴、长笛、弦乐与竖琴）。
+   - **游戏音效（日系治愈风格）**：`minigame/src/audio/sound-engine.js`，全套按 G 调五声音阶与 BGM 锁定：
+     - `playClack`：毛毡木槌 + 双失谐卡林巴/钢片琴 + 长连（≥3 层）风铃回声（4 套皮肤分别对应暖阳卡林巴 / 樱花马林巴 / 星夜八音盒 / 庭院鹿威竹筒水滴）；
+     - `playTap`：动森风「水滴木珠」轻点音；
+     - `playUndo`：柔和下行卡林巴双音；
+     - `playHint`：上行「萤火风铃」提示音；
+     - `playFail`：安抚型「暖云轻叹」落地音；
+     - `playWin`：吉卜力绘本风 Gmaj9 竖琴 + 玻璃风铃星芒。
+
+---
+
+## 4. 微信小游戏真机铁律（开发红线）
+
+修改 `minigame/` 代码时，以下约束由 `tools/verify-minigame.mjs` 与 `tests/core.test.mjs` 强制守护：
+
+1. **零浏览器 DOM 全局对象**：`minigame/` 下严禁出现 `window.`、`document.`、`eval`、`new Function`。
+2. **微信画布创建规则**：`wx.createCanvas()` 首次调用必须同步执行作为唯一主屏画布；后续离屏画布统一二次调用 `wx.createCanvas()`，**严禁使用 `wx.createOffscreenCanvas`**（小游戏无此 API）。
+3. **iOS WebAudio 安全**：AudioNode `.connect()` 在 iOS 微信返回 `undefined`，**严禁链式写法** `a.connect(b).connect(c)`，必须逐行连接并包 `try/catch`。
+4. **Canvas 2D 性能与兼容**：避免 `createRadialGradient` 与 `shadowBlur`；`drawImage` 的宽高参数必须严格 `> 0`（防 iOS CoreGraphics 异常）。
+5. **合规底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（失败页求助分享与通关分享不发放奖励）。
+6. **主包体积**：`minigame/` 总计必须 `<= 4096 KB`（当前 `1753.5 KB`）。
+7. **保护历史原型**：严禁修改 `demo/domino_pixel_demo.html`。
+
+---
+
+## 5. 常用开发、资产构建与验证命令
+
+```bash
+# 全量四级验证（每次提交前必跑：L1 tsc + L2 15项单测 + L3 全20关紧界解 + L4 微信包门禁）
+npm run verify:all
+
+# 新增或修改任何中文文案后，自动扫描并重建圆体最小子集字库（确认 MISSING_CJK=0）
+npm run build:font
+
+# 本地浏览器实时预览（直连 minigame/src/ 源码）
+npm run preview   # http://localhost:4173/preview/index.html
+
+# 重新打包 UI 主精灵图并同步至 minigame/assets/（依赖 design/ui-assets/ai-sprites/）
+node tools/build-ui-spritesheet.mjs
+
+# 从 AI 源图重新提取 23 枚透明精灵部件
+python3 tools/extract_ai_ui_sprites.py
+
+# 重新合成 98 秒实录风 BGM（需本机安装 fluidsynth、fluid-soundfont-gm、ffmpeg）
+python3 tools/compose-bgm.py
+
+# 重新导出微信小游戏 1024 / 512 / 144 提审图标
+node tools/render-wechat-icon.mjs
+```
+
+---
+
+## 6. 关键文件速查表
+
+| 路径 | 职责 |
+| :--- | :--- |
+| `minigame/src/main.js` | 启动引导、事件编排、UI 按钮与音效联动、隐私与激励广告流程 |
+| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 选关画廊 / 对局 / 全部弹窗 / 20 画全家福导出） |
+| `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与九宫格缩放绘制 |
+| `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎 + BGM 闪避与前后台生命周期同步 |
+| `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机与回退 |
+| `minigame/src/core/save.js` | 双备份 CRC32 本地存档 |
+| `minigame/src/core/leaderboard.js` | 本地标杆榜 + `buildCloudKVData` 微信云托管载荷构造 |
+| `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈按钮 / 隐私指引） |
+| `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本 |
+| `minigame/levels/levels_001_020.json` | 首发 20 关关卡与 2×2 高清像素画数据（全部经 `verify-levels.mjs` 紧界证明） |
+| `tests/core.test.mjs` | 15 项自动化测试（含严格 iOS 微信小游戏运行时冒烟测试） |
+| `.github/workflows/wx-upload.yml` | GitHub Actions 自动验证 + `miniprogram-ci` 上传微信开发版 |
