@@ -776,22 +776,18 @@ export class CanvasRenderer {
       tctx.fill();
     }
 
-    // 2) Recessed cell wells baked cleanly into Layer 0 (zero per-frame cost!)
+    // 2) Soft borderless recessed felt depressions baked into Layer 0 (zero per-frame cost, zero visual grid clutter)
     const localGx = gridX - frameX;
     const localGy = gridY - frameY + topOver;
     const step = cellSize + gap;
-    const useSlotSprite = skin.id === 'warm_wood' && this.atlas.has('cell_recessed_slot');
+    const slotR = Math.max(4, cellSize * 0.22);
+    tctx.fillStyle = skin.id === 'warm_wood' ? 'rgba(36, 56, 26, 0.095)' : 'rgba(0, 0, 0, 0.08)';
     for (let r = 0; r < H; r++) {
       for (let c = 0; c < W; c++) {
         const cx = localGx + c * step;
         const cy = localGy + r * step;
-        if (useSlotSprite) {
-          this.atlas.drawSprite(tctx, 'cell_recessed_slot', cx, cy, cellSize, cellSize);
-        } else {
-          tctx.fillStyle = 'rgba(0,0,0,0.09)';
-          roundRectPath(tctx, cx, cy, cellSize, cellSize, Math.max(4, cellSize * 0.2));
-          tctx.fill();
-        }
+        roundRectPath(tctx, cx, cy, cellSize, cellSize, slotR);
+        tctx.fill();
       }
     }
 
@@ -1682,17 +1678,224 @@ export class CanvasRenderer {
   }
 
   /**
-   * Gameplay Bottom 3 Carved Wooden Pill Buttons (Undo / Hint 3 + red dot / Reset).
+   * Draw a crisp miniature Plan B matte domino tile (used in the bottom legend, level-select cards, and skin swatches).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} size
+   * @param {'.' | '>' | '+'} tp
+   * @param {SkinDef} skin
+   */
+  drawMiniDominoIcon(ctx, x, y, size, tp, skin) {
+    const depth = Math.max(1.5, Math.min(2.6, size * 0.11));
+    const h = Math.max(8, size - depth * 0.6);
+    const r = Math.max(3, size * 0.23);
+    const isSplit = tp === '+';
+    const isTurn = tp === '>';
+    const topCol = isSplit ? skin.splitTop : (isTurn ? skin.turnTop : skin.normalTop);
+    const botCol = isSplit ? skin.splitBot : (isTurn ? skin.turnBot : skin.normalBot);
+    const edgeCol = isSplit ? skin.splitEdge : (isTurn ? skin.turnEdge : skin.normalEdge);
+
+    ctx.save();
+    // 3D bottom thickness
+    ctx.fillStyle = edgeCol;
+    roundRectPath(ctx, x, y + depth, size, h, r);
+    ctx.fill();
+
+    // Calm matte face
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    grad.addColorStop(0, topCol);
+    grad.addColorStop(1, botCol);
+    ctx.fillStyle = grad;
+    roundRectPath(ctx, x, y, size, h, r);
+    ctx.fill();
+
+    // Soft border
+    ctx.strokeStyle = edgeCol;
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, x + 0.5, y + 0.5, size - 1, h - 1, r);
+    ctx.stroke();
+
+    const cx = x + size / 2;
+    const cy = y + h / 2;
+    if (tp === '.') {
+      const pr = Math.max(1.5, Math.min(2.8, size * 0.09));
+      ctx.fillStyle = skin.pipColor;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tp === '>') {
+      const tail = -size * 0.24;
+      const neck = size * 0.07;
+      const tip = size * 0.28;
+      const wing = size * 0.20;
+      ctx.strokeStyle = skin.turnIcon;
+      ctx.fillStyle = skin.turnIcon;
+      ctx.lineWidth = Math.max(1.7, size * 0.11);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + tail, cy);
+      ctx.lineTo(cx + neck, cy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + tip, cy);
+      ctx.lineTo(cx + neck - size * 0.03, cy - wing);
+      ctx.lineTo(cx + neck - size * 0.03, cy + wing);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const arm = size * 0.28;
+      const head = Math.max(1.8, size * 0.11);
+      ctx.strokeStyle = skin.splitIcon;
+      ctx.lineWidth = Math.max(1.5, size * 0.085);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - arm);
+      ctx.lineTo(cx, cy + arm);
+      ctx.moveTo(cx - arm, cy);
+      ctx.lineTo(cx + arm, cy);
+      ctx.moveTo(cx - head, cy - arm + head); ctx.lineTo(cx, cy - arm); ctx.lineTo(cx + head, cy - arm + head);
+      ctx.moveTo(cx - head, cy + arm - head); ctx.lineTo(cx, cy + arm); ctx.lineTo(cx + head, cy + arm - head);
+      ctx.moveTo(cx - arm + head, cy - head); ctx.lineTo(cx - arm, cy); ctx.lineTo(cx - arm + head, cy + head);
+      ctx.moveTo(cx + arm - head, cy - head); ctx.lineTo(cx + arm, cy); ctx.lineTo(cx + arm - head, cy + head);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Gameplay Bottom Zone: adaptive Wooden Progress & Mini-Legend Card + Thumb-Zone 3 Carved Pill Buttons.
+   * Automatically adapts cleanly across tall phones (390x780 / 390x844) and compact screens (360x640).
    * @param {CanvasRenderingContext2D} ctx
    * @param {EngineSnapshot} snap
-   * @param {SkinDef} _skin
+   * @param {SkinDef} skin
    */
-  drawBottomToolbar(ctx, snap, _skin) {
-    const y = this.board.frameY + this.board.frameH + 18;
+  drawBottomToolbar(ctx, snap, skin) {
+    const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
+    const footerTop = this.logicalH - safeBot - 22;
+    const boardBottom = this.board.frameY + this.board.frameH;
+    const availBelow = footerTop - boardBottom;
+
     const padX = 12;
     const gap = 8;
     const bw = (this.logicalW - padX * 2 - gap * 2) / 3;
     const bh = 44;
+
+    const fallenCount = Math.max(0, snap.level.total - snap.remainingStanding);
+    const ratio = snap.level.total > 0 ? fallenCount / snap.level.total : 0;
+    const pct = Math.round(ratio * 100);
+
+    let barY = boardBottom + 14;
+    let tipY = -1;
+
+    if (availBelow >= 136) {
+      // Wooden Progress & Mini-Legend Card + thumb-anchored action buttons
+      const isTall = availBelow >= 182;
+      const cardH = isTall ? 84 : 76;
+      const topGap = isTall
+        ? Math.min(20, Math.max(14, Math.round((availBelow - 164) * 0.28)))
+        : Math.max(8, Math.round((availBelow - cardH - bh - 12) * 0.45));
+      const botMargin = isTall ? 14 : 8;
+      const cardX = padX;
+      const cardW = this.logicalW - padX * 2;
+      const cardY = boardBottom + topGap;
+      barY = Math.max(cardY + cardH + 10, footerTop - botMargin - bh);
+
+      // Carved wooden parchment container
+      if (!this.atlas.drawNineSlice(ctx, 'frame_modal_wood', cardX, cardY, cardW, cardH, 0.28)) {
+        ctx.save();
+        ctx.fillStyle = '#8b512c';
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 14);
+        ctx.fill();
+        ctx.fillStyle = '#faf0dc';
+        roundRectPath(ctx, cardX + 6, cardY + 6, cardW - 12, cardH - 12, 9);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const innerX = cardX + 14;
+      const innerW = cardW - 28;
+      const row1Y = cardY + (isTall ? 20 : 18);
+      const trackY = cardY + (isTall ? 31 : 28);
+      const trackH = isTall ? 10 : 9;
+      const legendCy = cardY + (isTall ? 60 : 54);
+
+      ctx.save();
+      // Row 1: Painting progress stats + live best chain
+      ctx.fillStyle = '#4a2b17';
+      ctx.font = `900 11px ${FONT_STACK}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`成画进度 ${fallenCount} / ${snap.level.total} · ${pct}%`, innerX, row1Y);
+
+      ctx.textAlign = 'right';
+      if (snap.bestChainInLevel > 0) {
+        ctx.fillStyle = '#c75e0c';
+        ctx.font = `900 11px ${FONT_STACK}`;
+        ctx.fillText(`最长连 ×${snap.bestChainInLevel}`, innerX + innerW, row1Y);
+      } else {
+        ctx.fillStyle = '#8a623c';
+        ctx.font = `bold 10.5px ${FONT_STACK}`;
+        ctx.fillText(`剩 ${snap.remainingStanding} 块待推`, innerX + innerW, row1Y);
+      }
+
+      // Row 2: Warm tactile progress bar
+      ctx.fillStyle = '#e2cfb0';
+      roundRectPath(ctx, innerX, trackY, innerW, trackH, trackH / 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 88, 44, 0.22)';
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, innerX + 0.5, trackY + 0.5, innerW - 1, trackH - 1, trackH / 2);
+      ctx.stroke();
+
+      if (fallenCount > 0) {
+        const fillW = Math.max(trackH, Math.round(innerW * ratio));
+        const barGrad = ctx.createLinearGradient(innerX, trackY, innerX, trackY + trackH);
+        barGrad.addColorStop(0, '#f8ad46');
+        barGrad.addColorStop(1, '#e67b20');
+        ctx.fillStyle = barGrad;
+        roundRectPath(ctx, innerX, trackY, fillW, trackH, trackH / 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        roundRectPath(ctx, innerX + 2, trackY + 1.5, Math.max(4, fillW - 4), Math.max(2, trackH * 0.32), 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Row 3: 3 Plan B mini domino legends matching current skin
+      /** @type {readonly { tp: '.' | '>' | '+'; label: string; color: string }[]} */
+      const legendItems = [
+        { tp: '.', label: '四向滑推', color: '#5c3e24' },
+        { tp: '>', label: '强制转向', color: '#1b5a96' },
+        { tp: '+', label: '三路分岔', color: '#9a4604' }
+      ];
+      const slotW = innerW / 3;
+      const icSize = isTall ? 17 : 15;
+      ctx.save();
+      ctx.font = `bold 10.5px ${FONT_STACK}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let idx = 0; idx < legendItems.length; idx++) {
+        const item = legendItems[idx];
+        const textW = ctx.measureText(item.label).width;
+        const itemTotalW = icSize + 5 + textW;
+        const ix = innerX + idx * slotW + (slotW - itemTotalW) / 2;
+        this.drawMiniDominoIcon(ctx, ix, legendCy - icSize / 2, icSize, item.tp, skin);
+        ctx.fillStyle = item.color;
+        ctx.fillText(item.label, ix + icSize + 5, legendCy + 0.5);
+      }
+      ctx.restore();
+
+      // When extra vertical breathing room exists on tall screens, place a soft 1-line tip between card & buttons
+      if (barY - (cardY + cardH) >= 34) {
+        tipY = Math.round((cardY + cardH + barY) * 0.5);
+      }
+    } else {
+      // Ultra-compact fallback (< 136px below tall-ratio grid): vertically center buttons + progress caption
+      barY = Math.max(boardBottom + 10, boardBottom + Math.round((availBelow - bh - 22) * 0.45));
+      tipY = barY + bh + 15;
+    }
 
     const undoDisabled = !snap.canUndo || snap.busy;
     const hintCanRefill = snap.hintsLeft <= 0 && this.engine.canOfferExtraHints();
@@ -1701,41 +1904,51 @@ export class CanvasRenderer {
       : (hintCanRefill ? (FeatureFlags.adEnabled ? '视频+2' : '补提示') : '提示 0');
     const hintDisabled = snap.busy || (snap.hintsLeft <= 0 && !hintCanRefill);
 
-    this.drawWoodBtn(ctx, padX, y, bw, bh, '撤销', 'undo', {
+    this.drawWoodBtn(ctx, padX, barY, bw, bh, '撤销', 'undo', {
       variant: 'wood',
       iconSprite: 'icon_undo',
       disabled: undoDisabled
     });
-    this.drawWoodBtn(ctx, padX + bw + gap, y, bw, bh, hintLabel, 'hint', {
+    this.drawWoodBtn(ctx, padX + bw + gap, barY, bw, bh, hintLabel, 'hint', {
       variant: 'wood',
       iconSprite: 'icon_bulb',
       redDot: snap.hintsLeft > 0,
       disabled: hintDisabled
     });
-    this.drawWoodBtn(ctx, padX + (bw + gap) * 2, y, bw, bh, '重摆', 'reset', {
+    this.drawWoodBtn(ctx, padX + (bw + gap) * 2, barY, bw, bh, '重摆', 'reset', {
       variant: 'wood',
       iconSprite: 'icon_reset',
       disabled: snap.busy
     });
 
-    ctx.font = `bold 11px ${FONT_STACK}`;
-    const tipText = snap.level.def.levelId === 1
-      ? '按住一块骨牌朝方向滑动推倒 · 蓝箭头转向 · 橙十字三路分岔'
-      : '已倒骨牌会挡住后续连锁 · 撤销永久免费';
-    drawOutlinedText(ctx, tipText, this.logicalW / 2, y + bh + 18, '#d4d8f8', '#22264a', 2.4);
+    if (tipY > 0) {
+      ctx.font = `bold 11px ${FONT_STACK}`;
+      const tipText = availBelow < 136
+        ? `进度 ${fallenCount}/${snap.level.total} (${pct}%) · 撤销永久免费`
+        : (snap.level.def.levelId === 1
+            ? '按住一块骨牌朝方向滑动推倒 · 撤销永久免费'
+            : '已倒骨牌会挡住后续连锁 · 撤销永久免费');
+      drawOutlinedText(ctx, tipText, this.logicalW / 2, tipY, '#d4d8f8', '#22264a', 2.4);
+    }
   }
 
   /**
    * Non-occluding Carved Wood Victory Panel matching 05_gameplay_win.png.
+   * Vertically centered comfortably in the bottom thumb zone on tall screens.
    * @param {CanvasRenderingContext2D} ctx
    * @param {EngineSnapshot} snap
    * @param {SkinDef} _skin
    */
   drawWinPanel(ctx, snap, _skin) {
+    const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
+    const footerTop = this.logicalH - safeBot - 22;
+    const boardBottom = this.board.frameY + this.board.frameH;
+    const availBelow = footerTop - boardBottom;
+
     const x = 10;
-    const y = this.board.frameY + this.board.frameH + 10;
     const w = this.logicalW - 20;
     const h = 122;
+    const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
     const def = snap.level.def;
     const isLast = def.levelId >= this.engine.levels.length;
     const allCleared = this.engine.save.countCleared() >= this.engine.levels.length;
@@ -1797,15 +2010,21 @@ export class CanvasRenderer {
 
   /**
    * Non-occluding Carved Wood Fail / Rescue Panel matching 06_gameplay_fail.png.
+   * Vertically centered comfortably in the bottom thumb zone on tall screens.
    * @param {CanvasRenderingContext2D} ctx
    * @param {EngineSnapshot} snap
    * @param {SkinDef} _skin
    */
   drawFailPanel(ctx, snap, _skin) {
+    const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
+    const footerTop = this.logicalH - safeBot - 22;
+    const boardBottom = this.board.frameY + this.board.frameH;
+    const availBelow = footerTop - boardBottom;
+
     const x = 10;
-    const y = this.board.frameY + this.board.frameH + 10;
     const w = this.logicalW - 20;
     const h = 118;
+    const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
     const canExtra = this.engine.canOfferExtraPush();
 
     if (!this.atlas.drawNineSlice(ctx, 'frame_modal_wood', x, y, w, h, 0.34)) {
@@ -2045,11 +2264,7 @@ export class CanvasRenderer {
         const iconY = y + Math.max(12, Math.floor((ch - 44) * 0.42) + 8);
         if (isNextPlayable) {
           const ds = Math.min(20, Math.floor(ch * 0.28));
-          if (!this.atlas.drawSprite(ctx, 'domino_normal', x + (cw - ds) / 2, iconY, ds, ds + 1)) {
-            ctx.fillStyle = '#fff2df';
-            roundRectPath(ctx, x + (cw - ds) / 2, iconY, ds, ds, 4);
-            ctx.fill();
-          }
+          this.drawMiniDominoIcon(ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
         } else {
           const fw = 24;
           const fh = 16;
@@ -2419,21 +2634,7 @@ export class CanvasRenderer {
       const ds = 32;
       const dx = sx + (ss - ds) / 2;
       const dy = sy + (ss - ds) / 2;
-      ctx.fillStyle = s.normalEdge;
-      roundRectPath(ctx, dx, dy + 2, ds, ds, 6);
-      ctx.fill();
-      ctx.fillStyle = s.normalTop;
-      roundRectPath(ctx, dx, dy, ds, ds - 2, 6);
-      ctx.fill();
-      ctx.strokeStyle = '#5c381f';
-      ctx.lineWidth = 1.2;
-      roundRectPath(ctx, dx, dy, ds, ds, 6);
-      ctx.stroke();
-      ctx.fillStyle = s.pipColor;
-      ctx.beginPath();
-      ctx.arc(dx + ds / 2, dy + ds * 0.34, 2.8, 0, Math.PI * 2);
-      ctx.arc(dx + ds / 2, dy + ds * 0.64, 2.8, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawMiniDominoIcon(ctx, dx, dy, ds, '.', s);
 
       ctx.fillStyle = '#422613';
       ctx.font = `900 14px ${FONT_STACK}`;

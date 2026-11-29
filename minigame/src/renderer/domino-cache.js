@@ -54,20 +54,22 @@ export class DominoCache {
   }
 
   /**
-   * Re-bake only when cellSize, dpr, skinId, or atlas availability changes.
+   * Re-bake only when cellSize, dpr, or skinId changes.
+   * Uses calm matte Plan B vector baking across all skins (single soft micro-dot normal tiles,
+   * crisp pastel-blue turn arrows, warm pastel-amber 4-way split crosses) for clutter-free readability.
    * @param {number} cellSize
    * @param {number} dpr
    * @param {SkinDef} skin
-   * @param {import('./ui-atlas.js').UIAtlas | null} [atlas=null]
+   * @param {import('./ui-atlas.js').UIAtlas | null} [_atlas=null]
    */
-  ensure(cellSize, dpr, skin, atlas = null) {
-    const atlasKey = `${skin.id}_${atlas && atlas.loaded ? '1' : '0'}`;
-    if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === atlasKey) {
+  ensure(cellSize, dpr, skin, _atlas = null) {
+    const cacheKey = `${skin.id}_planB_v1`;
+    if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === cacheKey) {
       return;
     }
     this.cellSize = cellSize;
     this.dpr = dpr;
-    this.skinId = atlasKey;
+    this.skinId = cacheKey;
     this.stride = cellSize + 10;
 
     const slots = 6;
@@ -83,32 +85,14 @@ export class DominoCache {
 
     /** @type {('.' | '^' | '>' | 'v' | '<' | '+')[]} */
     const keys = ['.', '^', '>', 'v', '<', '+'];
-    /** @type {Record<string, string>} */
-    const spriteNames = {
-      '.': 'domino_normal',
-      '^': 'domino_turn_up',
-      '>': 'domino_turn_right',
-      'v': 'domino_turn_down',
-      '<': 'domino_turn_left',
-      '+': 'domino_split'
-    };
-    const useAtlas = Boolean(skin.id === 'warm_wood' && atlas && atlas.loaded);
-
     for (let idx = 0; idx < keys.length; idx++) {
-      const tp = keys[idx];
-      if (useAtlas && atlas && atlas.has(spriteNames[tp])) {
-        const pad = 5;
-        const inset = Math.max(0.5, cellSize * 0.02);
-        const w = cellSize - inset * 2;
-        atlas.drawSprite(ctx, spriteNames[tp], idx * this.stride + pad + inset - 1, pad + inset - 1, w + 2, w + 3);
-      } else {
-        this.bakeSingle(ctx, idx * this.stride, 0, cellSize, tp, skin);
-      }
+      this.bakeSingle(ctx, idx * this.stride, 0, cellSize, keys[idx], skin);
     }
     ctx.restore();
   }
 
   /**
+   * Pre-bake a single Plan B calm matte standing domino tile.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} ox
    * @param {number} oy
@@ -118,13 +102,13 @@ export class DominoCache {
    */
   bakeSingle(ctx, ox, oy, cs, tp, skin) {
     const pad = 5;
-    const inset = Math.max(2, cs * 0.08);
+    const inset = Math.max(1.2, cs * 0.045);
+    const depth = Math.max(2.4, Math.min(3.8, cs * 0.088));
     const x = ox + pad + inset;
-    const y = oy + pad + inset - 1;
     const w = cs - inset * 2;
-    const h = cs - inset * 2;
-    const r = Math.max(4, w * 0.24);
-    const depth = Math.max(3, Math.round(cs * 0.095));
+    const h = Math.max(12, cs - inset * 2 - depth * 0.45);
+    const y = oy + pad + inset - depth * 0.25;
+    const r = Math.max(4, w * 0.23);
 
     const isSplit = tp === '+';
     const isTurn = tp !== '.' && tp !== '+';
@@ -132,18 +116,19 @@ export class DominoCache {
     const botCol = isSplit ? skin.splitBot : (isTurn ? skin.turnBot : skin.normalBot);
     const edgeCol = isSplit ? skin.splitEdge : (isTurn ? skin.turnEdge : skin.normalEdge);
 
-    // Soft cast shadow
     ctx.save();
-    ctx.fillStyle = 'rgba(40,30,15,0.22)';
-    roundRectPath(ctx, x, y + depth + 2, w, h, r);
+
+    // 1) Gentle grounded shadow on felt
+    ctx.fillStyle = 'rgba(34, 48, 22, 0.18)';
+    roundRectPath(ctx, x + 0.5, y + depth + 1.5, w - 1, h, r);
     ctx.fill();
 
-    // 3D bottom bevel thickness
+    // 2) Tactile matte 3D bottom thickness
     ctx.fillStyle = edgeCol;
     roundRectPath(ctx, x, y + depth, w, h, r);
     ctx.fill();
 
-    // Main standing face gradient
+    // 3) Calm matte standing face (soft vertical gradient, zero glossy glare)
     const grad = ctx.createLinearGradient(x, y, x, y + h);
     grad.addColorStop(0, topCol);
     grad.addColorStop(1, botCol);
@@ -151,30 +136,34 @@ export class DominoCache {
     roundRectPath(ctx, x, y, w, h, r);
     ctx.fill();
 
-    // Crisp top specular rim
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 1.2;
-    roundRectPath(ctx, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r);
+    // 4) Whisper-thin top inner sheen & soft edge border (no dark outline clutter)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(3, r - 1));
     ctx.stroke();
 
-    // Center symbol
+    ctx.strokeStyle = edgeCol;
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+    ctx.stroke();
+
+    // 5) Plan B Center Symbol
     const cx = x + w / 2;
     const cy = y + h / 2;
 
     if (tp === '.') {
-      const pr = Math.max(2, cs * 0.072);
-      const gap = Math.max(3.5, cs * 0.13);
+      // Plan B: Single delicate centered micro-dot
+      const pr = Math.max(1.9, Math.min(3.3, w * 0.084));
       ctx.fillStyle = skin.pipColor;
       ctx.beginPath();
-      ctx.arc(cx, cy - gap, pr, 0, Math.PI * 2);
-      ctx.arc(cx, cy + gap, pr, 0, Math.PI * 2);
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
       ctx.fill();
     } else if (tp === '+') {
-      // Crisp 4-way cross-arrow symbol with open separated arrowheads
-      const arm = w * 0.30;
-      const head = w * 0.088;
+      // Crisp 4-way cross with neat arrowheads in rich burnt amber (zero white outline noise)
+      const arm = w * 0.285;
+      const head = Math.max(2.6, w * 0.105);
       ctx.strokeStyle = skin.splitIcon;
-      ctx.lineWidth = Math.max(2, cs * 0.068);
+      ctx.lineWidth = Math.max(1.9, w * 0.072);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -182,32 +171,39 @@ export class DominoCache {
       ctx.lineTo(cx, cy + arm);
       ctx.moveTo(cx - arm, cy);
       ctx.lineTo(cx + arm, cy);
-      // 4 separated arrowheads
+      // 4 crisp arrowheads
       ctx.moveTo(cx - head, cy - arm + head); ctx.lineTo(cx, cy - arm); ctx.lineTo(cx + head, cy - arm + head);
       ctx.moveTo(cx - head, cy + arm - head); ctx.lineTo(cx, cy + arm); ctx.lineTo(cx + head, cy + arm - head);
       ctx.moveTo(cx - arm + head, cy - head); ctx.lineTo(cx - arm, cy); ctx.lineTo(cx - arm + head, cy + head);
       ctx.moveTo(cx + arm - head, cy - head); ctx.lineTo(cx + arm, cy); ctx.lineTo(cx + arm - head, cy + head);
       ctx.stroke();
     } else {
-      // Single bold directional arrow
+      // Clean solid-head directional arrow in calm deep blue
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(DIR_RAD[tp]);
-      const arm = w * 0.24;
-      const head = w * 0.17;
+      const tail = -w * 0.25;
+      const neck = w * 0.07;
+      const tip = w * 0.28;
+      const wing = w * 0.20;
       ctx.strokeStyle = skin.turnIcon;
-      ctx.lineWidth = Math.max(2.2, cs * 0.085);
+      ctx.fillStyle = skin.turnIcon;
+      ctx.lineWidth = Math.max(2.3, w * 0.105);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-arm, 0);
-      ctx.lineTo(arm, 0);
-      ctx.moveTo(arm - head, -head);
-      ctx.lineTo(arm, 0);
-      ctx.lineTo(arm - head, head);
+      ctx.moveTo(tail, 0);
+      ctx.lineTo(neck, 0);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tip, 0);
+      ctx.lineTo(neck - w * 0.03, -wing);
+      ctx.lineTo(neck - w * 0.03, wing);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
+
     ctx.restore();
   }
 
