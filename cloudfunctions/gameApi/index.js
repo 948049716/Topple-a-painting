@@ -53,8 +53,6 @@ exports.main = async (event) => {
     nowMs: Date.now(),
     getUser: id => getDocOrNull('users', id),
     putUser: (id, doc) => putDoc('users', id, doc),
-    getInvite: id => getDocOrNull('invites', id),
-    putInvite: (id, doc) => putDoc('invites', id, doc),
     getDynamicCode: code => getDocOrNull('redeem_codes', code),
     async listUsersBy(tab, limit) {
       try {

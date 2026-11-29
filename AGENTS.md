@@ -32,26 +32,26 @@
 
 ## 2. 后端、用户数据、排行与商业化现状
 
-### 2.1 当前架构（纯前端零后端）
-1. **用户存档（本机存储，无跨设备同步）**
-   - 实现：`minigame/src/core/save.js` + `minigame/src/platform/wx-adapter.js`
-   - 使用微信本地 `wx.setStorageSync` 双份备份（`SAVE_KEY_MAIN` / `SAVE_KEY_BAK`）+ CRC32 校验防损坏；`GameEngine` 启动时会自动按已通关记录推进 `highestUnlockedLevel`，保障旧版 20 关存档升级至 50 关无缝解锁第 21 关。
-   - **现状**：仅存当前设备；换机、卸载重装或清理缓存后本地存档会重置。
-2. **排行榜体系（真好友榜 + 本地标杆榜）**
-   - **微信好友榜（第 3 切页，真实云端数据）**：过关时调用 `wx.setUserCloudStorage` 上报 `wxgame_score` / `cleared_count` / `gold_frames` / `best_chain`，由开放数据域 `minigame/openDataContext/index.js` 读取真实微信好友成绩并按主域下发的 `totalLevels` 动态绘制。
-   - **通关画师榜 / 最强连锁榜（前 2 切页，本地单机标杆）**：由 `minigame/src/core/leaderboard.js` 内置的 10 位固定标杆画师（`MASTER_BENCHMARKS`，覆盖 `1～50` 关、最高 `95` 连）与玩家自身实时成绩合并排序，非全服真榜。
+### 2.1 当前架构（本地双备份 + 微信云开发 CloudBase，离线优雅降级）
+1. **用户存档（本地双备份 + 跨设备云存档同步）**
+   - 本地实现：`minigame/src/core/save.js` + `minigame/src/platform/wx-adapter.js` —— 使用微信本地 `wx.setStorageSync` 双份备份（`SAVE_KEY_MAIN` / `SAVE_KEY_BAK`）+ CRC32 校验防损坏；`GameEngine` 启动时会自动按已通关记录推进 `highestUnlockedLevel`。
+   - 云端实现：`minigame/src/core/cloud-sync.js` + `cloudfunctions/gameApi/`（`login` / `syncSave` / `refreshProfile`）—— 静默以微信 `OPENID` 建档，启动与过关时单调并集合并（保留更高通关数、更多金框、更少推数、更大连击与签到/皮肤并集）；云端未部署或离线时无缝降级为纯本地存档。
+   - **微信开发者工具导入注意**：根目录 `project.config.json` 同时配置了 `miniprogramRoot: "minigame/"` 与 `cloudfunctionRoot: "cloudfunctions/"`，部署云函数时请直接用微信开发者工具打开**仓库根目录**（详见 [`cloudfunctions/README.md`](cloudfunctions/README.md)）。
+2. **排行榜体系（全服云榜 + 微信好友榜 + 离线标杆兜底）**
+   - **通关画师榜 / 最强连锁榜（前 2 切页）**：云开发就绪时调用 `gameApi(getLeaderboard)` 实时拉取全服 Top 50 与玩家全服名次（含已授权头像昵称，`CloudSyncService` 带加载态防闪现旧数据）；离线或云端未部署时回退至 `minigame/src/core/leaderboard.js` 内置的 10 位标杆画师（`MASTER_BENCHMARKS`，覆盖 `1～50` 关、最高 `95` 连）。
+   - **微信好友榜（第 3 切页，微信托管云数据）**：过关时调用 `wx.setUserCloudStorage` 上报 `wxgame_score` / `cleared_count` / `gold_frames` / `best_chain`，由开放数据域 `minigame/openDataContext/index.js` 按主域下发的 `totalLevels` 动态绘制。
    - 说明：榜单中最高「`95 连`」指**单次滑动触发的历史最高多米诺连锁倒牌数**（Lv.50「泰迪熊」单推 95 块；Lv.45「雪山」一推全倒 90 块）。
-3. **数据统计与流量主广告**
+3. **皮肤解锁与礼包兑换码（严格零诱导分享 + 纯服务端核验）**
+   - 4 套皮肤解锁口径：「暖木绿呢」默认拥有、「星海小鲸鱼」限时免费直接领取、「粉樱猫猫屋」累计签到 3 天（连云时由 `gameApi(checkIn)` 按北京时间 `UTC+8` 权威校验，离线降级本地日期）、「翠竹熊猫院」**通关第 30 关解锁**（纯玩法进度解锁，**严禁绑定分享/邀请奖励**）。
+   - 礼包兑换码：仅通过 `gameApi(redeemCode)` 查询云数据库 `redeem_codes` 集合核验，**无客户端本地兜底，严禁在客户端、云函数源码或仓库文档中硬编码任何兑换码**。
+4. **数据统计与流量主广告**
    - 埋点已接微信免费官方 `wx.reportEvent`。
-   - **流量主 UV 统计**：纯无后端版本发布为微信小游戏**正式版**后，玩家访问会自动计入微信官方「累计独立访客（UV）」门槛（目前官方条件为累计 UV 达标，部分账号已下调至 `> 100` / 部分为 `> 500`，或通过开通内置「游戏圈」有效活跃 + 5 篇官方帖快速开通），**完全不依赖自建后端**。
-   - **激励视频广告预留**：3 个广告位（`A1` 失败加 1 推力、`A2` 补提示、`A3` 皮肤试用）已在 `minigame/src/platform/wx-adapter.js` 的 `AD_UNIT_IDS` 与 `minigame/src/core/constants.js` 的 `FeatureFlags.adEnabled` 完整预留。开通流量主拿到 `adunit-xxx` 后，填入 `AD_UNIT_IDS` 即可开启变现（无广告位时自动优雅降级）。
+   - **流量主 UV 统计**：发布为微信小游戏**正式版**后，玩家访问会自动计入微信官方「累计独立访客（UV）」门槛，完全不依赖自建服务器。
+   - **激励视频广告预留**：3 个广告位（`A1` 失败加 1 推力、`A2` 补提示、`A3` 皮肤试用）已在 `minigame/src/platform/wx-adapter.js` 的 `AD_UNIT_IDS` 与 `minigame/src/core/constants.js` 的 `FeatureFlags.adEnabled` 完整预留。开通流量主拿到 `adunit-xxx` 后，填入 `AD_UNIT_IDS` 并开启开关即可变现（无广告位时自动优雅降级）。
 
-### 2.2 后续扩展后端推荐路线（待做）
-若后续需要**跨设备存档同步**、**全服真实玩家排行榜**或**免发版热更第 51+ 关**：
-- **首选方案：微信云开发（CloudBase / `wx.cloud`）**（免买服务器、免域名备案、云函数自带用户 `OPENID` 免自建登录）。
-  1. 新增云存档同步模块：启动拉取云端存档并与本地按关取并集（保留更高通关数、更多金框、更少推数），离线仍走本地存储。
-  2. 新增云函数排行榜：聚合全服 Top 50 与玩家实时全服名次，替换 `MASTER_BENCHMARKS`。
-  3. 后续关卡 JSON 托管于云存储/云数据库，按包懒加载。
+### 2.2 上线前与后续演进待办
+1. **首发前必做**：在微信开发者工具中开通云开发，按 [`cloudfunctions/README.md`](cloudfunctions/README.md) 创建 `users`（含复合索引）与按需创建的 `redeem_codes` 集合并部署 `cloudfunctions/gameApi`；如需指定非默认云环境，填入 `minigame/src/core/constants.js` 的 `CLOUD_ENV_ID`。
+2. **后续扩关演进**：51+ 关与进阶机关（重骨牌、弹簧牌等）可考虑将关卡包 JSON 托管于云存储按包懒加载，免发版热更。
 
 ---
 
@@ -101,9 +101,9 @@
 2. **微信画布与开放数据域规则**：`wx.createCanvas()` 首次调用必须同步执行作为唯一主屏画布；后续离屏画布统一二次调用 `wx.createCanvas()`，**严禁使用 `wx.createOffscreenCanvas`**（小游戏无此 API）；开放数据域 `sharedCanvas` 的 `width`/`height` **只能由主域修改**（`syncOpenDataCanvasSize`），严禁在 `minigame/openDataContext/index.js` 中覆盖 `canvas.width`/`canvas.height`。
 3. **iOS WebAudio 安全**：AudioNode `.connect()` 在 iOS 微信返回 `undefined`，**严禁链式写法** `a.connect(b).connect(c)`，必须逐行连接并包 `try/catch`。
 4. **Canvas 2D 性能与兼容**：避免 `createRadialGradient` 与 `shadowBlur`；`drawImage` 的宽高参数必须严格 `> 0`（防 iOS CoreGraphics 异常）。
-5. **合规底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（失败页求助分享与通关分享不发放奖励）。
+5. **合规与安全底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（所有分享仅作纯战绩展示或求助，严禁绑定皮肤/道具/推力等奖励）；**严禁在客户端、云函数源码或仓库文档中硬编码任何兑换码或密钥**（兑换码仅托管于云数据库 `redeem_codes` 集合）。
 6. **主包体积、版本一致与素材强制无损压缩**：
-   - `minigame/` 总计必须 `<= 4096 KB`（当前约 `3607.5 KB`），且 `package.json`、`package-lock.json` 与 `GAME_VERSION` 三处版本号必须严格一致。
+   - `minigame/` 总计必须 `<= 4096 KB`（具体体积以 `npm run verify:all` 输出为准），且 `package.json`、`package-lock.json` 与 `GAME_VERSION` 三处版本号必须严格一致。
    - **图片素材强制压缩规范（严禁失真）**：所有进入 `minigame/` 的光栅图片素材（`.png` / `.jpg` / `.jpeg` / `.webp`）**必须经过 `npm run compress:assets`（`tools/compress-assets.mjs`）压缩并登记至 `minigame/assets/asset_compression_manifest.json`** 后方可使用；由 `tools/verify-minigame.mjs` 在 `npm run verify:all` 中按 SHA-256 强制校验，未压缩或修改后未重跑压缩的图片会被直接拦截。压缩策略自带防失真保护（PNG 默认无损 `optipng`；仅当 `pngquant` 满足 `RGBA PSNR >= 42 dB`、`maxErr <= 10` 且体积下降 `>= 20%` 时才采用视觉无损；JPEG 采用无损渐进优化或 `PSNR >= 38 dB` 保护，绝不出现色带与模糊）。
    - **动态帧最省 Token 制作规范与全 4 套皮肤定位**：
      - 制作角色或装饰多帧动画时，优先以单张网格精灵表（每张 3×4 共 12 帧：Frame A `design/ui-assets/ai-raw/ai_skin_mascots_sheet.jpg` + Frame B `ai_skin_mascots_sheet_b.jpg`，仅 2 次生图即可产出 3 只动物 × **8 帧** = **24 帧** A/B 双交替手绘动画）一次性出图再脚本裁切，配合 Canvas 2D 弹性物理二次动效与粒子实现 60 FPS 活体交互；主题皮肤顶部的动物与屋檐分离绘制，动物必须按 `1:1` 原始纵横比绘制严禁压扁变形。
@@ -133,14 +133,13 @@ npm run build:font
 # 本地浏览器实时预览（直连 minigame/src/ 源码，支持触控拖拽与滚轮纵向滚动）
 npm run preview   # http://localhost:4173/preview/index.html
 
-# 从双张 3x4 精灵表提取 24 枚 8 帧动态主题动物帧 + 4 张洁净屋檐底图（含默认暖木红白棚）并合成四联皮肤总图
+# 从 AI 源图重新提取基础 UI 部件、主题皮肤角饰/骨牌部件，以及 24 枚 8 帧动态萌宠 + 4 张洁净屋檐底图
+python3 tools/extract_ai_ui_sprites.py
+python3 tools/extract_skin_sprites.py
 python3 tools/extract_mascot_sprites.py
 
 # 重新打包 109 部件 UI 主精灵图并自动运行无损压缩同步至 minigame/assets/（依赖 design/ui-assets/ai-sprites/）
 node tools/build-ui-spritesheet.mjs
-
-# 从 AI 源图重新提取 24 枚透明基础 UI 精灵部件
-python3 tools/extract_ai_ui_sprites.py
 
 # 重新合成 3 分 07 秒无钢琴治愈 BGM《微风画室》（需本机安装 fluidsynth、fluid-soundfont-gm、ffmpeg）
 python3 tools/compose-bgm.py
@@ -157,24 +156,28 @@ node tools/render-wechat-icon.mjs
 | :--- | :--- |
 | `docs/releases/v1.0.0.md` | 当前 `v1.0.0` 首发版本需求与发版清单（多 AI 共享唯一进度看板） |
 | `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md`、版本同步与图片压缩红线 |
+| `project.config.json` | 根目录微信开发者工具工程配置（同时映射 `minigame/` 与 `cloudfunctions/`，部署云函数时请导入根目录） |
+| `cloudfunctions/gameApi/index.js` & `core.js` | 微信云开发后端云函数（跨设备存档合并、北京时间权威签到、全服排行榜、`redeem_codes` 纯服务端兑换码核验） |
+| `cloudfunctions/README.md` | 微信云开发开通、数据库集合（`users` / `redeem_codes`）建表、索引与部署指南 |
+| `minigame/src/main.js` | 启动引导（并发加载 `LEVEL_PACK_FILES`）、事件编排、动态宠物交互、纵向画廊拖拽/滚轮与按钮分发 |
+| `minigame/src/core/constants.js` | 唯一客户端版本号 `GAME_VERSION`、云开发配置、广告开关与全 4 套皮肤定义（含 Lv.30 通关解锁「翠竹熊猫院」） |
+| `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机、加速精确 BFS 紧界求解器与解锁进度对账 |
+| `minigame/src/core/hint.js` | 标准解对齐提示求解器（含转向牌箭头方向强一致校正） |
+| `minigame/src/core/save.js` | 双备份 CRC32 本地存档与跨设备云存档单调合并 |
+| `minigame/src/core/cloud-sync.js` | 前端 CloudBase 同步、权威签到、全服排行榜缓存防闪现与纯服务端兑换码调用 |
+| `minigame/src/core/leaderboard.js` | 全服云榜/离线标杆榜（50 关 / 95 连）合并排序 + `buildCloudKVData` 微信好友榜托管载荷 |
+| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 + 朴素暖木棚 + 8 帧动态皮肤萌宠 / 分套全家福 / 弹窗） |
+| `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与整数边界吸附九宫格绘制 |
+| `minigame/src/renderer/domino-cache.js` & `particle-pool.js` | 骨牌离屏贴图缓存与零 GC 粒子对象池 |
+| `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎（含三套皮肤动物交互声效 `playMascotSound`）+ BGM 闪避与前后台生命周期同步 |
+| `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 云调用 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈与资料授权按钮 / 隐私指引） |
+| `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（支持主域动态下发 `totalLevels` 与 1:1 等比映射） |
+| `minigame/levels/levels_001_020.json` & `levels_021_050.json` | 全 50 关关卡与 2×2 高清像素画数据（纯基础三牌，最大 `12×12`，`L = 1～4`） |
+| `design/levels/levels_021_050.src.mjs` | 第 21～50 关手绘像素画源稿与确定性随机种子 |
 | `tools/set-version.mjs` | 唯一版本号同步脚本（同步 `package.json`、`package-lock.json`、`GAME_VERSION`） |
 | `tools/compress-assets.mjs` | 防失真图片压缩脚本（无损 `optipng`/`jpegoptim` + PSNR 保护 + 生成 `asset_compression_manifest.json`） |
-| `tools/extract_mascot_sprites.py` | 从双张 3×4 精灵表提取 24 枚（每只动物 8 帧）1:1 动态萌宠帧 + 4 张洁净屋檐贴图，并生成 `mascots_24frames_sheet.png` 与 `skins_design_sheet_4in1.jpg` |
-| `minigame/src/main.js` | 启动引导（并发加载 `LEVEL_PACK_FILES`）、事件编排、动态宠物交互、纵向画廊拖拽/滚轮与按钮分发 |
-| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 + 朴素默认暖木棚 + 1:1 8帧动态交互皮肤动物 / 分套全家福 / 全部弹窗 / 无缝木质胶囊按钮） |
-| `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与整数边界吸附九宫格绘制 |
-| `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎（含三套皮肤动物交互声效 `playMascotSound`）+ BGM 闪避与前后台生命周期同步 |
-| `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机、加速精确 BFS 紧界求解器与跨版本解锁对账 |
-| `minigame/src/core/save.js` | 双备份 CRC32 本地存档 |
-| `minigame/src/core/leaderboard.js` | 本地标杆榜（适配 50 关 / 95 连）+ `buildCloudKVData` 微信云托管载荷构造 |
-| `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈按钮 / 隐私指引） |
-| `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（支持主域动态下发 `totalLevels` 与 1:1 等比映射） |
-| `minigame/levels/levels_001_020.json` | 第 1～20 关关卡与 2×2 高清像素画数据 |
-| `minigame/levels/levels_021_050.json` | 第 21～50 关关卡与 2×2 高清像素画数据（纯基础三牌，最大 `12×12`，`L = 1～4`） |
-| `design/levels/levels_021_050.src.mjs` | 第 21～50 关手绘像素画源稿与确定性随机种子 |
-| `tools/generate-levels.mjs` | 确定性离线关卡生成器（正向连锁 + 紧界证明 + 去重拦截 + 2×2 `hdArt` 合成） |
-| `tools/lib/level-dedup.mjs` | 跨关去重引擎（画名、D4 画面/剪影/结构指纹、模糊相似度 IoU、题材与主色轮换） |
-| `tools/verify-levels.mjs` | L3 关卡全量门禁（全 50 关紧界证明 + 跨关去重与轮换硬拦截） |
-| `tools/verify-minigame.mjs` | L4 微信包门禁（禁 DOM 全局变量、包体上限、版本号强一致与图片压缩清单 SHA-256 强制校验） |
-| `tests/core.test.mjs` & `tests/cloud.test.mjs` | 27 项自动化测试（含动态宠物交互、云同步防闪现、开放数据域等比缩放、去重/轮换拦截、纵向画廊与严格 iOS 微信冒烟测试） |
+| `tools/extract_skin_sprites.py` & `extract_mascot_sprites.py` | 提取皮肤边框/骨牌贴图、24 枚（每只动物 8 帧）1:1 动态萌宠帧与 4 张洁净屋檐底图 |
+| `tools/generate-levels.mjs` & `tools/lib/level-dedup.mjs` | 确定性离线关卡生成器与跨关 D4 画面/剪影/结构/题材轮换去重引擎 |
+| `tools/verify-levels.mjs` & `tools/verify-minigame.mjs` | L3 全 50 关紧界与去重门禁 + L4 微信包、版本号一致与图片压缩清单 SHA-256 门禁 |
+| `tests/core.test.mjs` & `tests/cloud.test.mjs` | 27 项自动化测试（含动态萌宠交互、CloudBase 存档/签到/全服榜/纯服务端兑换码、开放数据域等比缩放、去重/轮换拦截与严格 iOS 微信冒烟测试） |
 | `.github/workflows/wx-upload.yml` | GitHub Actions 自动验证 + 读取 `package.json` 主次版本经 `miniprogram-ci` 上传微信开发版 |

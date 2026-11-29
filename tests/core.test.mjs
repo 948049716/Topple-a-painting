@@ -203,7 +203,7 @@ test('SaveManager: dual-backup CRC32 recovers seamlessly when main save is corru
   assert.ok(st.readStorage(SAVE_KEY_BAK));
 });
 
-test('Full 50-level playthrough earns 50 gold frames, triggers collage flag, respects ad protection, and keeps 3 themed skins locked by default', () => {
+test('Full 50-level playthrough earns 50 gold frames, triggers collage flag, respects ad protection, and only auto-unlocks the Lv.30 level-clear skin', () => {
   const { engine, save } = makeEngine();
   assert.equal(LEVELS.length, 50);
   // Ad rescue strictly blocked on Lv.1-3
@@ -226,11 +226,12 @@ test('Full 50-level playthrough earns 50 gold frames, triggers collage flag, res
 
   assert.equal(save.countCleared(), 50);
   assert.equal(save.countGoldFrames(), 50);
-  assert.deepEqual(save.data.unlockedSkins, ['warm_wood']); // 3 themed skins stay locked by default
+  // Only 翠竹熊猫院 (level_clear @ Lv.30) unlocks via progress; free-gift & check-in skins stay locked until claimed
+  assert.deepEqual(save.data.unlockedSkins, ['warm_wood', 'bamboo_panda']);
   assert.equal(allClearedFired, true);
 });
 
-test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-in, Bamboo Panda 1-friend invite & legacy migration', () => {
+test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-in, Bamboo Panda clear Lv.30 (no invite) & legacy migration', () => {
   const { engine, save, storage } = makeEngine();
 
   // 1) Initially only default warm_wood is unlocked; red dot alerts player to free gift & check-in
@@ -271,13 +272,26 @@ test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-i
   assert.equal(save.getActiveSkinId(), 'sakura_cat');
   assert.equal(save.hasSkinRedDot('2026-12-02'), false);
 
-  // 4) Bamboo Panda: invite 1 friend unlocks immediately
+  // 4) Bamboo Panda: unlocks exactly when level 30 is cleared (no sharing / inviting involved)
+  assert.equal(typeof (/** @type {any} */ (engine)).recordFriendInvite, 'undefined', 'Invite-for-reward API must not exist');
   assert.equal(save.isSkinUnlocked('bamboo_panda'), false);
-  const inv = engine.recordFriendInvite();
-  assert.equal(inv.unlocked, true);
-  assert.equal(inv.count, 1);
-  assert.equal(save.isSkinUnlocked('bamboo_panda'), true);
-  assert.equal(save.getActiveSkinId(), 'bamboo_panda');
+  /** @type {number[]} */
+  const unlockWins = [];
+  engine.onEvent(e => {
+    if (e.type === 'LEVEL_WON' && e.newlyUnlockedSkins.includes('bamboo_panda')) unlockWins.push(e.levelId);
+  });
+  for (let id = 1; id <= 30; id++) {
+    engine.loadLevelById(id, false);
+    const lv = engine.currentLevel();
+    for (const [y, x, d] of lv.def.sol) {
+      engine.pushCell(y * lv.W + x, d);
+      engine.completeCascade();
+    }
+    assert.equal(save.isSkinUnlocked('bamboo_panda'), id >= 30, `bamboo_panda unlock state after Lv.${id}`);
+  }
+  assert.deepEqual(unlockWins, [30]);
+  assert.equal(save.getActiveSkinId(), 'sakura_cat', 'Level-clear unlock must not force-switch the equipped skin mid-celebration');
+  assert.equal(engine.equipSkin('bamboo_panda'), true);
   assert.equal(save.data.unlockedSkins.length, 4);
 
   // 5) Save persistence across reload
@@ -285,7 +299,7 @@ test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-i
   reloaded.load();
   assert.equal(reloaded.data.unlockedSkins.length, 4);
   assert.equal(reloaded.getCheckInCount(), 3);
-  assert.equal(reloaded.data.invitedFriendCount, 1);
+  assert.equal(reloaded.isSkinUnlocked('bamboo_panda'), true);
   assert.equal(reloaded.getActiveSkinId(), 'bamboo_panda');
 
   // 6) Legacy skin IDs do NOT auto-unlock the 3 redesigned skins
@@ -466,7 +480,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
               ok: true,
               openId: 'wx_smoke_openid',
               serverDateKey: '2026-11-29',
-              user: { _id: 'wx_smoke_openid', unlockedSkins: ['warm_wood'], invitedNewUsers: 0 }
+              user: { _id: 'wx_smoke_openid', unlockedSkins: ['warm_wood'] }
             }
           };
         }
@@ -484,7 +498,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     },
     showModal(opts) {
       if (opts && opts.editable && opts.success) {
-        opts.success({ confirm: true, cancel: false, content: '888168' });
+        opts.success({ confirm: true, cancel: false, content: 'TESTCODE' });
       }
     },
     createCanvas() {
@@ -642,9 +656,9 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     rafClose(undefined);
     assert.ok(userInfoBtnHides >= 1, 'Native UserInfoButton must hide when Settings closes');
 
-    // Verify native editable showModal prompt returns admin test code 888168
+    // Verify native editable showModal prompt returns the typed redeem code
     const prompted = await adapter.promptTextInput({ title: '礼包兑换码', placeholder: '请输入兑换码' });
-    assert.equal(prompted, '888168');
+    assert.equal(prompted, 'TESTCODE');
 
     // Verify AI domino emblems, gallery gold frame, locked-card padlock, all 4 skin awnings, and all 24 dynamic mascot keyframes (8 per animal, 1:1 aspect)
     const expectedSprites = [
@@ -697,7 +711,9 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.sound.playMascotSound('sakura_cat', 'pet');
     app.renderer.render(182, 0.016);
 
-    app.engine.recordFriendInvite();
+    app.engine.save.data.clearedLevels[30] = { bestChain: 1, perfect: true, bestPushes: 1 };
+    app.engine.save.syncSkinUnlocks();
+    app.engine.equipSkin('bamboo_panda');
     app.renderer.onMascotFail(188);
     app.sound.playMascotSound('bamboo_panda', 'push');
     app.sound.playMascotSound('bamboo_panda', 'combo');

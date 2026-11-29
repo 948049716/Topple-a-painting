@@ -57,7 +57,8 @@ export interface LevelProgressRecord {
   bestPushes: number;
 }
 
-export type SkinUnlockType = 'default' | 'free_gift' | 'checkin' | 'invite';
+/** `level_clear`: unlocked permanently once level `unlockTarget` is cleared (e.g. 翠竹熊猫院 = Lv.30). */
+export type SkinUnlockType = 'default' | 'free_gift' | 'checkin' | 'level_clear';
 
 export interface UserProfile {
   nickname: string;
@@ -75,7 +76,6 @@ export interface PlayerSaveV1 {
   equippedSkinId: string;
   skinTrial: { skinId: string; remainingLevels: number } | null;
   skinCheckInDates: string[];
-  invitedFriendCount: number;
   redeemedCodes: string[];
   profile: UserProfile;
   cloudOpenId: string;
@@ -182,7 +182,6 @@ export interface CloudUserRecord {
   unlockedSkins?: string[];
   equippedSkinId?: string;
   skinCheckInDates?: string[];
-  invitedNewUsers?: number;
   redeemedCodes?: string[];
   ftueCompleted?: boolean;
   updatedAt?: number;

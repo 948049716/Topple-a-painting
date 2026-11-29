@@ -2,7 +2,6 @@
 import {
   AD_BONUS_HINTS,
   AD_PROTECT_MAX_LEVEL,
-  LOCAL_REDEEM_CODES,
   MAX_EXTRA_HINTS_PER_LEVEL,
   MAX_EXTRA_PUSH_PER_LEVEL,
   MAX_HINTS_PER_LEVEL,
@@ -496,78 +495,6 @@ export class GameEngine {
   }
 
   /**
-   * Record a completed friend invite toward the invite-unlock skin (e.g. 翠竹熊猫院).
-   * Unlocks & equips automatically once invitedFriendCount reaches target (1).
-   * @returns {{ unlocked: boolean; count: number; skinId: string | null }}
-   */
-  recordFriendInvite() {
-    const skin = SKINS.find(s => s.unlockType === 'invite');
-    if (!skin) return { unlocked: false, count: this.save.data.invitedFriendCount, skinId: null };
-    if (this.save.isSkinUnlocked(skin.id)) {
-      return { unlocked: true, count: this.save.data.invitedFriendCount, skinId: skin.id };
-    }
-    this.save.data.invitedFriendCount = Math.max(1, this.save.data.invitedFriendCount + 1);
-    const newly = this.save.syncSkinUnlocks();
-    const unlockedNow = newly.includes(skin.id) || this.save.isSkinUnlocked(skin.id);
-    if (unlockedNow) {
-      this.save.data.equippedSkinId = skin.id;
-      this.save.data.skinTrial = null;
-      this.save.save();
-      this.emit({ type: 'SKIN_UNLOCKED', skinId: skin.id, method: 'invite' });
-      this.emit({ type: 'SKIN_CHANGED', skinId: skin.id });
-      this.emit({ type: 'TOAST', message: `邀请好友成功！已解锁并换上「${skin.name}」` });
-    } else {
-      this.save.save();
-    }
-    return { unlocked: unlockedNow, count: this.save.data.invitedFriendCount, skinId: skin.id };
-  }
-
-  /**
-   * Redeem a gift/admin test code (e.g. "888168" unlocks all skins).
-   * Works seamlessly offline as fallback and stays consistent with CloudBase `redeemCode`.
-   * @param {string} rawCode
-   * @returns {{ ok: boolean; alreadyRedeemed: boolean; newlyUnlocked: string[]; message: string }}
-   */
-  redeemCode(rawCode) {
-    const code = String(rawCode || '').trim().toUpperCase();
-    if (!code) {
-      return { ok: false, alreadyRedeemed: false, newlyUnlocked: [], message: '请输入兑换码' };
-    }
-    const reward = LOCAL_REDEEM_CODES[code];
-    if (!reward) {
-      const msg = '兑换码无效，请检查后重试';
-      this.emit({ type: 'TOAST', message: msg });
-      return { ok: false, alreadyRedeemed: false, newlyUnlocked: [], message: msg };
-    }
-
-    const alreadyRedeemed = this.save.data.redeemedCodes.includes(code);
-    if (!alreadyRedeemed) {
-      this.save.data.redeemedCodes.push(code);
-    }
-
-    /** @type {string[]} */
-    const newlyUnlocked = [];
-    if (reward.type === 'unlock_all_skins') {
-      for (const skin of SKINS) {
-        if (!this.save.isSkinUnlocked(skin.id)) {
-          this.save.data.unlockedSkins.push(skin.id);
-          newlyUnlocked.push(skin.id);
-        }
-      }
-    }
-    this.save.save();
-
-    for (const sid of newlyUnlocked) {
-      this.emit({ type: 'SKIN_UNLOCKED', skinId: sid, method: 'redeem' });
-    }
-    const message = newlyUnlocked.length > 0
-      ? '兑换成功！已解锁全部皮肤，快去皮肤页换上吧'
-      : '兑换成功，全部皮肤均已解锁！';
-    this.emit({ type: 'TOAST', message });
-    return { ok: true, alreadyRedeemed, newlyUnlocked, message };
-  }
-
-  /**
    * Persist authorized WeChat avatar & nickname locally.
    * @param {Partial<UserProfile>} profile
    * @returns {UserProfile}
@@ -597,15 +524,13 @@ export class GameEngine {
     }
     for (const sid of res.newlyUnlocked) {
       const skin = getSkinById(sid);
-      const method = skin.unlockType === 'invite'
-        ? 'invite'
+      const method = skin.unlockType === 'level_clear'
+        ? 'level_clear'
         : (skin.unlockType === 'checkin' ? 'checkin' : (skin.unlockType === 'free_gift' ? 'free_gift' : 'redeem'));
       this.emit({ type: 'SKIN_UNLOCKED', skinId: sid, method });
     }
     if (res.newlyUnlocked.length > 0 && !opts.silent) {
-      if (res.newlyUnlocked.includes('bamboo_panda') && res.newlyUnlocked.length === 1) {
-        this.emit({ type: 'TOAST', message: '新好友已加入！解锁「翠竹熊猫院」皮肤' });
-      } else if (res.newlyUnlocked.length >= 2) {
+      if (res.newlyUnlocked.length >= 2) {
         this.emit({ type: 'TOAST', message: '云端已同步，解锁多套限定皮肤！' });
       } else {
         const s = getSkinById(res.newlyUnlocked[0]);

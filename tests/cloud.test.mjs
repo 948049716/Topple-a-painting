@@ -24,8 +24,6 @@ function createMemoryCloudDB() {
   /** @type {Map<string, any>} */
   const users = new Map();
   /** @type {Map<string, any>} */
-  const invites = new Map();
-  /** @type {Map<string, any>} */
   const dynamicCodes = new Map();
 
   /**
@@ -42,13 +40,6 @@ function createMemoryCloudDB() {
       },
       async putUser(id, doc) {
         users.set(id, JSON.parse(JSON.stringify(doc)));
-      },
-      async getInvite(inviteeId) {
-        const doc = invites.get(inviteeId);
-        return doc ? JSON.parse(JSON.stringify(doc)) : null;
-      },
-      async putInvite(inviteeId, doc) {
-        invites.set(inviteeId, JSON.parse(JSON.stringify(doc)));
       },
       async listUsersBy(tab, limit) {
         const all = Array.from(users.values()).map(d => JSON.parse(JSON.stringify(d)));
@@ -70,7 +61,7 @@ function createMemoryCloudDB() {
     };
   }
 
-  return { users, invites, dynamicCodes, makeStore };
+  return { users, dynamicCodes, makeStore };
 }
 
 function makeClientEnv(db, openid, clockRef) {
@@ -92,62 +83,37 @@ function makeClientEnv(db, openid, clockRef) {
   return { platform, save, engine, cloudSync, storage };
 }
 
-test('Cloud C01: strict new-user invite rejects existing users & self-invites, unlocks bamboo_panda only for brand-new user', async () => {
+test('Cloud C01: bamboo_panda is granted server-side only by clearing Lv.30 — invite params are ignored & never rewarded', async () => {
   const db = createMemoryCloudDB();
   const now = Date.UTC(2026, 10, 29, 8, 0, 0);
 
-  // 1) Player A registers
+  // 1) Player A registers; a legacy `inviterOpenId` param from an old share card must be ignored entirely
   const resA = await handleGameApi(db.makeStore('user_A', now), { action: 'login' });
   assert.equal(resA.ok, true);
   assert.equal(resA.isNewUser, true);
-  assert.equal(resA.user.invitedNewUsers, 0);
   assert.equal(resA.user.unlockedSkins.includes('bamboo_panda'), false);
 
-  // 2) Player A attempts self-invite -> MUST NOT credit
-  const selfRes = await handleGameApi(db.makeStore('user_A', now + 1000), {
-    action: 'login',
-    inviterOpenId: 'user_A'
+  const resC = await handleGameApi(db.makeStore('user_C', now + 1000), { action: 'login', inviterOpenId: 'user_A' });
+  assert.equal(resC.ok, true);
+  assert.equal('invitedRecorded' in resC, false);
+  assert.equal('invitedBy' in resC.user, false);
+  const checkA = await handleGameApi(db.makeStore('user_A', now + 2000), { action: 'refreshProfile' });
+  assert.equal(checkA.user.unlockedSkins.includes('bamboo_panda'), false, 'Inviting a friend must NEVER unlock any reward');
+  assert.equal('invitedNewUsers' in checkA.user, false);
+
+  // 2) Client cannot forge bamboo_panda via unlockedSkins without clearing Lv.30
+  const forged = await handleGameApi(db.makeStore('user_A', now + 3000), {
+    action: 'syncSave',
+    save: { unlockedSkins: ['warm_wood', 'bamboo_panda'], clearedLevels: { 1: { bestChain: 3, perfect: true, bestPushes: 1 } } }
   });
-  assert.equal(selfRes.invitedRecorded, false);
-  assert.equal(selfRes.user.invitedNewUsers, 0);
-  assert.equal(selfRes.user.unlockedSkins.includes('bamboo_panda'), false);
+  assert.equal(forged.user.unlockedSkins.includes('bamboo_panda'), false);
 
-  // 3) Player B is ALREADY an existing user before clicking A's invite card
-  const regB = await handleGameApi(db.makeStore('user_B', now + 2000), { action: 'login' });
-  assert.equal(regB.isNewUser, true);
-  const existingClick = await handleGameApi(db.makeStore('user_B', now + 3000), {
-    action: 'login',
-    inviterOpenId: 'user_A'
-  });
-  assert.equal(existingClick.isNewUser, false);
-  assert.equal(existingClick.invitedRecorded, false);
-
-  const checkA1 = await handleGameApi(db.makeStore('user_A', now + 4000), { action: 'refreshProfile' });
-  assert.equal(checkA1.user.invitedNewUsers, 0, 'Existing user clicking invite card must NOT credit inviter');
-  assert.equal(checkA1.user.unlockedSkins.includes('bamboo_panda'), false);
-
-  // 4) Brand-new Player C enters for the very first time via A's invite card -> MUST credit A!
-  const newClick = await handleGameApi(db.makeStore('user_C', now + 5000), {
-    action: 'login',
-    inviterOpenId: 'user_A'
-  });
-  assert.equal(newClick.ok, true);
-  assert.equal(newClick.isNewUser, true);
-  assert.equal(newClick.invitedRecorded, true);
-  assert.equal(newClick.user.invitedBy, 'user_A');
-
-  // 5) Player C re-opening with A's link again must NOT double-credit A
-  const replayC = await handleGameApi(db.makeStore('user_C', now + 6000), {
-    action: 'login',
-    inviterOpenId: 'user_A'
-  });
-  assert.equal(replayC.isNewUser, false);
-  assert.equal(replayC.invitedRecorded, false);
-
-  // 6) Player A refreshes profile -> sees invitedNewUsers === 1 and bamboo_panda unlocked!
-  const checkA2 = await handleGameApi(db.makeStore('user_A', now + 7000), { action: 'refreshProfile' });
-  assert.equal(checkA2.user.invitedNewUsers, 1);
-  assert.equal(checkA2.user.unlockedSkins.includes('bamboo_panda'), true);
+  // 3) Clearing Lv.30 grants bamboo_panda authoritatively
+  /** @type {Record<number, { bestChain: number; perfect: boolean; bestPushes: number }>} */
+  const cleared = {};
+  for (let id = 1; id <= 30; id++) cleared[id] = { bestChain: 5, perfect: true, bestPushes: 1 };
+  const synced = await handleGameApi(db.makeStore('user_A', now + 4000), { action: 'syncSave', save: { clearedLevels: cleared } });
+  assert.equal(synced.user.unlockedSkins.includes('bamboo_panda'), true);
 });
 
 test('Cloud C02: cross-device save sync performs monotonic union merge across fresh & returning devices', async () => {
@@ -233,30 +199,41 @@ test('Cloud C03: server-authoritative Beijing-time check-in prevents same-day du
   assert.equal(client.save.data.equippedSkinId, 'sakura_cat');
 });
 
-test('Cloud C04: admin test redeem code "888168" unlocks ALL skins both via CloudBase and offline fallback', async () => {
+test('Cloud C04: redeem codes are verified ONLY server-side via `redeem_codes`; no hard-coded or offline codes exist', async () => {
   const db = createMemoryCloudDB();
   const clock = { now: Date.UTC(2026, 10, 29, 12, 0, 0) };
   const online = makeClientEnv(db, 'admin_tester', clock);
   await online.cloudSync.initAndLogin();
-
-  // Only warm_wood unlocked initially
   assert.deepEqual(online.save.data.unlockedSkins, ['warm_wood']);
 
-  // Invalid code must fail without unlocking anything
-  const bad = await online.cloudSync.redeemCode('INVALID000');
-  assert.equal(bad.ok, false);
+  // The formerly leaked built-in code must be dead, and the engine must expose no local redeem path
+  const leaked = await online.cloudSync.redeemCode('888168');
+  assert.equal(leaked.ok, false);
+  assert.equal(typeof (/** @type {any} */ (online.engine)).redeemCode, 'undefined');
   assert.deepEqual(online.save.data.unlockedSkins, ['warm_wood']);
 
-  // Admin code "888168" (even with whitespace) unlocks ALL skins
-  const good = await online.cloudSync.redeemCode(' 888168 ');
+  // Codes configured in the `redeem_codes` collection work (case/whitespace-insensitive)
+  db.dynamicCodes.set('SPRING2027', { _id: 'SPRING2027', type: 'unlock_all_skins', rewardDesc: '已解锁全部皮肤' });
+  db.dynamicCodes.set('OFF2027', { _id: 'OFF2027', type: 'unlock_all_skins', enabled: false });
+  const disabled = await online.cloudSync.redeemCode('off2027');
+  assert.equal(disabled.ok, false);
+  const good = await online.cloudSync.redeemCode(' spring2027 ');
   assert.equal(good.ok, true);
   for (const s of SKINS) {
-    assert.equal(online.save.isSkinUnlocked(s.id), true, `Online redeem 888168 must unlock ${s.id}`);
-    assert.equal(online.engine.equipSkin(s.id), true, `Must be able to equip ${s.id}`);
+    assert.equal(online.save.isSkinUnlocked(s.id), true, `Server redeem must unlock ${s.id}`);
   }
-  assert.equal(online.save.data.redeemedCodes.includes('888168'), true);
+  assert.equal(online.save.data.redeemedCodes.includes('SPRING2027'), true);
 
-  // Offline fallback (no cloud available) must ALSO unlock all skins cleanly and persist
+  // Clients cannot inject redeemed codes through syncSave
+  const other = await handleGameApi(db.makeStore('cheater', clock.now), {
+    action: 'login',
+    localSave: { redeemedCodes: ['SPRING2027', '888168'], unlockedSkins: ['warm_wood', 'starlight_whale', 'sakura_cat', 'bamboo_panda'] }
+  });
+  assert.deepEqual(other.user.redeemedCodes, []);
+  assert.equal(other.user.unlockedSkins.includes('sakura_cat'), false);
+  assert.equal(other.user.unlockedSkins.includes('bamboo_panda'), false);
+
+  // Offline: redeeming is refused (no local fallback)
   const offlineStorage = new Map();
   const offlinePlatform = {
     name: /** @type {const} */ ('web'),
@@ -268,21 +245,9 @@ test('Cloud C04: admin test redeem code "888168" unlocks ALL skins both via Clou
   const eng = new GameEngine(LEVELS, sm);
   const cs = new CloudSyncService(/** @type {any} */ (offlinePlatform), eng, sm);
   assert.equal(await cs.initAndLogin(), false);
-
-  const offBad = await cs.redeemCode('123456');
-  assert.equal(offBad.ok, false);
-
-  const offGood = await cs.redeemCode('888168');
-  assert.equal(offGood.ok, true);
-  for (const s of SKINS) {
-    assert.equal(sm.isSkinUnlocked(s.id), true, `Offline redeem 888168 must unlock ${s.id}`);
-  }
-
-  // Reload from storage to confirm persistence
-  const smReload = new SaveManager(offlinePlatform);
-  smReload.load();
-  assert.equal(smReload.data.unlockedSkins.length, SKINS.length);
-  assert.equal(smReload.data.redeemedCodes.includes('888168'), true);
+  const off = await cs.redeemCode('SPRING2027');
+  assert.equal(off.ok, false);
+  assert.deepEqual(sm.data.unlockedSkins, ['warm_wood']);
 });
 
 test('Cloud C05: global cloud leaderboard sorts real players with avatars & nicknames across progress and chain tabs', async () => {

@@ -4288,7 +4288,7 @@ export class CanvasRenderer {
    * - Default: 暖木绿呢
    * - Free Gift: 星海小鲸鱼 (免费领取)
    * - 3-Day Check-in: 粉樱猫猫屋 (今日签到 / 3-day stamps)
-   * - Invite 1 Friend: 翠竹熊猫院 (邀请好友)
+   * - Level Clear: 翠竹熊猫院 (通关第 30 关解锁)
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
    * @param {number} [nowMs=0]
@@ -4299,7 +4299,7 @@ export class CanvasRenderer {
     const activeId = this.engine.save.getActiveSkinId();
     const checkInCount = this.engine.save.getCheckInCount();
     const checkedToday = this.engine.save.hasCheckedInToday(this.getTodayDateKey());
-    const invitedCount = this.engine.save.data.invitedFriendCount;
+    const clearedLevels = this.engine.save.data.clearedLevels;
 
     const mx = 14;
     const mh = Math.min(this.logicalH - 96, 494);
@@ -4412,7 +4412,7 @@ export class CanvasRenderer {
             ? '✓ 免费福利已领取'
             : (s.unlockType === 'checkin'
               ? (checkInCount >= s.unlockTarget ? '✓ 签到满 3 天已解锁' : '✓ 已通过兑换码解锁')
-              : (invitedCount >= s.unlockTarget ? '✓ 邀请新好友已解锁' : '✓ 已通过兑换码解锁')));
+              : (clearedLevels[s.unlockTarget] ? `✓ 通关第 ${s.unlockTarget} 关已解锁` : '✓ 已通过兑换码解锁')));
         ctx.fillStyle = '#3f8f4d';
         ctx.font = fontSpec(10, 'bold');
         ctx.fillText(doneLabel, infoX, cy + 64);
@@ -4448,10 +4448,9 @@ export class CanvasRenderer {
           }
         }
       } else {
-        const shown = Math.min(s.unlockTarget, invitedCount);
         ctx.fillStyle = '#b86c14';
         ctx.font = fontSpec(10, 'bold');
-        ctx.fillText(`邀新友进入 ${shown}/${s.unlockTarget} 解锁`, infoX, cy + 64);
+        ctx.fillText(`通关第 ${s.unlockTarget} 关解锁`, infoX, cy + 64);
       }
       ctx.restore();
 
@@ -4482,10 +4481,10 @@ export class CanvasRenderer {
           payload: s.id
         });
       } else {
-        this.drawWoodBtn(ctx, bx, by, bw, bh, '邀请新友', 'invite_skin', {
-          variant: 'orange',
+        this.drawWoodBtn(ctx, bx, by, bw, bh, '去闯关', 'goto_skin_level', {
+          variant: 'wood',
           fontSize: 11,
-          payload: s.id
+          payload: s.unlockTarget
         });
       }
       cy += cardH + gap;
@@ -4611,7 +4610,7 @@ export class CanvasRenderer {
    * 10 Settings & Compliance Info Modal:
    * - WeChat Profile & CloudBase sync row (avatar + nickname + transparent native UserInfoButton anchor)
    * - BGM / SFX / Haptics toggles
-   * - Gift Redeem Code row (supports admin code 888168)
+   * - Gift Redeem Code row (server-verified via CloudBase `redeem_codes`)
    * - CADPA 8+ & Health Advice card
    * - Bottom actions (Feedback / Privacy / Confirm)
    * @param {CanvasRenderingContext2D} ctx

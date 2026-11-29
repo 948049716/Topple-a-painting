@@ -16,11 +16,11 @@ import { getLocalDateKey } from './save.js';
 /**
  * WeChat CloudBase (`wx.cloud`) synchronization service.
  * Handles:
- * - Silent openId login + strict new-user invite attribution
+ * - Silent openId login
  * - Monotonic cross-device save sync
  * - Server-authoritative Beijing-time daily check-in
  * - Real global leaderboard fetch & avatar image caching
- * - Redeem code verification (with seamless offline fallback for admin code 888168)
+ * - Server-only redeem code verification (no client-side codes; requires network)
  */
 export class CloudSyncService {
   /**
@@ -75,11 +75,10 @@ export class CloudSyncService {
   }
 
   /**
-   * Initialize `wx.cloud` and sign in via `gameApi(login)` with optional `inviterOpenId`.
-   * @param {string | null} [inviterOpenId]
+   * Initialize `wx.cloud` and sign in via `gameApi(login)` (cross-device save merge).
    * @returns {Promise<boolean>}
    */
-  async initAndLogin(inviterOpenId = null) {
+  async initAndLogin() {
     const ok = this.platform.initCloud ? this.platform.initCloud(CLOUD_ENV_ID) : false;
     this.cloudAvailable = Boolean(ok && this.platform.callCloudFunction);
     if (this.save.data.profile.avatarUrl) {
@@ -91,7 +90,6 @@ export class CloudSyncService {
     try {
       const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
         action: 'login',
-        inviterOpenId: inviterOpenId || '',
         localSave: this.save.toCloudSavePayload()
       });
       if (res && res.ok) {
@@ -165,7 +163,7 @@ export class CloudSyncService {
   }
 
   /**
-   * Pull latest cloud user state (detects when an invited new friend enters the game).
+   * Pull latest cloud user state (picks up progress & unlocks made on other devices).
    * @param {boolean} [force=false]
    * @returns {Promise<boolean>}
    */
@@ -267,8 +265,8 @@ export class CloudSyncService {
   }
 
   /**
-   * Verify and redeem a code (e.g. admin test code "888168" unlocks all skins).
-   * Tries CloudBase first so dynamic codes work too, and falls back locally when offline.
+   * Verify and redeem a code strictly via CloudBase (`redeem_codes` collection).
+   * There is intentionally NO offline/local fallback so codes can never be extracted from the package.
    * @param {string} rawCode
    * @returns {Promise<{ ok: boolean; message: string }>}
    */
@@ -304,12 +302,13 @@ export class CloudSyncService {
           return { ok: false, message: errMsg };
         }
       } catch {
-        // fall through to local code validation
+        // fall through to network error message
       }
     }
 
-    const local = this.engine.redeemCode(code);
-    return { ok: local.ok, message: local.message };
+    const offlineMsg = '兑换需要联网，请稍后重试';
+    this.engine.emit({ type: 'TOAST', message: offlineMsg });
+    return { ok: false, message: offlineMsg };
   }
 
   /**

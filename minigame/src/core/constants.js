@@ -25,14 +25,10 @@ export const COLLAGE_MILESTONE_STEP = 20;
 export const CLOUD_ENV_ID = '';
 export const CLOUD_FUNCTION_NAME = 'gameApi';
 
-/** Local fallback redeem codes (mirrors cloudfunctions/gameApi/core.js BUILTIN_REDEEM_CODES). */
-/** @type {Record<string, { type: 'unlock_all_skins'; rewardDesc: string }>} */
-export const LOCAL_REDEEM_CODES = {
-  '888168': {
-    type: 'unlock_all_skins',
-    rewardDesc: '已解锁全部皮肤'
-  }
-};
+/**
+ * Redeem codes are verified ONLY by the CloudBase `gameApi` function against the `redeem_codes`
+ * collection. Never hard-code any redeem code into the client package or the repository.
+ */
 
 /** @type {readonly Dir[]} */
 export const DIRS = ['^', '>', 'v', '<'];
@@ -125,7 +121,7 @@ export const FeatureFlags = {
  * - Default: 暖木绿呢 (unlocked)
  * - 星海小鲸鱼: free gift (claim directly)
  * - 粉樱猫猫屋: 3-day check-in
- * - 翠竹熊猫院: invite 1 friend
+ * - 翠竹熊猫院: clear level 30 (`level_clear`, no sharing/inviting required)
  * @type {readonly SkinDef[]}
  */
 export const SKINS = [
@@ -236,9 +232,9 @@ export const SKINS = [
     id: 'bamboo_panda',
     name: '翠竹熊猫院',
     soundName: '空灵竹韵',
-    unlockType: 'invite',
-    unlockTarget: 1,
-    unlockDesc: '邀请 1 名新好友解锁',
+    unlockType: 'level_clear',
+    unlockTarget: 30,
+    unlockDesc: '通关第 30 关解锁',
     bgTop: '#f3faee',
     bgBottom: '#dcecd3',
     frameOuter: '#78b84c',

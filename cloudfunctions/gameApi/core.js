@@ -4,17 +4,16 @@ const ALL_SKIN_IDS = ['warm_wood', 'starlight_whale', 'sakura_cat', 'bamboo_pand
 const VALID_SKIN_SET = new Set(ALL_SKIN_IDS);
 const CHECKIN_SKIN_ID = 'sakura_cat';
 const CHECKIN_TARGET = 3;
-const INVITE_SKIN_ID = 'bamboo_panda';
-const INVITE_TARGET = 1;
+/** 翠竹熊猫院: permanently unlocked once level 30 is cleared (mirrors client `SKINS[].unlockTarget`). */
+const LEVEL_CLEAR_SKIN_ID = 'bamboo_panda';
+const LEVEL_CLEAR_TARGET = 30;
 const FREE_GIFT_SKIN_ID = 'starlight_whale';
 
-/** Built-in redeem codes (admin test code 888168 unlocks all skins). */
-const BUILTIN_REDEEM_CODES = {
-  '888168': {
-    type: 'unlock_all_skins',
-    rewardDesc: '已解锁全部皮肤'
-  }
-};
+/*
+ * Redeem codes are NEVER hard-coded in source (this repository is public).
+ * They live only in the CloudBase `redeem_codes` collection:
+ *   { _id: '<CODE>', type: 'unlock_all_skins' | 'unlock_skins', unlockSkins?: string[], rewardDesc?: string, enabled?: boolean }
+ */
 
 /**
  * Compute authoritative Beijing time (UTC+8) calendar date key `YYYY-MM-DD`.
@@ -109,7 +108,7 @@ function sanitizeAvatarUrl(raw) {
 
 /**
  * Recompute authoritative unlocked skins from server state + eligible client claims.
- * Prevents clients from forging invite-only or check-in-only unlocks without server proof.
+ * Prevents clients from forging check-in-only unlocks without server proof.
  */
 function computeAuthoritativeSkins(baseUnlocked, incomingUnlocked, state) {
   const set = new Set(['warm_wood']);
@@ -125,11 +124,8 @@ function computeAuthoritativeSkins(baseUnlocked, incomingUnlocked, state) {
   if (state.skinCheckInDates.length >= CHECKIN_TARGET) {
     set.add(CHECKIN_SKIN_ID);
   }
-  if (state.invitedNewUsers >= INVITE_TARGET) {
-    set.add(INVITE_SKIN_ID);
-  }
-  if (state.redeemedCodes.includes('888168')) {
-    for (const id of ALL_SKIN_IDS) set.add(id);
+  if (state.clearedLevels && state.clearedLevels[LEVEL_CLEAR_TARGET]) {
+    set.add(LEVEL_CLEAR_SKIN_ID);
   }
   return Array.from(set);
 }
@@ -150,8 +146,6 @@ function makeDefaultUser(openid, nowMs) {
     unlockedSkins: ['warm_wood'],
     equippedSkinId: 'warm_wood',
     skinCheckInDates: [],
-    invitedNewUsers: 0,
-    invitedBy: '',
     redeemedCodes: [],
     ftueCompleted: false
   };
@@ -185,13 +179,8 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
     );
     next.ftueCompleted = Boolean(baseUser.ftueCompleted || incomingSave.ftueCompleted);
 
-    // Keep server-authoritative invitedNewUsers & skinCheckInDates; merge offline redeemed 888168 safely
-    const inCodes = sanitizeCodes(incomingSave.redeemedCodes);
-    const mergedCodes = new Set(sanitizeCodes(baseUser.redeemedCodes));
-    for (const c of inCodes) {
-      if (BUILTIN_REDEEM_CODES[c]) mergedCodes.add(c);
-    }
-    next.redeemedCodes = Array.from(mergedCodes);
+    // Redeemed codes are server-authoritative only (granted exclusively by the `redeemCode` action)
+    next.redeemedCodes = sanitizeCodes(baseUser.redeemedCodes);
 
     // Offline check-ins made before cloud existed (capped to <= today in Beijing time)
     const todayKey = getBeijingDateKey(nowMs);
@@ -232,8 +221,6 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
  *   nowMs?: number;
  *   getUser(id: string): Promise<any | null>;
  *   putUser(id: string, doc: any): Promise<void>;
- *   getInvite(inviteeId: string): Promise<any | null>;
- *   putInvite(inviteeId: string, doc: any): Promise<void>;
  *   listUsersBy(tab: 'progress' | 'chain', limit: number): Promise<any[]>;
  *   getDynamicCode?(code: string): Promise<any | null>;
  * }} store
@@ -248,43 +235,17 @@ async function handleGameApi(store, event) {
   const action = String((event && event.action) || 'login');
   const serverDateKey = getBeijingDateKey(nowMs);
 
-  // 1) LOGIN + CROSS-DEVICE MERGE + STRICT NEW-USER INVITE ATTRIBUTION
+  // 1) LOGIN + CROSS-DEVICE MERGE
   if (action === 'login') {
     const existing = await store.getUser(openid);
     const isNewUser = !existing;
     let user = existing ? { ...existing } : makeDefaultUser(openid, nowMs);
     user = mergeIntoUser(user, event.localSave, nowMs, { preferServerEquipped: !isNewUser });
-
-    let invitedRecorded = false;
-    const rawInviter = typeof event.inviterOpenId === 'string' ? event.inviterOpenId.trim() : '';
-    // STRICT RULE: Only a brand-new user (never existed in users DB before) with a valid different inviter counts!
-    if (isNewUser && rawInviter && rawInviter !== openid) {
-      const inviterDoc = await store.getUser(rawInviter);
-      const alreadyInvited = await store.getInvite(openid);
-      if (inviterDoc && !alreadyInvited) {
-        await store.putInvite(openid, {
-          _id: openid,
-          inviterOpenId: rawInviter,
-          skinId: INVITE_SKIN_ID,
-          createdAt: nowMs
-        });
-        const nextInviter = { ...inviterDoc };
-        nextInviter.invitedNewUsers = (Number(nextInviter.invitedNewUsers) || 0) + 1;
-        nextInviter.unlockedSkins = computeAuthoritativeSkins(nextInviter.unlockedSkins, null, nextInviter);
-        nextInviter.updatedAt = nowMs;
-        await store.putUser(rawInviter, nextInviter);
-
-        user.invitedBy = rawInviter;
-        invitedRecorded = true;
-      }
-    }
-
     await store.putUser(openid, user);
     return {
       ok: true,
       openId: openid,
       isNewUser,
-      invitedRecorded,
       serverDateKey,
       user
     };
@@ -296,7 +257,7 @@ async function handleGameApi(store, event) {
     user = makeDefaultUser(openid, nowMs);
   }
 
-  // 2) REFRESH PROFILE (e.g., check if an invited new friend has joined!)
+  // 2) REFRESH PROFILE (pull latest server state, e.g. progress from another device)
   if (action === 'refreshProfile') {
     user = mergeIntoUser(user, null, nowMs);
     return { ok: true, openId: openid, serverDateKey, user };
@@ -379,14 +340,14 @@ async function handleGameApi(store, event) {
     return { ok: true, openId: openid, serverDateKey, user };
   }
 
-  // 7) REDEEM CODE (Admin test code "888168" unlocks ALL skins + optional DB codes)
+  // 7) REDEEM CODE (verified exclusively against the `redeem_codes` collection)
   if (action === 'redeemCode') {
     const code = String(event.code || '').trim().toUpperCase();
     if (!code) {
       return { ok: false, reason: 'EMPTY_CODE', message: '请输入兑换码' };
     }
-    let reward = BUILTIN_REDEEM_CODES[code] || null;
-    if (!reward && store.getDynamicCode) {
+    let reward = null;
+    if (store.getDynamicCode) {
       try {
         const dbCode = await store.getDynamicCode(code);
         if (dbCode && dbCode.enabled !== false) {
@@ -485,7 +446,8 @@ async function handleGameApi(store, event) {
 
 module.exports = {
   ALL_SKIN_IDS,
-  BUILTIN_REDEEM_CODES,
+  LEVEL_CLEAR_SKIN_ID,
+  LEVEL_CLEAR_TARGET,
   getBeijingDateKey,
   mergeClearedLevels,
   handleGameApi

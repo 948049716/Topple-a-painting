@@ -325,23 +325,19 @@ export class WebPreviewAdapter {
     }
   }
 
-  /** @returns {{ levelId: number | null; inviterOpenId: string | null }} */
+  /** @returns {{ levelId: number | null }} */
   getLaunchParams() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const lv = sp.get('level');
       const n = lv ? Number(lv) : NaN;
-      const inv = (sp.get('inviter') || '').trim();
-      return {
-        levelId: Number.isInteger(n) && n >= 1 ? n : null,
-        inviterOpenId: inv || null
-      };
+      return { levelId: Number.isInteger(n) && n >= 1 ? n : null };
     } catch {
-      return { levelId: null, inviterOpenId: null };
+      return { levelId: null };
     }
   }
 
-  /** @param {(params: { levelId: number | null; inviterOpenId: string | null }) => void} _cb */
+  /** @param {(params: { levelId: number | null }) => void} _cb */
   onLaunchParams(_cb) {
     // Browser preview has no hot-start share entry.
   }

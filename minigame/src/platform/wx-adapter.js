@@ -672,30 +672,29 @@ export class WxMiniGameAdapter {
   }
 
   /**
-   * Cold-start launch query parameters (`level` & `inviter`).
-   * @returns {{ levelId: number | null; inviterOpenId: string | null }}
+   * Cold-start launch query parameters (`level`).
+   * @returns {{ levelId: number | null }}
    */
   getLaunchParams() {
     try {
       const q = wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined;
       const n = q && q.level ? Number(q.level) : NaN;
       const levelId = Number.isInteger(n) && n >= 1 ? n : null;
-      const inv = q && typeof q.inviter === 'string' ? q.inviter.trim() : '';
-      return { levelId, inviterOpenId: inv || null };
+      return { levelId };
     } catch {
-      return { levelId: null, inviterOpenId: null };
+      return { levelId: null };
     }
   }
 
   /**
-   * Hot-start launch query listener (`level` & `inviter`).
-   * @param {(params: { levelId: number | null; inviterOpenId: string | null }) => void} cb
+   * Hot-start launch query listener (`level`).
+   * @param {(params: { levelId: number | null }) => void} cb
    */
   onLaunchParams(cb) {
     let lastSig = '';
     try {
       const p = this.getLaunchParams();
-      lastSig = `${p.levelId || ''}|${p.inviterOpenId || ''}`;
+      lastSig = `${p.levelId || ''}`;
     } catch {
       lastSig = '';
     }
@@ -703,12 +702,10 @@ export class WxMiniGameAdapter {
       const q = res && res.query ? res.query : undefined;
       const n = q && q.level ? Number(q.level) : NaN;
       const levelId = Number.isInteger(n) && n >= 1 ? n : null;
-      const inv = q && typeof q.inviter === 'string' ? q.inviter.trim() : '';
-      const inviterOpenId = inv || null;
-      const sig = `${levelId || ''}|${inviterOpenId || ''}`;
-      if ((!levelId && !inviterOpenId) || sig === lastSig) return;
+      const sig = `${levelId || ''}`;
+      if (!levelId || sig === lastSig) return;
       lastSig = sig;
-      cb({ levelId, inviterOpenId });
+      cb({ levelId });
     });
   }
 

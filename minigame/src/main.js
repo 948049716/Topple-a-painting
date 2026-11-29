@@ -54,7 +54,7 @@ export async function bootstrap(platform) {
 
   const launchParams = platform.getLaunchParams
     ? platform.getLaunchParams()
-    : { levelId: platform.getLaunchLevelId ? platform.getLaunchLevelId() : null, inviterOpenId: null };
+    : { levelId: platform.getLaunchLevelId ? platform.getLaunchLevelId() : null };
 
   if (
     launchParams.levelId !== null &&
@@ -70,8 +70,8 @@ export async function bootstrap(platform) {
     platform.submitLeaderboardScore(buildCloudKVData(save));
   }
 
-  // Non-blocking CloudBase login: cross-device merge + strict new-user invite attribution + pre-warm global rank
-  void cloudSync.initAndLogin(launchParams.inviterOpenId).then(ok => {
+  // Non-blocking CloudBase login: cross-device merge + pre-warm global rank
+  void cloudSync.initAndLogin().then(ok => {
     if (!ok) return;
     sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
     renderer.recomputeBoardMetrics();
@@ -162,6 +162,9 @@ export async function bootstrap(platform) {
       if (ev.newlyUnlockedSkins.length) {
         const s = getSkinById(ev.newlyUnlockedSkins[0]);
         renderer.showToast(`🎉 解锁新皮肤：${s.name}！`, now);
+        for (const sid of ev.newlyUnlockedSkins) {
+          platform.reportEvent('skin_unlock', { skin_id: sid, method: getSkinById(sid).unlockType });
+        }
       }
       platform.reportEvent('level_win', {
         level_id: ev.levelId,
@@ -304,7 +307,7 @@ export async function bootstrap(platform) {
     } else if (id === 'open_skins') {
       renderer.overlay = 'skins';
       sound.playTap();
-      // Pull latest cloud invite progress whenever the player opens the skins showcase
+      // Pull latest cloud unlock state (other devices) whenever the player opens the skins showcase
       void cloudSync.refreshProfile(true);
     } else if (id === 'open_collage') {
       renderer.openCollage();
@@ -466,25 +469,14 @@ export async function bootstrap(platform) {
       }).finally(() => {
         checkInBusy = false;
       });
-    } else if (id === 'invite_skin' && typeof payload === 'string') {
-      // STRICT NEW-USER INVITE RULE:
-      // Never auto-unlock on share return; attach caller's cloud openId so CloudBase `gameApi(login)`
-      // verifies a brand-new user entered via this card before crediting the inviter.
+    } else if (id === 'goto_skin_level' && typeof payload === 'number') {
+      // Level-clear skin (e.g. 翠竹熊猫院 · Lv.30): jump back to the gallery at current progress
+      if (engine.busy) return;
+      renderer.overlay = 'none';
+      renderer.screen = 'select';
+      renderer.galleryNeedsAutoScroll = true;
       sound.playTap();
-      const def = engine.currentLevel().def;
-      const inviterId = cloudSync.openId || save.data.cloudOpenId || '';
-      const query = inviterId
-        ? `inviter=${encodeURIComponent(inviterId)}&invite=${payload}&level=${def.levelId}`
-        : `invite=${payload}&level=${def.levelId}`;
-      platform.shareMessage({
-        title: '来和我一起玩《推倒一幅画》！单指推倒骨牌点亮像素画，超解压～',
-        query
-      });
-      platform.reportEvent('share_event', { scene: 'invite_skin', skin_id: payload });
-      if (!inviterId && cloudSync.cloudAvailable) {
-        void cloudSync.initAndLogin();
-      }
-      renderer.showToast('新好友通过你的卡片首次进入游戏后即可解锁', currentNowMs);
+      renderer.showToast(`推倒第 ${payload} 关即可解锁该皮肤`, currentNowMs);
     } else if (id === 'trial_skin' && typeof payload === 'string') {
       void triggerRewardedAction('A3', () => {
         engine.startSkinTrial(payload);
@@ -661,17 +653,14 @@ export async function bootstrap(platform) {
   platform.onLifecycle(state => {
     sound.onLifecycle(state);
     if (state === 'show') {
-      // Refresh cloud state on foreground return (picks up verified new-friend invites & cross-device progress)
+      // Refresh cloud state on foreground return (picks up cross-device progress)
       void cloudSync.refreshProfile();
     }
   });
 
   // Hot-start from a friend's share card while the game was in background
   if (platform.onLaunchParams) {
-    platform.onLaunchParams(({ levelId, inviterOpenId }) => {
-      if (inviterOpenId && !cloudSync.ready) {
-        void cloudSync.initAndLogin(inviterOpenId);
-      }
+    platform.onLaunchParams(({ levelId }) => {
       if (
         levelId !== null &&
         levelId >= 1 &&

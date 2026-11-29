@@ -83,10 +83,10 @@ export interface IPlatformAdapter {
   initCloud?(envId?: string): boolean;
   /** Call a deployed WeChat Cloud Function (`wx.cloud.callFunction`). Returns null when offline/unavailable. */
   callCloudFunction?<T = Record<string, unknown>>(name: string, data: Record<string, unknown>): Promise<T | null>;
-  /** Cold-start launch query parameters (`level` & `inviter`). */
-  getLaunchParams?(): { levelId: number | null; inviterOpenId: string | null };
-  /** Hot-start launch query listener (`level` & `inviter`). */
-  onLaunchParams?(cb: (params: { levelId: number | null; inviterOpenId: string | null }) => void): void;
+  /** Cold-start launch query parameters (`level`). */
+  getLaunchParams?(): { levelId: number | null };
+  /** Hot-start launch query listener (`level`). */
+  onLaunchParams?(cb: (params: { levelId: number | null }) => void): void;
   /** Keep a transparent native WeChat UserInfoButton aligned over the drawn avatar-auth button, or hide with `null`. */
   syncUserInfoButton?(
     rect: { left: number; top: number; width: number; height: number } | null,

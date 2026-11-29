@@ -61,7 +61,6 @@ export function createDefaultSave() {
     equippedSkinId: 'warm_wood',
     skinTrial: null,
     skinCheckInDates: [],
-    invitedFriendCount: 0,
     redeemedCodes: [],
     profile: { nickname: '', avatarUrl: '' },
     cloudOpenId: '',
@@ -127,10 +126,6 @@ function migrateSave(data) {
       }
     }
   }
-  const invitedFriendCount = typeof data.invitedFriendCount === 'number' && data.invitedFriendCount > 0
-    ? Math.floor(data.invitedFriendCount)
-    : 0;
-
   /** @type {string[]} */
   const redeemedCodes = [];
   if (Array.isArray(data.redeemedCodes)) {
@@ -157,7 +152,6 @@ function migrateSave(data) {
     equippedSkinId,
     skinTrial,
     skinCheckInDates: checkInDates,
-    invitedFriendCount,
     redeemedCodes,
     profile: { nickname: rawNick, avatarUrl: rawAva },
     cloudOpenId,
@@ -290,7 +284,7 @@ export class SaveManager {
   }
 
   /**
-   * Sync threshold-based skin unlocks (check-in days & invited friends).
+   * Sync threshold-based skin unlocks (check-in days & cleared milestone level).
    * Free-gift skins require explicit claim so non-default skins start strictly locked.
    * @returns {string[]} newly unlocked skin ids
    */
@@ -305,7 +299,7 @@ export class SaveManager {
       } else if (skin.unlockType === 'checkin' && this.getCheckInCount() >= skin.unlockTarget) {
         this.data.unlockedSkins.push(skin.id);
         newly.push(skin.id);
-      } else if (skin.unlockType === 'invite' && this.data.invitedFriendCount >= skin.unlockTarget) {
+      } else if (skin.unlockType === 'level_clear' && this.data.clearedLevels[skin.unlockTarget]) {
         this.data.unlockedSkins.push(skin.id);
         newly.push(skin.id);
       }
@@ -410,12 +404,7 @@ export class SaveManager {
       }
       this.data.skinCheckInDates = Array.from(dateSet).sort();
 
-      // 3) Server-authoritative new-friend invite counter
-      if (typeof cloudUser.invitedNewUsers === 'number' && cloudUser.invitedNewUsers >= 0) {
-        this.data.invitedFriendCount = Math.max(this.data.invitedFriendCount, Math.floor(cloudUser.invitedNewUsers));
-      }
-
-      // 4) Redeemed codes union
+      // 3) Redeemed codes union
       const codeSet = new Set(this.data.redeemedCodes);
       if (Array.isArray(cloudUser.redeemedCodes)) {
         for (const c of cloudUser.redeemedCodes) {
@@ -424,7 +413,7 @@ export class SaveManager {
       }
       this.data.redeemedCodes = Array.from(codeSet);
 
-      // 5) Unlocked skins union + threshold recomputation
+      // 4) Unlocked skins union + threshold recomputation
       const skinSet = new Set(this.data.unlockedSkins);
       if (Array.isArray(cloudUser.unlockedSkins)) {
         for (const sid of cloudUser.unlockedSkins) {
@@ -443,7 +432,7 @@ export class SaveManager {
         this.data.equippedSkinId = cloudUser.equippedSkinId;
       }
 
-      // 6) Profile nickname & avatar sync (preserve non-empty values)
+      // 5) Profile nickname & avatar sync (preserve non-empty values)
       if (!this.data.profile.nickname && typeof cloudUser.nickname === 'string' && cloudUser.nickname.trim()) {
         this.data.profile.nickname = cloudUser.nickname.trim().slice(0, 20);
       }
