@@ -1047,43 +1047,17 @@ export class CanvasRenderer {
     }
     ctx.restore();
 
-    // 6 vibrant pixel paintings soaring outward radially toward & past the screen edges!
+    // 6 vibrant pixel paintings soaring freely outward toward & past the screen edges (no connecting lines!)
     const flyers = [
-      { lvIdx: 0,  dx: -136, dy: -128, w: 80, h: 88, rot: -20, phase: 0.4, trailCol: 'rgba(255, 196, 214, 0.44)' }, // 小花 (top-left)
-      { lvIdx: 4,  dx: 138,  dy: -124, w: 82, h: 90, rot: 19,  phase: 1.5, trailCol: 'rgba(255, 218, 132, 0.44)' }, // 蝴蝶 (top-right)
-      { lvIdx: 3,  dx: -168, dy: 2,    w: 84, h: 92, rot: -14, phase: 2.3, trailCol: 'rgba(255, 186, 118, 0.42)' }, // 小猫 (bursting out left edge)
-      { lvIdx: 6,  dx: 168,  dy: 6,    w: 84, h: 92, rot: 15,  phase: 3.1, trailCol: 'rgba(255, 148, 156, 0.42)' }, // 草莓 (bursting out right edge)
-      { lvIdx: 9,  dx: -126, dy: 132,  w: 80, h: 88, rot: -16, phase: 4.2, trailCol: 'rgba(148, 206, 255, 0.42)' }, // 热气球 (bottom-left)
-      { lvIdx: 14, dx: 128,  dy: 128,  w: 82, h: 90, rot: 16,  phase: 5.0, trailCol: 'rgba(182, 232, 174, 0.42)' }  // 彩虹云 (bottom-right)
+      { lvIdx: 0,  dx: -136, dy: -128, w: 80, h: 88, rot: -20, phase: 0.4 }, // 小花 (top-left)
+      { lvIdx: 4,  dx: 138,  dy: -124, w: 82, h: 90, rot: 19,  phase: 1.5 }, // 蝴蝶 (top-right)
+      { lvIdx: 3,  dx: -168, dy: 2,    w: 84, h: 92, rot: -14, phase: 2.3 }, // 小猫 (bursting out left edge)
+      { lvIdx: 6,  dx: 168,  dy: 6,    w: 84, h: 92, rot: 15,  phase: 3.1 }, // 草莓 (bursting out right edge)
+      { lvIdx: 9,  dx: -126, dy: 132,  w: 80, h: 88, rot: -16, phase: 4.2 }, // 热气球 (bottom-left)
+      { lvIdx: 14, dx: 128,  dy: 128,  w: 82, h: 90, rot: 16,  phase: 5.0 }  // 彩虹云 (bottom-right)
     ];
 
-    // Draw luminous outward motion ribbons first so cards soar cleanly above them
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (const f of flyers) {
-      const fx = cx + f.dx * burstT;
-      const fy = heroCy + f.dy * burstT + Math.sin(nowMs * 0.0022 + f.phase) * 3.5;
-      const midX = cx + (fx - cx) * 0.5 + (f.dy > 0 ? -12 : 12);
-      const midY = heroCy + (fy - heroCy) * 0.5;
-      ctx.strokeStyle = f.trailCol;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(cx + (fx - cx) * 0.18, heroCy + (fy - heroCy) * 0.18);
-      if (ctx.quadraticCurveTo) ctx.quadraticCurveTo(midX, midY, fx, fy);
-      else ctx.lineTo(fx, fy);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 252, 228, 0.52)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(cx + (fx - cx) * 0.28, heroCy + (fy - heroCy) * 0.28);
-      if (ctx.quadraticCurveTo) ctx.quadraticCurveTo(midX, midY, fx, fy);
-      else ctx.lineTo(fx, fy);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Render each flying painting card
+    // Render each flying painting card cleanly with soft ambient drop shadow
     for (const f of flyers) {
       const lv = this.engine.levels[f.lvIdx] || this.engine.levels[0];
       const bob = Math.sin(nowMs * 0.0022 + f.phase) * 3.5;
@@ -1098,6 +1072,9 @@ export class CanvasRenderer {
 
       const cw = f.w;
       const ch = f.h;
+      ctx.fillStyle = 'rgba(14, 14, 34, 0.30)';
+      roundRectPath(ctx, -cw / 2 + 2, -ch / 2 + 6, cw, ch, 12);
+      ctx.fill();
       const sp = this.atlas.has('card_level_cleared') ? 'card_level_cleared' : 'card_level_gold';
       if (!this.atlas.drawSprite(ctx, sp, -cw / 2, -ch / 2, cw, ch)) {
         ctx.fillStyle = '#fdf6ea';
@@ -2415,12 +2392,43 @@ export class CanvasRenderer {
   }
 
   /**
-   * Clean bottom version footer (age badge & health advice removed from main HUD;
-   * full compliance info remains accessible inside the Settings/About overlay).
+   * Bottom footer:
+   * - On gallery home ('select'): clean 2-line 32-word Health Game Advice (tappable to open About/Compliance modal).
+   * - In gameplay ('play'): subtle centered version caption only.
    * @param {CanvasRenderingContext2D} ctx
    */
   drawComplianceFooter(ctx) {
     const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
+    if (this.screen === 'select') {
+      const y1 = this.logicalH - safeBot - 21;
+      const y2 = this.logicalH - safeBot - 9;
+      ctx.save();
+      ctx.globalAlpha = 0.80;
+      ctx.font = fontSpec(8.5, 'bold');
+      drawOutlinedText(
+        ctx,
+        '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
+        this.logicalW / 2,
+        y1,
+        '#d6daf6',
+        '#202446',
+        2.0,
+        'center'
+      );
+      drawOutlinedText(
+        ctx,
+        '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
+        this.logicalW / 2,
+        y2,
+        '#d6daf6',
+        '#202446',
+        2.0,
+        'center'
+      );
+      ctx.restore();
+      this.hitBoxes.push({ id: 'open_info', x: 24, y: y1 - 8, w: this.logicalW - 48, h: 28 });
+      return;
+    }
     const fy = this.logicalH - safeBot - 9;
     ctx.save();
     ctx.globalAlpha = 0.72;
@@ -2596,7 +2604,7 @@ export class CanvasRenderer {
     const gridBoxW = this.logicalW - 24;
     const gridBoxTop = by + bh + 10;
     const bottomBarH = 38;
-    const bottomBarY = this.logicalH - safeBot - 24 - bottomBarH - 6;
+    const bottomBarY = this.logicalH - safeBot - 31 - bottomBarH - 5;
     const availH = Math.max(300, bottomBarY - 8 - gridBoxTop);
 
     const cw = (gridBoxW - padX * 2 - (cols - 1) * gap) / cols;
@@ -3230,8 +3238,8 @@ export class CanvasRenderer {
 
     drawToggleRow(
       my + 76,
-      '月下画室背景音乐',
-      muted ? '总音效已静音 · 点击可恢复音乐' : '96 秒 G 调柔音钢琴，舒缓循环不重复',
+      '午后画室背景音乐',
+      muted ? '总音效已静音 · 点击可恢复音乐' : '木吉他与钢琴实录风配乐，98 秒舒缓循环',
       bgmEnabled && !muted,
       'toggle_bgm'
     );

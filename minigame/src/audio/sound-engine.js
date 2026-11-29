@@ -30,7 +30,7 @@ export class SoundEngine {
     this.noiseBuf = null;
     /** @type {BgmPlayer | null} */
     this.bgm = null;
-    this.bgmSrc = 'assets/bgm_moonlight_studio.mp3';
+    this.bgmSrc = 'assets/bgm_sunny_atelier.mp3';
     this.bgmBaseVolume = 0.34;
     this.bgmDucked = false;
     this.bgmRequested = false;
@@ -45,7 +45,7 @@ export class SoundEngine {
 
   /**
    * Initialize and start looping background music (safe for iOS autoplay & WeChat InnerAudioContext).
-   * @param {string} [src='assets/bgm_moonlight_studio.mp3']
+   * @param {string} [src='assets/bgm_sunny_atelier.mp3']
    */
   startBgm(src = this.bgmSrc) {
     this.bgmSrc = src;

@@ -41,7 +41,7 @@ export async function bootstrap(platform) {
   sound.bgmEnabled = save.data.settings.bgmEnabled;
   sound.haptics = save.data.settings.haptics;
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
-  sound.startBgm('assets/bgm_moonlight_studio.mp3');
+  sound.startBgm('assets/bgm_sunny_atelier.mp3');
 
   const renderer = new CanvasRenderer(platform, engine, atlas);
 
@@ -283,7 +283,7 @@ export async function bootstrap(platform) {
       }
       sound.syncBgm();
       if (sound.bgmEnabled && !sound.muted) sound.playUndo();
-      renderer.showToast(sound.bgmEnabled ? '已开启月下画室背景音乐' : '已关闭背景音乐', currentNowMs);
+      renderer.showToast(sound.bgmEnabled ? '已开启午后画室背景音乐' : '已关闭背景音乐', currentNowMs);
     } else if (id === 'toggle_haptics') {
       sound.haptics = engine.toggleHaptics();
       if (sound.haptics) platform.vibrateShort('light');

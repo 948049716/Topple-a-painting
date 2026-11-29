@@ -478,7 +478,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     // Verify WeChat InnerAudioContext BGM booted cleanly, loops, points to real MP3 asset, and handles lifecycle/ducking
     assert.ok(bgmCtx, 'BGM InnerAudioContext must be created at boot');
     assert.equal(bgmCtx.loop, true);
-    assert.equal(bgmCtx.src, 'assets/bgm_moonlight_studio.mp3');
+    assert.equal(bgmCtx.src, 'assets/bgm_sunny_atelier.mp3');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', bgmCtx.src)), 'BGM MP3 asset must exist in minigame/assets/');
     assert.ok(bgmPlays >= 1 && !bgmCtx.paused, 'BGM should auto-start when unmuted');
     assert.ok(bgmOptionCalls.length >= 1, 'wx.setInnerAudioOption should configure iOS audio mixing');
