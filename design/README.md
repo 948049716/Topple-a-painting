@@ -34,7 +34,10 @@
 | `sign_hanging_wood.png` | `420×210` RGBA 透明 PNG | 双绳铜环倾斜悬挂木牌（无字模板） |
 | `sprites_buttons_sheet.png` | `1024×700` RGBA 透明 PNG | 圆形木质图标钮、木质/亮橙/绿色胶囊钮、红点角标、金银铜奖牌、「待完成」标签与 `8+` 标切图集 |
 | `sprites_domino_tiles_sheet.png` | `1024×760` RGBA 透明 PNG | 立起普通/四向转向/十字分岔骨牌、推力方块、绿呢凹格与 11 色落定立体像素瓷砖切图集 |
-| `app_icon_512.png` | `512×512` PNG | **AI 生图木框遮阳棚 + 实机 1×1 方块骨牌花朵**合成微信小游戏商店图标 |
+| `wechat_icon_1024.png` | `1024×1024` PNG（满铺零白角） | **微信公众平台上传标准图标**（严格对齐图 1 星夜暖木风格；红白遮阳篷与木框四角完整落于微信圆形裁切安全区内） |
+| `wechat_icon_512.png` / `app_icon_512.png` | `512×512` PNG | 商店展示 / 宣传标准图标（与 `wechat_icon_1024.png` 同源无损下采样） |
+| `wechat_icon_144.png` | `144×144` PNG | 微信小程序最小标准规格与工具栏缩略图标 |
+| `wechat_icon_preview_sheet.png` | `1400×760` PNG | 微信圆形裁切、下拉最近使用（64px/48px）与搜索结果页实景验收总览图 |
 | `share_cover_500x400.png` | `500×400` PNG (5:4) | **AI 生图彩虹云倒牌插画 + 高清中文字效**合成微信转发分享封面图 |
 | `ui_master_spritesheet.png` | `1600×1360` RGBA 透明 PNG | **单张全量 UI 主精灵图**（严格按最少生成次数原则，1 张图一次性打包全部 **61 个**独立 UI 部件 + 9-slice 坐标 `ui_master_atlas.json`） |
 | `slices/` | 61 个独立 RGBA PNG + `slices_manifest.json` | 由主精灵图自动裁切出的全部 61 个独立透明游戏素材（含总览验收图 `_slices_contact_sheet.png`） |
@@ -48,12 +51,16 @@
 # 1. 重新合成全部 10 张 UI 设计图与商店素材
 node tools/render-ui-design.mjs
 
-# 2. 重新构建单张 61 部件主精灵图 + 一键自动裁切为 61 个独立透明 PNG
+# 2. 重新导出微信小程序全套图标（1024 / 512 / 144 + 圆形安全区验收总览）
+node tools/render-wechat-icon.mjs
+
+# 3. 重新构建单张 61 部件主精灵图 + 一键自动裁切为 61 个独立透明 PNG
 node tools/build-ui-spritesheet.mjs
 python3 tools/slice_ui_atlas.py --mode manifest
 
-# 3. 对后续 AI 生图产出的单张白底超级精灵图自动去背 + 连通域裁切（详见 AI_SPRITESHEET_PROMPT.md）
+# 4. 对后续 AI 生图产出的单张白底超级精灵图自动去背 + 连通域裁切（详见 AI_SPRITESHEET_PROMPT.md）
 python3 tools/slice_ui_atlas.py --mode auto-cut --sheet <ai_sheet.jpg> --out design/ui-assets/slices-ai
 ```
+
 
 
