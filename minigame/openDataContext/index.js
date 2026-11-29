@@ -62,6 +62,29 @@ function parseFriends(list) {
   });
 }
 
+/** @type {Map<string, HTMLImageElement | null>} */
+const avatarCache = new Map();
+
+/**
+ * @param {string} url
+ * @returns {HTMLImageElement | null}
+ */
+function getAvatarImage(url) {
+  if (!url || !wx.createImage) return null;
+  if (avatarCache.has(url)) return avatarCache.get(url) || null;
+  avatarCache.set(url, null);
+  const img = wx.createImage();
+  img.onload = () => {
+    avatarCache.set(url, img);
+    drawFriends();
+  };
+  img.onerror = () => {
+    avatarCache.set(url, null);
+  };
+  img.src = url;
+  return null;
+}
+
 function drawFriends() {
   if (!wx.getSharedCanvas) return;
   const canvas = wx.getSharedCanvas();
@@ -86,12 +109,12 @@ function drawFriends() {
   });
 
   if (!sorted.length) {
-    ctx.fillStyle = '#8a7660';
+    ctx.fillStyle = '#855a37';
     ctx.font = `bold 13px ${FONT_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(statusMessage, viewW / 2, viewH / 2 - 10);
-    ctx.fillStyle = '#a89680';
+    ctx.fillStyle = '#a07953';
     ctx.font = `11px ${FONT_STACK}`;
     ctx.fillText('点击下方「分享我的战绩」邀请好友一起来推画', viewW / 2, viewH / 2 + 14);
     ctx.restore();
@@ -103,16 +126,19 @@ function drawFriends() {
   const maxScroll = Math.max(0, sorted.length * (rowH + gap) - viewH);
   scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset));
 
-  const medals = ['#f2b705', '#a8b2bd', '#d9823b'];
+  const medals = ['#f2b705', '#9aa7b8', '#d9823b'];
 
   for (let i = 0; i < sorted.length; i++) {
     const row = sorted[i];
     const y = i * (rowH + gap) - scrollOffset;
     if (y + rowH < 0 || y > viewH) continue;
 
-    ctx.fillStyle = '#f8f0e2';
+    ctx.fillStyle = '#f4e6ce';
     roundRect(ctx, 0, y, viewW, rowH, 12);
     ctx.fill();
+    ctx.strokeStyle = '#d6bc96';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
     // Rank badge
     if (i < 3) {
@@ -123,21 +149,36 @@ function drawFriends() {
       ctx.fillStyle = '#ffffff';
       ctx.font = `900 12px ${FONT_STACK}`;
     } else {
-      ctx.fillStyle = '#8a7660';
+      ctx.fillStyle = '#805b3a';
       ctx.font = `bold 12px ${FONT_STACK}`;
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(i + 1), 20, y + rowH / 2 + 0.5);
 
-    // Avatar monogram circle
-    ctx.fillStyle = '#6db38b';
-    ctx.beginPath();
-    ctx.arc(48, y + rowH / 2, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold 12px ${FONT_STACK}`;
-    ctx.fillText(row.nickname.slice(0, 1) || '友', 48, y + rowH / 2 + 0.5);
+    // Real WeChat circular avatar with monogram fallback
+    const avImg = getAvatarImage(row.avatarUrl);
+    if (avImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(48, y + rowH / 2, 13, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(avImg, 35, y + rowH / 2 - 13, 26, 26);
+      ctx.restore();
+      ctx.strokeStyle = '#5a351c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(48, y + rowH / 2, 13, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#6db38b';
+      ctx.beginPath();
+      ctx.arc(48, y + rowH / 2, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold 12px ${FONT_STACK}`;
+      ctx.fillText(row.nickname.slice(0, 1) || '友', 48, y + rowH / 2 + 0.5);
+    }
 
     // Name
     ctx.fillStyle = '#3d3530';

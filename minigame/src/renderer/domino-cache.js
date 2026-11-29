@@ -54,18 +54,20 @@ export class DominoCache {
   }
 
   /**
-   * Re-bake only when cellSize, dpr, or skinId changes.
+   * Re-bake only when cellSize, dpr, skinId, or atlas availability changes.
    * @param {number} cellSize
    * @param {number} dpr
    * @param {SkinDef} skin
+   * @param {import('./ui-atlas.js').UIAtlas | null} [atlas=null]
    */
-  ensure(cellSize, dpr, skin) {
-    if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === skin.id) {
+  ensure(cellSize, dpr, skin, atlas = null) {
+    const atlasKey = `${skin.id}_${atlas && atlas.loaded ? '1' : '0'}`;
+    if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === atlasKey) {
       return;
     }
     this.cellSize = cellSize;
     this.dpr = dpr;
-    this.skinId = skin.id;
+    this.skinId = atlasKey;
     this.stride = cellSize + 10;
 
     const slots = 6;
@@ -81,8 +83,27 @@ export class DominoCache {
 
     /** @type {('.' | '^' | '>' | 'v' | '<' | '+')[]} */
     const keys = ['.', '^', '>', 'v', '<', '+'];
+    /** @type {Record<string, string>} */
+    const spriteNames = {
+      '.': 'domino_normal',
+      '^': 'domino_turn_up',
+      '>': 'domino_turn_right',
+      'v': 'domino_turn_down',
+      '<': 'domino_turn_left',
+      '+': 'domino_split'
+    };
+    const useAtlas = Boolean(skin.id === 'warm_wood' && atlas && atlas.loaded);
+
     for (let idx = 0; idx < keys.length; idx++) {
-      this.bakeSingle(ctx, idx * this.stride, 0, cellSize, keys[idx], skin);
+      const tp = keys[idx];
+      if (useAtlas && atlas && atlas.has(spriteNames[tp])) {
+        const pad = 5;
+        const inset = Math.max(0.5, cellSize * 0.02);
+        const w = cellSize - inset * 2;
+        atlas.drawSprite(ctx, spriteNames[tp], idx * this.stride + pad + inset - 1, pad + inset - 1, w + 2, w + 3);
+      } else {
+        this.bakeSingle(ctx, idx * this.stride, 0, cellSize, tp, skin);
+      }
     }
     ctx.restore();
   }

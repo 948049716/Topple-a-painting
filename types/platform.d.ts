@@ -52,5 +52,8 @@ export interface IPlatformAdapter {
   submitLeaderboardScore?(kvList: CloudKVItem[]): void;
   getOpenDataCanvas?(): CanvasLike | null;
   postOpenDataMessage?(msg: Record<string, unknown>): void;
+  loadImage?(relPath: string): Promise<CanvasImageSource | null>;
+  getLaunchLevelId?(): number | null;
+  saveCanvasToAlbum?(canvas: CanvasLike): Promise<boolean>;
 }
 

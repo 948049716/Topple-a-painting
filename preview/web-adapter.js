@@ -222,4 +222,46 @@ export class WebPreviewAdapter {
   postOpenDataMessage(_msg) {
     // no-op in browser preview
   }
+
+  /**
+   * @param {string} relPath
+   * @returns {Promise<CanvasImageSource | null>}
+   */
+  loadImage(relPath) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = this.baseUrl + relPath;
+    });
+  }
+
+  /** @returns {number | null} */
+  getLaunchLevelId() {
+    try {
+      const q = new URLSearchParams(window.location.search).get('level');
+      const n = q ? Number(q) : NaN;
+      return Number.isInteger(n) && n >= 1 ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * @param {CanvasLike} canvas
+   * @returns {Promise<boolean>}
+   */
+  async saveCanvasToAlbum(canvas) {
+    try {
+      const c = /** @type {HTMLCanvasElement} */ (/** @type {unknown} */ (canvas));
+      if (!c.toDataURL) return false;
+      const a = document.createElement('a');
+      a.download = '推倒一幅画_20画全家福.png';
+      a.href = c.toDataURL('image/png');
+      a.click();
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }

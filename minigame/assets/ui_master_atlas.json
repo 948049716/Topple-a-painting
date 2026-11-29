@@ -1,0 +1,510 @@
+{
+  "meta": {
+    "image": "ui_master_spritesheet.png",
+    "width": 1600,
+    "height": 1360,
+    "spriteCount": 61,
+    "styleReference": "design/ui-screens/00_style_reference.jpeg"
+  },
+  "frames": {
+    "sign_hanging_wood": {
+      "x": 24,
+      "y": 16,
+      "w": 330,
+      "h": 174,
+      "category": "chrome"
+    },
+    "awning_strip_red_cream": {
+      "x": 384,
+      "y": 38,
+      "w": 676,
+      "h": 86,
+      "category": "chrome"
+    },
+    "banner_wood_bar": {
+      "x": 1088,
+      "y": 32,
+      "w": 482,
+      "h": 122,
+      "category": "chrome",
+      "nineSlice": [
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    "frame_board_wood": {
+      "x": 20,
+      "y": 224,
+      "w": 252,
+      "h": 254,
+      "category": "frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "frame_modal_wood": {
+      "x": 296,
+      "y": 224,
+      "w": 252,
+      "h": 254,
+      "category": "frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
+    },
+    "card_parchment_panel": {
+      "x": 580,
+      "y": 238,
+      "w": 232,
+      "h": 192,
+      "category": "frame",
+      "nineSlice": [
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    "card_rank_row_normal": {
+      "x": 838,
+      "y": 234,
+      "w": 352,
+      "h": 88,
+      "category": "frame",
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "card_rank_row_me": {
+      "x": 838,
+      "y": 338,
+      "w": 352,
+      "h": 88,
+      "category": "frame",
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "progress_bar_track": {
+      "x": 1216,
+      "y": 244,
+      "w": 352,
+      "h": 50,
+      "category": "bar",
+      "nineSlice": [
+        22,
+        22,
+        22,
+        22
+      ]
+    },
+    "progress_bar_fill": {
+      "x": 1220,
+      "y": 320,
+      "w": 342,
+      "h": 40,
+      "category": "bar",
+      "nineSlice": [
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    "btn_circle_base": {
+      "x": 32,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_help": {
+      "x": 188,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_sound": {
+      "x": 344,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_mute": {
+      "x": 500,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_gear": {
+      "x": 656,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_trophy": {
+      "x": 812,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_palette": {
+      "x": 968,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_back": {
+      "x": 1124,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_close": {
+      "x": 1280,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_share": {
+      "x": 1436,
+      "y": 520,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_pill_wood": {
+      "x": 26,
+      "y": 668,
+      "w": 248,
+      "h": 100,
+      "category": "button",
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_orange": {
+      "x": 294,
+      "y": 668,
+      "w": 248,
+      "h": 100,
+      "category": "button",
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_green": {
+      "x": 562,
+      "y": 668,
+      "w": 248,
+      "h": 100,
+      "category": "button",
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "btn_pill_disabled": {
+      "x": 830,
+      "y": 668,
+      "w": 248,
+      "h": 100,
+      "category": "button",
+      "nineSlice": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    "icon_undo": {
+      "x": 1116,
+      "y": 684,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_bulb": {
+      "x": 1210,
+      "y": 684,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_reset": {
+      "x": 1304,
+      "y": 684,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_play": {
+      "x": 1398,
+      "y": 684,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_star_gold": {
+      "x": 1492,
+      "y": 684,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "badge_red_dot": {
+      "x": 34,
+      "y": 848,
+      "w": 40,
+      "h": 40,
+      "category": "badge"
+    },
+    "medal_rank_1": {
+      "x": 104,
+      "y": 830,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "medal_rank_2": {
+      "x": 200,
+      "y": 830,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "medal_rank_3": {
+      "x": 296,
+      "y": 830,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "toggle_on": {
+      "x": 410,
+      "y": 838,
+      "w": 108,
+      "h": 60,
+      "category": "control"
+    },
+    "toggle_off": {
+      "x": 542,
+      "y": 838,
+      "w": 108,
+      "h": 60,
+      "category": "control"
+    },
+    "badge_cadpa_8plus": {
+      "x": 680,
+      "y": 836,
+      "w": 94,
+      "h": 60,
+      "category": "badge"
+    },
+    "tag_pending_orange": {
+      "x": 790,
+      "y": 840,
+      "w": 130,
+      "h": 54,
+      "category": "badge"
+    },
+    "tag_pending_muted": {
+      "x": 936,
+      "y": 840,
+      "w": 130,
+      "h": 54,
+      "category": "badge"
+    },
+    "card_level_cleared": {
+      "x": 1089,
+      "y": 807,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "card_level_next": {
+      "x": 1255,
+      "y": 807,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "card_level_locked": {
+      "x": 1421,
+      "y": 807,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "domino_normal": {
+      "x": 30,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "domino_turn_up": {
+      "x": 188,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "domino_turn_right": {
+      "x": 346,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "domino_turn_down": {
+      "x": 504,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "domino_turn_left": {
+      "x": 662,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "domino_split": {
+      "x": 820,
+      "y": 1016,
+      "w": 128,
+      "h": 132,
+      "category": "domino"
+    },
+    "token_push_ready": {
+      "x": 998,
+      "y": 1048,
+      "w": 60,
+      "h": 64,
+      "category": "domino"
+    },
+    "token_push_spent": {
+      "x": 1084,
+      "y": 1048,
+      "w": 60,
+      "h": 64,
+      "category": "domino"
+    },
+    "cell_recessed_slot": {
+      "x": 1194,
+      "y": 1016,
+      "w": 128,
+      "h": 128,
+      "category": "domino"
+    },
+    "tile_R": {
+      "x": 28,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_O": {
+      "x": 169,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_Y": {
+      "x": 310,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_G": {
+      "x": 451,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_S": {
+      "x": 592,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_P": {
+      "x": 733,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_C": {
+      "x": 874,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_T": {
+      "x": 1015,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_B": {
+      "x": 1156,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_K": {
+      "x": 1297,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_W": {
+      "x": 1438,
+      "y": 1196,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    }
+  }
+}

@@ -23,6 +23,18 @@ export class WxMiniGameAdapter {
     if (wx.showShareMenu) {
       wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     }
+    if (wx.onShareAppMessage) {
+      wx.onShareAppMessage(() => ({
+        title: '《推倒一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
+        imageUrl: 'assets/share_cover.jpg'
+      }));
+    }
+    if (wx.onShareTimeline) {
+      wx.onShareTimeline(() => ({
+        title: '《推倒一幅画》超解压多米诺连锁像素画',
+        imageUrl: 'assets/share_cover.jpg'
+      }));
+    }
   }
 
   /** @returns {CanvasLike} */
@@ -190,7 +202,11 @@ export class WxMiniGameAdapter {
   /** @param {{ title: string; query?: string; imageUrl?: string }} opts */
   shareMessage(opts) {
     if (wx.shareAppMessage) {
-      wx.shareAppMessage(opts);
+      wx.shareAppMessage({
+        title: opts.title,
+        query: opts.query,
+        imageUrl: opts.imageUrl || 'assets/share_cover.jpg'
+      });
     }
   }
 
@@ -240,5 +256,54 @@ export class WxMiniGameAdapter {
     } catch {
       // ignore sandbox message errors
     }
+  }
+
+  /**
+   * Load local package image via WeChat native wx.createImage().
+   * @param {string} relPath
+   * @returns {Promise<CanvasImageSource | null>}
+   */
+  loadImage(relPath) {
+    return new Promise(resolve => {
+      if (!wx.createImage) return resolve(null);
+      const img = wx.createImage();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = relPath;
+    });
+  }
+
+  /** @returns {number | null} */
+  getLaunchLevelId() {
+    try {
+      if (!wx.getLaunchOptionsSync) return null;
+      const q = wx.getLaunchOptionsSync().query;
+      const n = q && q.level ? Number(q.level) : NaN;
+      return Number.isInteger(n) && n >= 1 ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Export canvas to WeChat photo album.
+   * @param {CanvasLike} canvas
+   * @returns {Promise<boolean>}
+   */
+  saveCanvasToAlbum(canvas) {
+    return new Promise(resolve => {
+      const c = /** @type {WechatMinigame.Canvas} */ (/** @type {unknown} */ (canvas));
+      if (!c.toTempFilePathSync || !wx.saveImageToPhotosAlbum) return resolve(false);
+      try {
+        const filePath = c.toTempFilePathSync({ fileType: 'png', quality: 1 });
+        wx.saveImageToPhotosAlbum({
+          filePath,
+          success: () => resolve(true),
+          fail: () => resolve(false)
+        });
+      } catch {
+        resolve(false);
+      }
+    });
   }
 }

@@ -282,3 +282,18 @@ test('Leaderboard: buildCloudKVData outputs valid WeChat setUserCloudStorage KVD
   assert.equal(typeof wxPayload.wxgame.update_time, 'number');
 });
 
+test('Settings: toggleMute and toggleHaptics persist cleanly in SaveManager', () => {
+  const { engine, save, storage } = makeEngine();
+  assert.equal(save.data.settings.muted, false);
+  assert.equal(save.data.settings.haptics, true);
+
+  assert.equal(engine.toggleMute(), true);
+  assert.equal(engine.toggleHaptics(), false);
+
+  const reloaded = new SaveManager(storage);
+  reloaded.load();
+  assert.equal(reloaded.data.settings.muted, true);
+  assert.equal(reloaded.data.settings.haptics, false);
+});
+
+

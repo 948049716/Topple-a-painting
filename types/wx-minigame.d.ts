@@ -77,6 +77,10 @@ declare namespace WechatMinigame {
     createRewardedVideoAd?(opts: { adUnitId: string }): RewardedVideoAd;
     shareAppMessage?(opts: { title: string; query?: string; imageUrl?: string }): void;
     showShareMenu?(opts: { withShareTicket?: boolean; menus?: string[] }): void;
+    onShareAppMessage?(cb: () => { title: string; query?: string; imageUrl?: string }): void;
+    onShareTimeline?(cb: () => { title: string; query?: string; imageUrl?: string }): void;
+    getLaunchOptionsSync?(): { query?: Record<string, string> };
+    saveImageToPhotosAlbum?(opts: { filePath: string; success?: () => void; fail?: (err: unknown) => void }): void;
     reportEvent?(eventId: string, data?: Record<string, string | number | boolean>): void;
     setUserCloudStorage?(opts: { KVDataList: KVData[]; success?: () => void; fail?: (err: unknown) => void }): void;
     getOpenDataContext?(): OpenDataContext;

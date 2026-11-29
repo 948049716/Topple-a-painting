@@ -436,6 +436,16 @@ export class GameEngine {
   }
 
   /**
+   * Toggle cascade vibration/haptics setting and persist.
+   * @returns {boolean} new haptics flag
+   */
+  toggleHaptics() {
+    this.save.data.settings.haptics = !this.save.data.settings.haptics;
+    this.save.save();
+    return this.save.data.settings.haptics;
+  }
+
+  /**
    * Check whether a levelId is unlocked for direct selection in the gallery.
    * @param {number} levelId
    * @returns {boolean}

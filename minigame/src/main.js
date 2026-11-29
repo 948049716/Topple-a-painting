@@ -11,6 +11,7 @@ import { GameEngine } from './core/engine.js';
 import { buildCloudKVData, buildLeaderboard } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
+import { UIAtlas } from './renderer/ui-atlas.js';
 
 /** @typedef {import('../../types/domain.d.ts').Dir} Dir */
 /** @typedef {import('../../types/domain.d.ts').LevelDef} LevelDef */
@@ -23,8 +24,11 @@ import { CanvasRenderer } from './renderer/canvas-renderer.js';
  * @param {IPlatformAdapter} platform
  */
 export async function bootstrap(platform) {
-  /** @type {LevelDef[]} */
-  const levelDefs = await platform.loadJson('levels/levels_001_020.json');
+  const atlas = new UIAtlas(platform);
+  const [levelDefs] = await Promise.all([
+    /** @type {Promise<LevelDef[]>} */ (platform.loadJson('levels/levels_001_020.json')),
+    atlas.load()
+  ]);
 
   const save = new SaveManager(platform);
   save.load();
@@ -35,7 +39,18 @@ export async function bootstrap(platform) {
   sound.haptics = save.data.settings.haptics;
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
 
-  const renderer = new CanvasRenderer(platform, engine);
+  const renderer = new CanvasRenderer(platform, engine, atlas);
+
+  const launchLevel = platform.getLaunchLevelId ? platform.getLaunchLevelId() : null;
+  if (
+    launchLevel !== null &&
+    launchLevel >= 1 &&
+    launchLevel <= levelDefs.length &&
+    engine.isLevelUnlocked(launchLevel)
+  ) {
+    engine.loadLevelById(launchLevel, false);
+    renderer.screen = 'play';
+  }
 
   if (save.countCleared() > 0 && platform.submitLeaderboardScore) {
     platform.submitLeaderboardScore(buildCloudKVData(save));
@@ -179,7 +194,10 @@ export async function bootstrap(platform) {
    * @param {any} payload
    */
   function handleUIButton(id, payload) {
-    if (id === 'close_overlay') {
+    if (id === 'skip_splash') {
+      renderer.screen = 'select';
+      sound.playUndo();
+    } else if (id === 'close_overlay') {
       renderer.overlay = 'none';
       sound.playUndo();
     } else if (id === 'back_select' || id === 'open_gallery') {
@@ -206,6 +224,10 @@ export async function bootstrap(platform) {
     } else if (id === 'toggle_mute') {
       sound.muted = engine.toggleMute();
       if (!sound.muted) sound.playClack(2, 1);
+    } else if (id === 'toggle_haptics') {
+      sound.haptics = engine.toggleHaptics();
+      if (sound.haptics) platform.vibrateShort('light');
+      renderer.showToast(sound.haptics ? '已开启连锁轻震动' : '已关闭震动反馈', currentNowMs);
     } else if (id === 'undo') {
       engine.undo();
     } else if (id === 'reset') {
@@ -258,6 +280,23 @@ export async function bootstrap(platform) {
       void triggerRewardedAction('A3', () => {
         engine.startSkinTrial(payload);
       });
+    } else if (id === 'share_win') {
+      const def = engine.currentLevel().def;
+      platform.shareMessage({
+        title: `我用 ${engine.used} 推倒了《${def.name}》，最高连锁 ×${engine.bestChainInLevel}！来试试你能不能推倒？`,
+        query: `level=${def.levelId}`
+      });
+      platform.reportEvent('share_event', { scene: 'win', level_id: def.levelId });
+      renderer.showToast('已呼出战绩分享', currentNowMs);
+    } else if (id === 'save_collage') {
+      const exportCanvas = renderer.renderCollageExportCanvas();
+      if (platform.saveCanvasToAlbum) {
+        void platform.saveCanvasToAlbum(exportCanvas).then(ok => {
+          renderer.showToast(ok ? '已保存 20 画全家福海报' : '保存失败，请检查相册权限', currentNowMs);
+        });
+      } else {
+        renderer.showToast('当前环境不支持保存相册', currentNowMs);
+      }
     } else if (id === 'share_collage') {
       const gold = save.countGoldFrames();
       platform.shareMessage({
@@ -368,5 +407,5 @@ export async function bootstrap(platform) {
 
   renderer.render(0, 1 / 60);
   platform.requestAnimationFrame(frame);
-  return { engine, save, sound, renderer };
+  return { engine, save, sound, renderer, atlas };
 }
