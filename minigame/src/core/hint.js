@@ -47,6 +47,9 @@ export function evaluateHint(level, currentFallen, usedPushes, hintsLeft) {
   if (!sameBytes(expected, currentFallen)) {
     return { ok: false, reason: 'OFF_PATH' };
   }
-  const [y, x, dir] = sol[usedPushes];
+  const [y, x, rawDir] = sol[usedPushes];
+  const tp = level.types[y * level.W + x];
+  /** @type {Dir} */
+  const dir = (tp && tp !== '.' && tp !== '+') ? tp : rawDir;
   return { ok: true, y, x, dir };
 }

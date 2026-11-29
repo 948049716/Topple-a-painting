@@ -1809,11 +1809,15 @@ export class CanvasRenderer {
     }
     if (!target) return;
 
+    const tp = snap.level.types[target.y * snap.level.W + target.x];
+    /** @type {Dir} */
+    const guideDir = (tp && tp !== '.' && tp !== '+') ? tp : target.dir;
+
     const { gridX, gridY, cellSize, gap } = this.board;
     const step = cellSize + gap;
     const cx = gridX + target.x * step + cellSize / 2;
     const cy = gridY + target.y * step + cellSize / 2;
-    const [dy, dx] = DV[target.dir];
+    const [dy, dx] = DV[guideDir];
     const phase = (nowMs % 1200) / 1200;
     const moveT = phase < 0.7 ? phase / 0.7 : 1;
     const alpha = phase < 0.8 ? 1 : 1 - (phase - 0.8) / 0.2;

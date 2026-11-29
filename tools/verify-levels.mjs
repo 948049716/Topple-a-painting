@@ -110,7 +110,22 @@ for (let idx = 0; idx < levels.length; idx++) {
   }
   let fallen = new Uint8Array(lv.W * lv.H);
   const sizes = [];
-  for (const [y, x, dir] of def.sol) {
+  for (let stepIdx = 0; stepIdx < def.sol.length; stepIdx++) {
+    const [y, x, dir] = def.sol[stepIdx];
+    if (y < 0 || x < 0 || y >= lv.H || x >= lv.W) {
+      throw new Error(`Lv.${def.levelId} sol[${stepIdx}] out of bounds: (${y},${x})`);
+    }
+    const cellIdx = y * lv.W + x;
+    if (!lv.present[cellIdx] || fallen[cellIdx]) {
+      throw new Error(`Lv.${def.levelId} sol[${stepIdx}] targets empty or already-fallen cell (${y},${x})`);
+    }
+    if (!DIRS.includes(dir)) {
+      throw new Error(`Lv.${def.levelId} sol[${stepIdx}] has invalid dir "${dir}"`);
+    }
+    const tp = lv.types[cellIdx];
+    if (tp && tp !== '.' && tp !== '+' && dir !== tp) {
+      throw new Error(`Lv.${def.levelId} sol[${stepIdx}] dir "${dir}" mismatches turn domino "${tp}" at (${y},${x})`);
+    }
     const r = simulatePush(lv.H, lv.W, lv.present, lv.types, fallen, y, x, dir);
     fallen = r.nextFallen;
     sizes.push(r.events.length);

@@ -12,6 +12,7 @@ import {
   SAVE_KEY_MAIN
 } from '../minigame/src/core/constants.js';
 import { GameEngine } from '../minigame/src/core/engine.js';
+import { evaluateHint } from '../minigame/src/core/hint.js';
 import { buildCloudKVData, buildLeaderboard, computeProgressScore } from '../minigame/src/core/leaderboard.js';
 import { SaveManager } from '../minigame/src/core/save.js';
 import { compileLevel, countStanding, simulatePush } from '../minigame/src/core/simulator.js';
@@ -582,6 +583,54 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     globalThis.requestAnimationFrame = prevRaf;
   }
 });
+
+test('Hint: turn domino hint direction always matches the arrow tile direction across all 20 levels and mismatched sol entries', () => {
+  const { engine } = makeEngine();
+
+  // 1) Every level's sol & live hint must match turn domino fixed arrow directions
+  for (const def of LEVELS) {
+    assert.equal(engine.loadLevelById(def.levelId, false), true);
+    const lv = engine.currentLevel();
+    for (let step = 0; step < def.sol.length; step++) {
+      const [y, x, dir] = def.sol[step];
+      const cellIdx = y * lv.W + x;
+      const tp = lv.types[cellIdx];
+      if (tp && tp !== '.' && tp !== '+') {
+        assert.equal(dir, tp, `Lv.${def.levelId} sol[${step}] dir must match turn domino "${tp}"`);
+      }
+      assert.equal(engine.requestHint(), 'SHOWN');
+      assert.deepEqual(engine.activeHint, { y, x, dir });
+      assert.equal(engine.pushCell(cellIdx, dir), true);
+      engine.completeCascade();
+    }
+  }
+
+  // Explicitly verify the two previously mismatched levels (Lv.5 & Lv.13)
+  engine.loadLevelById(5, false);
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.deepEqual(engine.activeHint, { y: 2, x: 2, dir: '^' });
+
+  engine.loadLevelById(13, false);
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.deepEqual(engine.activeHint, { y: 4, x: 8, dir: '<' });
+
+  // 2) Defensive check: evaluateHint resolves to turn domino arrow even if raw sol has a mismatched dir
+  const synthetic = compileLevel({
+    schemaVersion: 1,
+    levelId: 100,
+    tier: '易',
+    name: '转向提示校验',
+    theme: '符号',
+    emoji: '🧪',
+    limit: 1,
+    art: ['RRR', 'RRR', 'RRR'],
+    types: ['...', '.^.', '...'],
+    sol: [[1, 1, '>']]
+  });
+  const hint = evaluateHint(synthetic, new Uint8Array(9), 0, 3);
+  assert.deepEqual(hint, { ok: true, y: 1, x: 1, dir: '^' });
+});
+
 
 
 
