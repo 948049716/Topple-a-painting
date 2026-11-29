@@ -59,6 +59,11 @@ export interface LevelProgressRecord {
 
 export type SkinUnlockType = 'default' | 'free_gift' | 'checkin' | 'invite';
 
+export interface UserProfile {
+  nickname: string;
+  avatarUrl: string;
+}
+
 export interface PlayerSaveV1 {
   version: 1;
   updatedAt: number;
@@ -71,6 +76,9 @@ export interface PlayerSaveV1 {
   skinTrial: { skinId: string; remainingLevels: number } | null;
   skinCheckInDates: string[];
   invitedFriendCount: number;
+  redeemedCodes: string[];
+  profile: UserProfile;
+  cloudOpenId: string;
   settings: { muted: boolean; bgmEnabled: boolean; haptics: boolean };
   ftueCompleted: boolean;
 }
@@ -144,7 +152,8 @@ export type GameDomainEvent =
   | { type: 'LEVEL_WON'; levelId: number; pushesUsed: number; bestChain: number; isPerfect: boolean; newlyUnlockedSkins: string[]; isAllCleared: boolean }
   | { type: 'LEVEL_FAILED'; remainingStanding: number; canWatchAd: boolean }
   | { type: 'SKIN_CHANGED'; skinId: string }
-  | { type: 'SKIN_UNLOCKED'; skinId: string; method: SkinUnlockType }
+  | { type: 'SKIN_UNLOCKED'; skinId: string; method: SkinUnlockType | 'redeem' }
+  | { type: 'PROFILE_UPDATED'; profile: UserProfile }
   | { type: 'TOAST'; message: string };
 
 export type LeaderboardTab = 'progress' | 'chain' | 'friends';
@@ -154,10 +163,28 @@ export interface LeaderboardEntry {
   name: string;
   avatarColor: string;
   avatarLabel: string;
+  avatarUrl?: string;
   clearedCount: number;
   goldFrames: number;
   bestChain: number;
   isMe?: boolean;
   rank: number;
+}
+
+export interface CloudUserRecord {
+  _id?: string;
+  nickname?: string;
+  avatarUrl?: string;
+  highestUnlockedLevel?: number;
+  currentLevelId?: number;
+  clearedLevels?: Record<number, LevelProgressRecord>;
+  globalBestChain?: number;
+  unlockedSkins?: string[];
+  equippedSkinId?: string;
+  skinCheckInDates?: string[];
+  invitedNewUsers?: number;
+  redeemedCodes?: string[];
+  ftueCompleted?: boolean;
+  updatedAt?: number;
 }
 

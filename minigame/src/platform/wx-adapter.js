@@ -24,6 +24,13 @@ export class WxMiniGameAdapter {
     this.feedbackBtn = null;
     this.feedbackKey = '';
     this.feedbackVisible = false;
+    /** @type {WechatMinigame.UserInfoButton | null} */
+    this.userInfoBtn = null;
+    this.userInfoKey = '';
+    this.userInfoVisible = false;
+    /** @type {((p: { nickname: string; avatarUrl: string }) => void) | null} */
+    this.userInfoCb = null;
+    this.cloudInited = false;
     // CRITICAL (WeChat Mini-Game iOS/Android):
     // The VERY FIRST wx.createCanvas() call MUST happen synchronously at boot and be cached
     // as the sole on-screen canvas. Every subsequent wx.createCanvas() call returns an offscreen canvas.
@@ -613,6 +620,290 @@ export class WxMiniGameAdapter {
       lastKey = lv;
       const n = Number(lv);
       if (Number.isInteger(n) && n >= 1) cb(n);
+    });
+  }
+
+  /**
+   * Initialize WeChat CloudBase (`wx.cloud.init`).
+   * @param {string} [envId='']
+   * @returns {boolean}
+   */
+  initCloud(envId = '') {
+    if (this.cloudInited) return true;
+    if (!wx.cloud || typeof wx.cloud.init !== 'function') return false;
+    try {
+      wx.cloud.init(envId ? { env: envId, traceUser: true } : { traceUser: true });
+      this.cloudInited = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Invoke a deployed WeChat Cloud Function (`wx.cloud.callFunction`) with safe timeout & graceful null fallback.
+   * @template [T=Record<string, unknown>]
+   * @param {string} name
+   * @param {Record<string, unknown>} data
+   * @returns {Promise<T | null>}
+   */
+  async callCloudFunction(name, data) {
+    if (!wx.cloud || typeof wx.cloud.callFunction !== 'function') return null;
+    if (!this.cloudInited && !this.initCloud()) return null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timer = null;
+    try {
+      const timeoutPromise = new Promise(resolve => {
+        timer = setTimeout(() => resolve(null), 9000);
+      });
+      const res = await Promise.race([
+        wx.cloud.callFunction({ name, data }),
+        timeoutPromise
+      ]);
+      if (timer !== null) clearTimeout(timer);
+      if (res && typeof res === 'object' && 'result' in res && res.result && typeof res.result === 'object') {
+        return /** @type {T} */ (/** @type {unknown} */ (res.result));
+      }
+      return null;
+    } catch {
+      if (timer !== null) clearTimeout(timer);
+      return null;
+    }
+  }
+
+  /**
+   * Cold-start launch query parameters (`level` & `inviter`).
+   * @returns {{ levelId: number | null; inviterOpenId: string | null }}
+   */
+  getLaunchParams() {
+    try {
+      const q = wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined;
+      const n = q && q.level ? Number(q.level) : NaN;
+      const levelId = Number.isInteger(n) && n >= 1 ? n : null;
+      const inv = q && typeof q.inviter === 'string' ? q.inviter.trim() : '';
+      return { levelId, inviterOpenId: inv || null };
+    } catch {
+      return { levelId: null, inviterOpenId: null };
+    }
+  }
+
+  /**
+   * Hot-start launch query listener (`level` & `inviter`).
+   * @param {(params: { levelId: number | null; inviterOpenId: string | null }) => void} cb
+   */
+  onLaunchParams(cb) {
+    let lastSig = '';
+    try {
+      const p = this.getLaunchParams();
+      lastSig = `${p.levelId || ''}|${p.inviterOpenId || ''}`;
+    } catch {
+      lastSig = '';
+    }
+    wx.onShow(res => {
+      const q = res && res.query ? res.query : undefined;
+      const n = q && q.level ? Number(q.level) : NaN;
+      const levelId = Number.isInteger(n) && n >= 1 ? n : null;
+      const inv = q && typeof q.inviter === 'string' ? q.inviter.trim() : '';
+      const inviterOpenId = inv || null;
+      const sig = `${levelId || ''}|${inviterOpenId || ''}`;
+      if ((!levelId && !inviterOpenId) || sig === lastSig) return;
+      lastSig = sig;
+      cb({ levelId, inviterOpenId });
+    });
+  }
+
+  /**
+   * Keep a transparent native WeChat UserInfoButton aligned over the drawn avatar-auth button.
+   * @param {{ left: number; top: number; width: number; height: number } | null} rect
+   * @param {(profile: { nickname: string; avatarUrl: string }) => void} onProfile
+   */
+  syncUserInfoButton(rect, onProfile) {
+    this.userInfoCb = onProfile;
+    if (!rect) {
+      if (this.userInfoBtn && this.userInfoVisible) {
+        try {
+          this.userInfoBtn.hide();
+        } catch {
+          // ignore
+        }
+        this.userInfoVisible = false;
+      }
+      return;
+    }
+    if (!wx.createUserInfoButton) return;
+    const left = Math.round(rect.left);
+    const top = Math.round(rect.top);
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
+    const key = `${left},${top},${width},${height}`;
+    try {
+      if (!this.userInfoBtn) {
+        this.userInfoBtn = wx.createUserInfoButton({
+          type: 'text',
+          text: '',
+          withCredentials: false,
+          lang: 'zh_CN',
+          style: {
+            left,
+            top,
+            width,
+            height,
+            lineHeight: height,
+            backgroundColor: 'rgba(0,0,0,0)',
+            borderColor: 'rgba(0,0,0,0)',
+            borderWidth: 0,
+            borderRadius: 0,
+            color: 'rgba(0,0,0,0)',
+            textAlign: 'center',
+            fontSize: 12
+          }
+        });
+        this.userInfoBtn.onTap(res => {
+          const info = res && res.userInfo;
+          if (info && this.userInfoCb) {
+            const nickname = typeof info.nickName === 'string' ? info.nickName.trim() : '';
+            const avatarUrl = typeof info.avatarUrl === 'string' ? info.avatarUrl.trim() : '';
+            if (nickname || avatarUrl) {
+              this.userInfoCb({ nickname, avatarUrl });
+            }
+          }
+        });
+        this.userInfoKey = key;
+        this.userInfoVisible = true;
+        this.userInfoBtn.show();
+        return;
+      }
+      if (this.userInfoKey !== key) {
+        const st = this.userInfoBtn.style;
+        st.left = left;
+        st.top = top;
+        st.width = width;
+        st.height = height;
+        st.lineHeight = height;
+        this.userInfoKey = key;
+      }
+      if (!this.userInfoVisible) {
+        this.userInfoBtn.show();
+        this.userInfoVisible = true;
+      }
+    } catch {
+      // ignore native button errors
+    }
+  }
+
+  /**
+   * Fallback profile read when `scope.userInfo` is already authorized on WeChat.
+   * @returns {Promise<{ nickname: string; avatarUrl: string } | null>}
+   */
+  requestUserProfile() {
+    return new Promise(resolve => {
+      if (!wx.getSetting || !wx.getUserInfo) return resolve(null);
+      try {
+        wx.getSetting({
+          success: res => {
+            const granted = Boolean(res && res.authSetting && res.authSetting['scope.userInfo']);
+            if (!granted || !wx.getUserInfo) return resolve(null);
+            wx.getUserInfo({
+              lang: 'zh_CN',
+              success: u => {
+                const info = u && u.userInfo;
+                if (info && (info.nickName || info.avatarUrl)) {
+                  resolve({
+                    nickname: String(info.nickName || '').trim(),
+                    avatarUrl: String(info.avatarUrl || '').trim()
+                  });
+                } else {
+                  resolve(null);
+                }
+              },
+              fail: () => resolve(null)
+            });
+          },
+          fail: () => resolve(null)
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  /**
+   * Native WeChat text input prompt for redeem codes.
+   * Uses `wx.showModal({ editable: true })` and gracefully falls back to `wx.showKeyboard`.
+   * @param {{ title: string; placeholder?: string; confirmText?: string }} opts
+   * @returns {Promise<string | null>}
+   */
+  promptTextInput(opts) {
+    /** @returns {Promise<string | null>} */
+    const promptWithKeyboard = () => new Promise(resolve => {
+      if (!wx.showKeyboard || !wx.onKeyboardConfirm) return resolve(null);
+      let settled = false;
+      /** @param {{ value: string }} res */
+      const onConfirm = res => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const v = res && typeof res.value === 'string' ? res.value.trim() : '';
+        resolve(v || null);
+      };
+      const onComplete = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(null);
+      };
+      const cleanup = () => {
+        try {
+          if (wx.offKeyboardConfirm) wx.offKeyboardConfirm(onConfirm);
+          if (wx.offKeyboardComplete) wx.offKeyboardComplete(onComplete);
+          if (wx.hideKeyboard) wx.hideKeyboard();
+        } catch {
+          // ignore
+        }
+      };
+      try {
+        wx.onKeyboardConfirm(onConfirm);
+        if (wx.onKeyboardComplete) wx.onKeyboardComplete(onComplete);
+        wx.showKeyboard({
+          defaultValue: '',
+          maxLength: 32,
+          multiple: false,
+          confirmHold: false,
+          confirmType: 'done'
+        });
+      } catch {
+        cleanup();
+        resolve(null);
+      }
+    });
+
+    if (!wx.showModal) return promptWithKeyboard();
+
+    return new Promise(resolve => {
+      try {
+        if (!wx.showModal) return resolve(null);
+        wx.showModal({
+          title: opts.title,
+          content: '',
+          editable: true,
+          placeholderText: opts.placeholder || '请输入兑换码',
+          confirmText: opts.confirmText || '立即兑换',
+          cancelText: '取消',
+          success: res => {
+            if (!res || !res.confirm) return resolve(null);
+            if (typeof res.content === 'string') {
+              return resolve(res.content.trim());
+            }
+            // Older WeChat client ignored editable:true -> fall back to keyboard input
+            promptWithKeyboard().then(resolve);
+          },
+          fail: () => {
+            promptWithKeyboard().then(resolve);
+          }
+        });
+      } catch {
+        promptWithKeyboard().then(resolve);
+      }
     });
   }
 }

@@ -287,9 +287,12 @@ export class WebPreviewAdapter {
   loadImage(relPath) {
     return new Promise(resolve => {
       const img = new Image();
+      if (/^https?:\/\//i.test(relPath)) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = this.baseUrl + relPath;
+      img.src = /^https?:\/\//i.test(relPath) ? relPath : (this.baseUrl + relPath);
     });
   }
 
@@ -320,6 +323,27 @@ export class WebPreviewAdapter {
     } catch {
       return null;
     }
+  }
+
+  /** @returns {{ levelId: number | null; inviterOpenId: string | null }} */
+  getLaunchParams() {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const lv = sp.get('level');
+      const n = lv ? Number(lv) : NaN;
+      const inv = (sp.get('inviter') || '').trim();
+      return {
+        levelId: Number.isInteger(n) && n >= 1 ? n : null,
+        inviterOpenId: inv || null
+      };
+    } catch {
+      return { levelId: null, inviterOpenId: null };
+    }
+  }
+
+  /** @param {(params: { levelId: number | null; inviterOpenId: string | null }) => void} _cb */
+  onLaunchParams(_cb) {
+    // Browser preview has no hot-start share entry.
   }
 
   /**
@@ -358,5 +382,31 @@ export class WebPreviewAdapter {
   /** @param {(levelId: number) => void} _cb */
   onLaunchQuery(_cb) {
     // Browser preview has no hot-start share entry.
+  }
+
+  /** @returns {Promise<{ nickname: string; avatarUrl: string } | null>} */
+  async requestUserProfile() {
+    try {
+      const val = window.prompt('请输入画师昵称（浏览器预览模拟微信授权）', '云端画师');
+      if (val === null) return null;
+      const nick = val.trim().slice(0, 20);
+      return nick ? { nickname: nick, avatarUrl: '' } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * @param {{ title: string; placeholder?: string; confirmText?: string }} opts
+   * @returns {Promise<string | null>}
+   */
+  async promptTextInput(opts) {
+    try {
+      const val = window.prompt(`${opts.title}${opts.placeholder ? `\n${opts.placeholder}` : ''}`, '');
+      if (val === null) return null;
+      return val.trim();
+    } catch {
+      return null;
+    }
   }
 }

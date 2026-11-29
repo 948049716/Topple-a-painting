@@ -1,0 +1,21 @@
+{
+  "description": "《推倒一幅画》微信小游戏全量工程（含前端 minigame/ 与云开发 cloudfunctions/）",
+  "appid": "wx923bf8440b65a1af",
+  "projectname": "tui-dao-yi-fu-hua",
+  "miniprogramRoot": "minigame/",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "uglifyFileName": false,
+    "postcss": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "condition": {}
+}

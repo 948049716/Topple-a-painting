@@ -2,11 +2,13 @@
 import {
   AD_BONUS_HINTS,
   AD_PROTECT_MAX_LEVEL,
+  LOCAL_REDEEM_CODES,
   MAX_EXTRA_HINTS_PER_LEVEL,
   MAX_EXTRA_PUSH_PER_LEVEL,
   MAX_HINTS_PER_LEVEL,
   SKIN_TRIAL_LEVELS,
-  SKINS
+  SKINS,
+  getSkinById
 } from './constants.js';
 import { evaluateHint } from './hint.js';
 import { SaveManager, getLocalDateKey } from './save.js';
@@ -18,6 +20,8 @@ import { compileLevel, countStanding, simulatePush } from './simulator.js';
 /** @typedef {import('../../../types/domain.d.ts').HistoryEntry} HistoryEntry */
 /** @typedef {import('../../../types/domain.d.ts').EngineSnapshot} EngineSnapshot */
 /** @typedef {import('../../../types/domain.d.ts').GameDomainEvent} GameDomainEvent */
+/** @typedef {import('../../../types/domain.d.ts').CloudUserRecord} CloudUserRecord */
+/** @typedef {import('../../../types/domain.d.ts').UserProfile} UserProfile */
 
 export class GameEngine {
   /**
@@ -516,6 +520,99 @@ export class GameEngine {
       this.save.save();
     }
     return { unlocked: unlockedNow, count: this.save.data.invitedFriendCount, skinId: skin.id };
+  }
+
+  /**
+   * Redeem a gift/admin test code (e.g. "888168" unlocks all skins).
+   * Works seamlessly offline as fallback and stays consistent with CloudBase `redeemCode`.
+   * @param {string} rawCode
+   * @returns {{ ok: boolean; alreadyRedeemed: boolean; newlyUnlocked: string[]; message: string }}
+   */
+  redeemCode(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) {
+      return { ok: false, alreadyRedeemed: false, newlyUnlocked: [], message: '请输入兑换码' };
+    }
+    const reward = LOCAL_REDEEM_CODES[code];
+    if (!reward) {
+      const msg = '兑换码无效，请检查后重试';
+      this.emit({ type: 'TOAST', message: msg });
+      return { ok: false, alreadyRedeemed: false, newlyUnlocked: [], message: msg };
+    }
+
+    const alreadyRedeemed = this.save.data.redeemedCodes.includes(code);
+    if (!alreadyRedeemed) {
+      this.save.data.redeemedCodes.push(code);
+    }
+
+    /** @type {string[]} */
+    const newlyUnlocked = [];
+    if (reward.type === 'unlock_all_skins') {
+      for (const skin of SKINS) {
+        if (!this.save.isSkinUnlocked(skin.id)) {
+          this.save.data.unlockedSkins.push(skin.id);
+          newlyUnlocked.push(skin.id);
+        }
+      }
+    }
+    this.save.save();
+
+    for (const sid of newlyUnlocked) {
+      this.emit({ type: 'SKIN_UNLOCKED', skinId: sid, method: 'redeem' });
+    }
+    const message = newlyUnlocked.length > 0
+      ? '兑换成功！已解锁全部皮肤，快去皮肤页换上吧'
+      : '兑换成功，全部皮肤均已解锁！';
+    this.emit({ type: 'TOAST', message });
+    return { ok: true, alreadyRedeemed, newlyUnlocked, message };
+  }
+
+  /**
+   * Persist authorized WeChat avatar & nickname locally.
+   * @param {Partial<UserProfile>} profile
+   * @returns {UserProfile}
+   */
+  updateProfile(profile) {
+    const nick = typeof profile.nickname === 'string' ? profile.nickname.replace(/[\r\n\t]/g, ' ').trim().slice(0, 20) : '';
+    const ava = typeof profile.avatarUrl === 'string' ? profile.avatarUrl.trim().slice(0, 512) : '';
+    if (nick) this.save.data.profile.nickname = nick;
+    if (ava) this.save.data.profile.avatarUrl = ava;
+    this.save.save();
+    const next = { ...this.save.data.profile };
+    this.emit({ type: 'PROFILE_UPDATED', profile: next });
+    return next;
+  }
+
+  /**
+   * Merge an authoritative CloudBase user record into local save and notify newly unlocked skins.
+   * @param {CloudUserRecord | null | undefined} cloudUser
+   * @param {string} [openId]
+   * @param {{ silent?: boolean }} [opts]
+   * @returns {{ newlyUnlocked: string[]; changed: boolean }}
+   */
+  applyCloudUser(cloudUser, openId, opts = {}) {
+    const res = this.save.mergeCloudUser(cloudUser, openId, this.levels.length);
+    if (res.changed) {
+      this.save.save();
+    }
+    for (const sid of res.newlyUnlocked) {
+      const skin = getSkinById(sid);
+      const method = skin.unlockType === 'invite'
+        ? 'invite'
+        : (skin.unlockType === 'checkin' ? 'checkin' : (skin.unlockType === 'free_gift' ? 'free_gift' : 'redeem'));
+      this.emit({ type: 'SKIN_UNLOCKED', skinId: sid, method });
+    }
+    if (res.newlyUnlocked.length > 0 && !opts.silent) {
+      if (res.newlyUnlocked.includes('bamboo_panda') && res.newlyUnlocked.length === 1) {
+        this.emit({ type: 'TOAST', message: '新好友已加入！解锁「翠竹熊猫院」皮肤' });
+      } else if (res.newlyUnlocked.length >= 2) {
+        this.emit({ type: 'TOAST', message: '云端已同步，解锁多套限定皮肤！' });
+      } else {
+        const s = getSkinById(res.newlyUnlocked[0]);
+        this.emit({ type: 'TOAST', message: `云端同步成功！已解锁「${s.name}」` });
+      }
+    }
+    return res;
   }
 
   /**

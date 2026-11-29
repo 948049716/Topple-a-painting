@@ -449,8 +449,44 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     return rafQueue.length;
   };
 
+  let userInfoBtnShows = 0;
+  let userInfoBtnHides = 0;
+  /** @type {((res: any) => void) | null} */
+  let userInfoTapCb = null;
+  let cloudInitCalls = 0;
+
   // Strict WeChat Mini-Game wx mock: NO createOffscreenCanvas, AudioNode.connect() returns undefined
   globalThis.wx = {
+    cloud: {
+      init() { cloudInitCalls++; },
+      async callFunction({ data }) {
+        if (data && data.action === 'login') {
+          return {
+            result: {
+              ok: true,
+              openId: 'wx_smoke_openid',
+              serverDateKey: '2026-11-29',
+              user: { _id: 'wx_smoke_openid', unlockedSkins: ['warm_wood'], invitedNewUsers: 0 }
+            }
+          };
+        }
+        return { result: { ok: true, openId: 'wx_smoke_openid', serverDateKey: '2026-11-29', user: { _id: 'wx_smoke_openid' } } };
+      }
+    },
+    createUserInfoButton(opts) {
+      return {
+        style: { ...opts.style },
+        show() { userInfoBtnShows++; },
+        hide() { userInfoBtnHides++; },
+        destroy() {},
+        onTap(cb) { userInfoTapCb = cb; }
+      };
+    },
+    showModal(opts) {
+      if (opts && opts.editable && opts.success) {
+        opts.success({ confirm: true, cancel: false, content: '888168' });
+      }
+    },
     createCanvas() {
       canvasCreateCalls++;
       const isMain = canvasCreateCalls === 1;
@@ -552,6 +588,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const adapter = new WxMiniGameAdapter();
     assert.equal(canvasCreateCalls, 1, 'First wx.createCanvas() must run synchronously in constructor');
     const app = await bootstrap(adapter);
+    assert.equal(cloudInitCalls, 1, 'wx.cloud.init must run at boot when available');
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', 'assets', 'game_font.ttf')), 'Subset rounded font must exist in minigame/assets/');
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
@@ -571,7 +608,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     showCbs.forEach(fn => fn());
     assert.equal(bgmCtx.paused, false, 'BGM must resume on wx.onShow');
 
-    // Simulate iOS rAF passing undefined timestamp across all screens
+    // Simulate iOS rAF passing undefined timestamp across all screens + native UserInfoButton lifecycle
     const rafCb = rafQueue.shift();
     assert.ok(rafCb);
     app.renderer.screen = 'select';
@@ -583,7 +620,31 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.overlay = 'skins';
     app.renderer.render(140, 0.016);
     app.renderer.overlay = 'info';
-    app.renderer.render(160, 0.016);
+    const rafInfo = rafQueue.shift();
+    assert.ok(rafInfo);
+    rafInfo(undefined);
+    assert.ok(app.renderer.userInfoRect, 'Settings modal must anchor native UserInfoButton');
+    assert.ok(userInfoBtnShows >= 1, 'Native UserInfoButton must show when Settings opens');
+
+    // Simulate user tapping transparent UserInfoButton -> updates profile & draws circular avatar cleanly
+    assert.ok(userInfoTapCb);
+    userInfoTapCb({ userInfo: { nickName: '微信画师', avatarUrl: 'https://thirdwx.qlogo.cn/test.png' } });
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(app.save.data.profile.nickname, '微信画师');
+    app.renderer.render(165, 0.016);
+    app.renderer.overlay = 'leaderboard';
+    app.renderer.render(168, 0.016);
+
+    // Closing settings hides native UserInfoButton
+    app.renderer.overlay = 'none';
+    const rafClose = rafQueue.shift();
+    assert.ok(rafClose);
+    rafClose(undefined);
+    assert.ok(userInfoBtnHides >= 1, 'Native UserInfoButton must hide when Settings closes');
+
+    // Verify native editable showModal prompt returns admin test code 888168
+    const prompted = await adapter.promptTextInput({ title: '礼包兑换码', placeholder: '请输入兑换码' });
+    assert.equal(prompted, '888168');
 
     // Verify AI domino emblems, gallery gold frame, and all 16 redesigned skin sprites exist in the loaded atlas
     for (const sp of [

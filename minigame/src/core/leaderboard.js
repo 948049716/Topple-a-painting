@@ -60,53 +60,98 @@ export function buildCloudKVData(save) {
 }
 
 /**
- * Compute ranked leaderboard entries merging player's live stats with benchmarks.
+ * Compute ranked leaderboard entries.
+ * Uses real CloudBase global rankings when available, and gracefully falls back to
+ * local master benchmarks when offline or before CloudBase deployment.
  * @param {SaveManager} save
  * @param {Exclude<LeaderboardTab, 'friends'>} tab
- * @returns {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry; nextTargetHint: string }}
+ * @param {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry | null } | null} [cloudData]
+ * @returns {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry; nextTargetHint: string; isCloud: boolean }}
  */
-export function buildLeaderboard(save, tab) {
+export function buildLeaderboard(save, tab, cloudData = null) {
+  const nick = (save.data.profile && save.data.profile.nickname) || '我（当前画师）';
+  const avatarUrl = (save.data.profile && save.data.profile.avatarUrl) || '';
   const meBase = {
-    id: 'me',
-    name: '我（当前画师）',
+    id: save.data.cloudOpenId || 'me',
+    name: nick,
     avatarColor: '#e67e22',
-    avatarLabel: '我',
+    avatarLabel: nick.slice(0, 1) || '我',
+    avatarUrl,
     clearedCount: save.countCleared(),
     goldFrames: save.countGoldFrames(),
     bestChain: save.data.globalBestChain,
     isMe: true
   };
 
-  const combined = [...MASTER_BENCHMARKS.map(b => ({ ...b, isMe: false })), meBase];
-
-  combined.sort((a, b) => {
-    if (tab === 'chain') {
-      if (b.bestChain !== a.bestChain) return b.bestChain - a.bestChain;
-      if (b.clearedCount !== a.clearedCount) return b.clearedCount - a.clearedCount;
-      if (b.goldFrames !== a.goldFrames) return b.goldFrames - a.goldFrames;
-    } else {
-      if (b.clearedCount !== a.clearedCount) return b.clearedCount - a.clearedCount;
-      if (b.goldFrames !== a.goldFrames) return b.goldFrames - a.goldFrames;
-      if (b.bestChain !== a.bestChain) return b.bestChain - a.bestChain;
-    }
-    // Tie-breaker: favor the player so matching a milestone feels rewarding
-    if (a.isMe && !b.isMe) return -1;
-    if (b.isMe && !a.isMe) return 1;
-    return a.id.localeCompare(b.id);
-  });
-
   /** @type {LeaderboardEntry[]} */
-  const entries = combined.map((item, idx) => ({
-    ...item,
-    rank: idx + 1
-  }));
+  let entries;
+  /** @type {LeaderboardEntry} */
+  let myEntry;
+  let isCloud = false;
 
-  const myIndex = entries.findIndex(e => e.isMe);
-  const myEntry = entries[myIndex];
+  if (cloudData && Array.isArray(cloudData.entries) && cloudData.entries.length > 0) {
+    isCloud = true;
+    entries = cloudData.entries.map(e => {
+      if (!e.isMe) return e;
+      return {
+        ...e,
+        name: nick,
+        avatarLabel: nick.slice(0, 1) || e.avatarLabel,
+        avatarUrl: avatarUrl || e.avatarUrl || '',
+        clearedCount: Math.max(e.clearedCount, meBase.clearedCount),
+        goldFrames: Math.max(e.goldFrames, meBase.goldFrames),
+        bestChain: Math.max(e.bestChain, meBase.bestChain)
+      };
+    });
+    const foundMe = entries.find(e => e.isMe);
+    if (foundMe) {
+      myEntry = foundMe;
+    } else if (cloudData.myEntry) {
+      myEntry = {
+        ...cloudData.myEntry,
+        name: nick,
+        avatarLabel: nick.slice(0, 1) || '我',
+        avatarUrl: avatarUrl || cloudData.myEntry.avatarUrl || '',
+        clearedCount: Math.max(cloudData.myEntry.clearedCount, meBase.clearedCount),
+        goldFrames: Math.max(cloudData.myEntry.goldFrames, meBase.goldFrames),
+        bestChain: Math.max(cloudData.myEntry.bestChain, meBase.bestChain),
+        isMe: true
+      };
+    } else {
+      myEntry = { ...meBase, rank: entries.length + 1 };
+    }
+  } else {
+    const combined = [...MASTER_BENCHMARKS.map(b => ({ ...b, isMe: false })), meBase];
 
+    combined.sort((a, b) => {
+      if (tab === 'chain') {
+        if (b.bestChain !== a.bestChain) return b.bestChain - a.bestChain;
+        if (b.clearedCount !== a.clearedCount) return b.clearedCount - a.clearedCount;
+        if (b.goldFrames !== a.goldFrames) return b.goldFrames - a.goldFrames;
+      } else {
+        if (b.clearedCount !== a.clearedCount) return b.clearedCount - a.clearedCount;
+        if (b.goldFrames !== a.goldFrames) return b.goldFrames - a.goldFrames;
+        if (b.bestChain !== a.bestChain) return b.bestChain - a.bestChain;
+      }
+      // Tie-breaker: favor the player so matching a milestone feels rewarding
+      if (a.isMe && !b.isMe) return -1;
+      if (b.isMe && !a.isMe) return 1;
+      return a.id.localeCompare(b.id);
+    });
+
+    entries = combined.map((item, idx) => ({
+      ...item,
+      rank: idx + 1
+    }));
+
+    const myIndex = entries.findIndex(e => e.isMe);
+    myEntry = entries[myIndex];
+  }
+
+  const myIdxInList = entries.findIndex(e => e.isMe);
   let nextTargetHint = '已登顶榜首，全服最强画师！';
-  if (myIndex > 0) {
-    const above = entries[myIndex - 1];
+  if (myIdxInList > 0) {
+    const above = entries[myIdxInList - 1];
     if (tab === 'chain') {
       const diff = Math.max(1, above.bestChain - myEntry.bestChain);
       nextTargetHint = `单推再多连 ${diff} 块即可超越「${above.name}」`;
@@ -119,7 +164,16 @@ export function buildLeaderboard(save, tab) {
         nextTargetHint = `再收集 ${diffGold} 枚完美金框即可超越「${above.name}」`;
       }
     }
+  } else if (myIdxInList < 0 && entries.length > 0) {
+    const tail = entries[entries.length - 1];
+    if (tab === 'chain') {
+      const diff = Math.max(1, tail.bestChain - myEntry.bestChain);
+      nextTargetHint = `单推再多连 ${diff} 块即可冲进全服前 ${entries.length} 名`;
+    } else {
+      const diffLevels = Math.max(1, tail.clearedCount - myEntry.clearedCount);
+      nextTargetHint = `再通关 ${diffLevels} 关即可冲进全服前 ${entries.length} 名`;
+    }
   }
 
-  return { entries, myEntry, nextTargetHint };
+  return { entries, myEntry, nextTargetHint, isCloud };
 }

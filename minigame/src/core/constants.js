@@ -17,6 +17,23 @@ export const LEVEL_PACK_FILES = [
 /** Paintings per graduation collage milestone poster (docs/02 §7.2: every 20 levels). */
 export const COLLAGE_MILESTONE_STEP = 20;
 
+/**
+ * WeChat CloudBase environment ID.
+ * Leave empty `''` to automatically use the Mini-Game's default CloudBase environment;
+ * if you have multiple CloudBase environments, fill in your `cloud1-xxxx` ID here.
+ */
+export const CLOUD_ENV_ID = '';
+export const CLOUD_FUNCTION_NAME = 'gameApi';
+
+/** Local fallback redeem codes (mirrors cloudfunctions/gameApi/core.js BUILTIN_REDEEM_CODES). */
+/** @type {Record<string, { type: 'unlock_all_skins'; rewardDesc: string }>} */
+export const LOCAL_REDEEM_CODES = {
+  '888168': {
+    type: 'unlock_all_skins',
+    rewardDesc: '已解锁全部皮肤'
+  }
+};
+
 /** @type {readonly Dir[]} */
 export const DIRS = ['^', '>', 'v', '<'];
 
@@ -221,7 +238,7 @@ export const SKINS = [
     soundName: '空灵竹韵',
     unlockType: 'invite',
     unlockTarget: 1,
-    unlockDesc: '邀请 1 名好友解锁',
+    unlockDesc: '邀请 1 名新好友解锁',
     bgTop: '#f3faee',
     bgBottom: '#dcecd3',
     frameOuter: '#78b84c',

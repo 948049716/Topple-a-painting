@@ -29,6 +29,7 @@ import { UIAtlas, drawOutlinedText, fontSpec } from './ui-atlas.js';
 /** @typedef {import('../../../types/platform.d.ts').ViewportMetrics} ViewportMetrics */
 /** @typedef {import('../../../types/platform.d.ts').CanvasLike} CanvasLike */
 /** @typedef {import('../core/engine.js').GameEngine} GameEngine */
+/** @typedef {import('../core/cloud-sync.js').CloudSyncService} CloudSyncService */
 
 /**
  * @typedef {{ id: string; x: number; y: number; w: number; h: number; payload?: any; disabled?: boolean }} HitBox
@@ -46,11 +47,14 @@ export class CanvasRenderer {
    * @param {IPlatformAdapter} platform
    * @param {GameEngine} engine
    * @param {UIAtlas} atlas
+   * @param {CloudSyncService | null} [cloudSync=null]
    */
-  constructor(platform, engine, atlas) {
+  constructor(platform, engine, atlas, cloudSync = null) {
     this.platform = platform;
     this.engine = engine;
     this.atlas = atlas;
+    /** @type {CloudSyncService | null} */
+    this.cloudSync = cloudSync;
     this.canvas = platform.createMainCanvas();
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to acquire 2D rendering context');
@@ -146,9 +150,17 @@ export class CanvasRenderer {
     /** Logical rect of the drawn "意见反馈" button while the settings overlay is open (native button anchor). */
     /** @type {{ x: number; y: number; w: number; h: number } | null} */
     this.feedbackRect = null;
+    /** Logical rect of the drawn "授权头像" button while the settings overlay is open (native UserInfoButton anchor). */
+    /** @type {{ x: number; y: number; w: number; h: number } | null} */
+    this.userInfoRect = null;
 
     this.resize(this.vp);
     this.syncLevelVisuals();
+  }
+
+  /** @returns {string | undefined} */
+  getTodayDateKey() {
+    return this.cloudSync ? this.cloudSync.getTodayDateKey() : undefined;
   }
 
   /** @returns {boolean} */
@@ -1263,6 +1275,7 @@ export class CanvasRenderer {
     this.particles.update(dtSec);
     this.hitBoxes = [];
     this.feedbackRect = null;
+    this.userInfoRect = null;
 
     // Smoothly ease displayed painting progress in sync with live falling / undone dominoes
     const progDiff = this.visualFallenCount - this.progressAnimCount;
@@ -2305,7 +2318,7 @@ export class CanvasRenderer {
       'btn_circle_palette',
       'open_skins',
       undefined,
-      this.engine.save.hasSkinRedDot()
+      this.engine.save.hasSkinRedDot(this.getTodayDateKey())
     );
     this.drawWoodCircleBtn(
       ctx,
@@ -2895,7 +2908,7 @@ export class CanvasRenderer {
       'btn_circle_palette',
       'open_skins',
       '皮肤',
-      this.engine.save.hasSkinRedDot()
+      this.engine.save.hasSkinRedDot(this.getTodayDateKey())
     );
     this.drawWoodCircleBtn(
       ctx,
@@ -2914,7 +2927,8 @@ export class CanvasRenderer {
     const totalLevels = this.engine.levels.length;
     const allCleared = cleared >= totalLevels;
     const nextPlayId = Math.min(totalLevels, Math.max(1, this.engine.save.data.highestUnlockedLevel));
-    const rankInfo = buildLeaderboard(this.engine.save, 'progress');
+    const cloudProgress = this.cloudSync ? this.cloudSync.getLeaderboardData('progress') : null;
+    const rankInfo = buildLeaderboard(this.engine.save, 'progress', cloudProgress);
 
     ctx.save();
     ctx.fillStyle = 'rgba(26, 30, 62, 0.52)';
@@ -3338,7 +3352,69 @@ export class CanvasRenderer {
   }
 
   /**
-   * 07 Leaderboard Modal.
+   * Draw a circular painter avatar: clipped real WeChat avatar image when loaded,
+   * or a warm colored initial medallion as immediate fallback.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} r
+   * @param {string | undefined} avatarUrl
+   * @param {string} fallbackColor
+   * @param {string} fallbackLabel
+   */
+  drawCircularAvatar(ctx, cx, cy, r, avatarUrl, fallbackColor, fallbackLabel) {
+    if (r <= 0) return;
+    const img = avatarUrl && this.cloudSync ? this.cloudSync.getAvatarImage(avatarUrl) : null;
+    const imgW = img ? Number(/** @type {any} */ (img).width) : 0;
+    const imgH = img ? Number(/** @type {any} */ (img).height) : 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fallbackColor;
+    ctx.fill();
+
+    if (img && imgW > 0 && imgH > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#fff';
+      ctx.font = fontSpec(Math.max(9, Math.round(r * 0.92)), 'bold');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fallbackLabel || '画', cx, cy + 0.5);
+    }
+
+    ctx.strokeStyle = '#5a351c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Truncate single-line text cleanly with ellipsis if wider than `maxW`.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {string} text
+   * @param {number} maxW
+   * @returns {string}
+   */
+  fitSingleLine(ctx, text, maxW) {
+    if (!text || ctx.measureText(text).width <= maxW) return text;
+    let out = text;
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}…`;
+  }
+
+  /**
+   * 07 Leaderboard Modal (Global CloudBase Progress/Chain + WeChat Friends OpenDataContext).
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
    */
@@ -3346,7 +3422,9 @@ export class CanvasRenderer {
     this.hitBoxes = [];
     const hasFriends = this.hasWeChatFriendsRank();
     const activeTab = (this.rankTab === 'friends' && !hasFriends) ? 'progress' : this.rankTab;
-    const rankData = buildLeaderboard(this.engine.save, activeTab === 'chain' ? 'chain' : 'progress');
+    const rankKey = activeTab === 'chain' ? 'chain' : 'progress';
+    const cloudData = this.cloudSync ? this.cloudSync.getLeaderboardData(rankKey) : null;
+    const rankData = buildLeaderboard(this.engine.save, rankKey, cloudData);
 
     const mx = 14;
     const my = 56;
@@ -3355,7 +3433,9 @@ export class CanvasRenderer {
     const totalLevels = this.engine.levels.length;
     const subtitle = activeTab === 'friends'
       ? '微信好友实时成绩（过关自动同步云端）'
-      : `当前排第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`;
+      : (rankData.isCloud
+        ? `全服实时排行 · 第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`
+        : `当前排第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`);
     this.drawModalBackdrop(ctx, '画师排行榜', subtitle, my, mh);
 
     // Tab strip
@@ -3366,8 +3446,8 @@ export class CanvasRenderer {
     /** @type {{ id: LeaderboardTab; label: string }[]} */
     const tabs = hasFriends
       ? [
-          { id: 'progress', label: '通关榜' },
-          { id: 'chain', label: '连锁榜' },
+          { id: 'progress', label: '全服通关' },
+          { id: 'chain', label: '全服连锁' },
           { id: 'friends', label: '微信好友' }
         ]
       : [
@@ -3452,24 +3532,15 @@ export class CanvasRenderer {
           ctx.fillText(String(entry.rank), rx, rcy + 0.5);
         }
 
-        // Painter avatar medallion
-        ctx.fillStyle = entry.avatarColor;
-        ctx.strokeStyle = '#5a351c';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(listX + 46, rcy, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#fff';
-        ctx.font = fontSpec(11, 'bold');
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(entry.avatarLabel, listX + 46, rcy + 0.5);
+        // Painter circular avatar (real WeChat portrait or colored initial medallion)
+        this.drawCircularAvatar(ctx, listX + 46, rcy, 12, entry.avatarUrl, entry.avatarColor, entry.avatarLabel);
 
         ctx.fillStyle = entry.isMe ? '#b54d05' : '#422714';
         ctx.font = fontSpec(12, '900');
         ctx.textAlign = 'left';
-        ctx.fillText(entry.name, listX + 64, rcy + 0.5);
+        ctx.textBaseline = 'middle';
+        const maxNameW = Math.max(70, rowW - 168);
+        ctx.fillText(this.fitSingleLine(ctx, entry.name, maxNameW), listX + 64, rcy + 0.5);
 
         const rightX = listX + rowW - 10;
         ctx.textAlign = 'right';
@@ -3525,7 +3596,7 @@ export class CanvasRenderer {
     ctx.fillStyle = '#875b34';
     ctx.font = fontSpec(10, 'bold');
     ctx.textAlign = 'left';
-    ctx.fillText(rankData.nextTargetHint, listX + 10, myCardY + 32);
+    ctx.fillText(this.fitSingleLine(ctx, rankData.nextTargetHint, listW - 20), listX + 10, myCardY + 32);
     ctx.restore();
 
     this.drawWoodBtn(ctx, listX, shareY, listW, shareH, '分享我的战绩', 'share_rank', { variant: 'orange', fontSize: 13 });
@@ -3546,7 +3617,7 @@ export class CanvasRenderer {
     const unlockedCount = this.engine.save.data.unlockedSkins.length;
     const activeId = this.engine.save.getActiveSkinId();
     const checkInCount = this.engine.save.getCheckInCount();
-    const checkedToday = this.engine.save.hasCheckedInToday();
+    const checkedToday = this.engine.save.hasCheckedInToday(this.getTodayDateKey());
     const invitedCount = this.engine.save.data.invitedFriendCount;
 
     const mx = 14;
@@ -3621,7 +3692,9 @@ export class CanvasRenderer {
           ? '✓ 默认已拥有'
           : (s.unlockType === 'free_gift'
             ? '✓ 免费福利已领取'
-            : (s.unlockType === 'checkin' ? '✓ 签到满 3 天已解锁' : '✓ 邀请好友已解锁'));
+            : (s.unlockType === 'checkin'
+              ? (checkInCount >= s.unlockTarget ? '✓ 签到满 3 天已解锁' : '✓ 已通过兑换码解锁')
+              : (invitedCount >= s.unlockTarget ? '✓ 邀请新好友已解锁' : '✓ 已通过兑换码解锁')));
         ctx.fillStyle = '#3f8f4d';
         ctx.font = fontSpec(10, 'bold');
         ctx.fillText(doneLabel, infoX, cy + 64);
@@ -3660,7 +3733,7 @@ export class CanvasRenderer {
         const shown = Math.min(s.unlockTarget, invitedCount);
         ctx.fillStyle = '#b86c14';
         ctx.font = fontSpec(10, 'bold');
-        ctx.fillText(`邀请好友 ${shown}/${s.unlockTarget} 解锁`, infoX, cy + 64);
+        ctx.fillText(`邀新友进入 ${shown}/${s.unlockTarget} 解锁`, infoX, cy + 64);
       }
       ctx.restore();
 
@@ -3691,7 +3764,7 @@ export class CanvasRenderer {
           payload: s.id
         });
       } else {
-        this.drawWoodBtn(ctx, bx, by, bw, bh, '邀请好友', 'invite_skin', {
+        this.drawWoodBtn(ctx, bx, by, bw, bh, '邀请新友', 'invite_skin', {
           variant: 'orange',
           fontSize: 11,
           payload: s.id
@@ -3817,24 +3890,89 @@ export class CanvasRenderer {
   }
 
   /**
-   * 10 Settings & Compliance Info Modal (Audio toggle, Haptics toggle, CADPA 8+ & Health Advice).
+   * 10 Settings & Compliance Info Modal:
+   * - WeChat Profile & CloudBase sync row (avatar + nickname + transparent native UserInfoButton anchor)
+   * - BGM / SFX / Haptics toggles
+   * - Gift Redeem Code row (supports admin code 888168)
+   * - CADPA 8+ & Health Advice card
+   * - Bottom actions (Feedback / Privacy / Confirm)
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
    */
   drawInfoOverlay(ctx, _skin) {
     this.hitBoxes = [];
     const mx = 14;
-    const mh = Math.min(this.logicalH - 96, 500);
-    const my = Math.max(54, Math.round((this.logicalH - mh) * 0.44));
+    const mh = Math.min(this.logicalH - 58, 548);
+    const my = Math.max(28, Math.round((this.logicalH - mh) * 0.48));
     const mw = this.logicalW - 28;
-    this.drawModalBackdrop(ctx, '设置与关于', `${GAME_TITLE} v${GAME_VERSION} · 原创单机休闲益智`, my, mh);
+    const cloudSynced = Boolean(this.cloudSync && this.cloudSync.ready);
+    this.drawModalBackdrop(
+      ctx,
+      '设置与关于',
+      `${GAME_TITLE} v${GAME_VERSION} · ${cloudSynced ? '云端跨设备同步' : '原创休闲益智'}`,
+      my,
+      mh
+    );
 
     const ix = mx + 16;
     const iw = mw - 32;
     const muted = this.engine.save.data.settings.muted;
     const bgmEnabled = this.engine.save.data.settings.bgmEnabled;
     const haptics = this.engine.save.data.settings.haptics;
+    const profile = this.engine.save.data.profile;
+    const hasProfile = Boolean(profile.nickname || profile.avatarUrl);
 
+    // 1) WeChat Profile & Cloud Sync Row
+    const profY = my + 74;
+    const profH = 48;
+    if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_me', ix - 1, profY - 1, iw + 2, profH + 2, 0.35)) {
+      ctx.fillStyle = '#fff0cf';
+      roundRectPath(ctx, ix, profY, iw, profH, 10);
+      ctx.fill();
+    }
+    const displayNick = profile.nickname || '未授权微信画师';
+    this.drawCircularAvatar(
+      ctx,
+      ix + 24,
+      profY + profH / 2,
+      16,
+      profile.avatarUrl,
+      '#e67e22',
+      displayNick.slice(0, 1) || '画'
+    );
+
+    const authBtnW = 72;
+    const authBtnH = 28;
+    const authBtnX = ix + iw - authBtnW - 8;
+    const authBtnY = profY + (profH - authBtnH) / 2;
+
+    ctx.save();
+    ctx.fillStyle = '#422613';
+    ctx.font = fontSpec(12, '900');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const maxNickW = Math.max(80, authBtnX - (ix + 48) - 6);
+    ctx.fillText(this.fitSingleLine(ctx, displayNick, maxNickW), ix + 48, profY + 16);
+
+    const statusDotCol = cloudSynced ? '#43a858' : '#d6932b';
+    ctx.fillStyle = statusDotCol;
+    ctx.beginPath();
+    ctx.arc(ix + 52, profY + 33, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#7c5636';
+    ctx.font = fontSpec(9.5, 'bold');
+    const statusTxt = this.cloudSync ? this.cloudSync.getStatusLabel() : '本地存档模式';
+    ctx.fillText(this.fitSingleLine(ctx, statusTxt, maxNickW - 10), ix + 59, profY + 33.5);
+    ctx.restore();
+
+    this.drawWoodBtn(ctx, authBtnX, authBtnY, authBtnW, authBtnH, hasProfile ? '更新头像' : '授权头像', 'auth_profile', {
+      variant: hasProfile ? 'wood' : 'orange',
+      fontSize: 10.5
+    });
+    this.userInfoRect = { x: authBtnX, y: authBtnY, w: authBtnW, h: authBtnH };
+
+    // 2) Audio & Haptics Toggle Rows
     /**
      * @param {number} ry
      * @param {string} title
@@ -3843,98 +3981,127 @@ export class CanvasRenderer {
      * @param {string} btnId
      */
     const drawToggleRow = (ry, title, sub, isOn, btnId) => {
-      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, 44, 0.35)) {
+      const rh = 38;
+      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, rh + 2, 0.35)) {
         ctx.fillStyle = '#f3e4c9';
-        roundRectPath(ctx, ix, ry, iw, 42, 10);
+        roundRectPath(ctx, ix, ry, iw, rh, 10);
         ctx.fill();
       }
       ctx.save();
       ctx.fillStyle = '#422613';
-      ctx.font = fontSpec(12, '900');
+      ctx.font = fontSpec(11.5, '900');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(title, ix + 11, ry + 14.5);
+      ctx.fillText(title, ix + 11, ry + 13);
       ctx.fillStyle = '#855c39';
-      ctx.font = fontSpec(9.5, 'bold');
-      ctx.fillText(sub, ix + 11, ry + 30);
+      ctx.font = fontSpec(9, 'bold');
+      ctx.fillText(sub, ix + 11, ry + 27.5);
       ctx.restore();
 
-      const tw = 46;
-      const th = 25;
+      const tw = 44;
+      const th = 23;
       const tx = ix + iw - tw - 10;
-      const ty = ry + 8.5;
+      const ty = ry + (rh - th) / 2;
       const sp = isOn ? 'toggle_on' : 'toggle_off';
       if (!this.atlas.drawSprite(ctx, sp, tx - 2, ty - 2, tw + 4, th + 4)) {
         ctx.fillStyle = isOn ? '#5ab868' : '#a8927a';
-        roundRectPath(ctx, tx, ty, tw, th, 13);
+        roundRectPath(ctx, tx, ty, tw, th, 12);
         ctx.fill();
       }
-      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: 42 });
+      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: rh });
     };
 
     drawToggleRow(
-      my + 76,
+      my + 128,
       '午后画室背景音乐',
-      muted ? '总音效已静音 · 点击可恢复音乐' : '木吉他与钢琴实录风配乐，98 秒舒缓循环',
+      muted ? '总音效已静音 · 点击可恢复音乐' : '木吉他与钢琴实录风配乐，舒缓循环',
       bgmEnabled && !muted,
       'toggle_bgm'
     );
-    drawToggleRow(my + 124, '日系治愈风铃与卡林巴音效', '开启后奏响 G 调治愈木琴、风铃与水滴音效', !muted, 'toggle_mute');
-    drawToggleRow(my + 172, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
+    drawToggleRow(my + 171, '治愈风铃与卡林巴音效', '开启后奏响 G 调木琴、风铃与水滴音效', !muted, 'toggle_mute');
+    drawToggleRow(my + 214, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
 
-    // CADPA 8+ & Health Advice card (compact, leaves generous breathing room for bottom buttons)
-    const cy = my + 222;
-    const ch = 176;
+    // 3) Gift Redeem Code Row
+    const rdY = my + 258;
+    const rdH = 42;
+    if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, rdY - 1, iw + 2, rdH + 2, 0.35)) {
+      ctx.fillStyle = '#f3e4c9';
+      roundRectPath(ctx, ix, rdY, iw, rdH, 10);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.fillStyle = '#422613';
+    ctx.font = fontSpec(11.5, '900');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('礼包兑换码', ix + 11, rdY + 14.5);
+    ctx.fillStyle = '#855c39';
+    ctx.font = fontSpec(9.2, 'bold');
+    const redeemedAll = this.engine.save.data.unlockedSkins.length >= SKINS.length;
+    ctx.fillText(redeemedAll ? '已解锁全部皮肤 · 仍可输入新兑换码' : '输入兑换码解锁限定皮肤与福利', ix + 11, rdY + 29.5);
+    ctx.restore();
+
+    const rdBtnW = 68;
+    const rdBtnH = 28;
+    this.drawWoodBtn(ctx, ix + iw - rdBtnW - 8, rdY + (rdH - rdBtnH) / 2, rdBtnW, rdBtnH, '去兑换', 'open_redeem', {
+      variant: 'orange',
+      fontSize: 11
+    });
+
+    // 4) CADPA 8+ & Health Advice Card
+    const cy = my + 307;
+    const fbY = my + mh - 56;
+    const ch = Math.max(146, Math.min(164, fbY - 12 - cy));
     if (!this.atlas.drawNineSlice(ctx, 'card_parchment_panel', ix - 1, cy - 1, iw + 2, ch + 2, 0.35)) {
       ctx.fillStyle = '#f5e8d0';
       roundRectPath(ctx, ix, cy, iw, ch, 12);
       ctx.fill();
     }
 
-    if (!this.atlas.drawSprite(ctx, 'badge_cadpa_8plus', ix + 12, cy + 12, 34, 20)) {
+    if (!this.atlas.drawSprite(ctx, 'badge_cadpa_8plus', ix + 12, cy + 10, 34, 20)) {
       ctx.fillStyle = '#4fb866';
-      roundRectPath(ctx, ix + 12, cy + 12, 32, 18, 4);
+      roundRectPath(ctx, ix + 12, cy + 10, 32, 18, 4);
       ctx.fill();
     }
 
     ctx.save();
     ctx.fillStyle = '#422613';
-    ctx.font = fontSpec(12.5, '900');
+    ctx.font = fontSpec(12, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('适龄提示：CADPA 8+', ix + 52, cy + 22);
+    ctx.fillText('适龄提示：CADPA 8+', ix + 52, cy + 20);
 
     ctx.fillStyle = '#6c492d';
-    ctx.font = fontSpec(10, 'bold');
-    ctx.fillText('纯单机轻量解谜，无内购付费、无暴力内容。', ix + 12, cy + 43);
+    ctx.font = fontSpec(9.5, 'bold');
+    ctx.fillText('轻量像素益智解谜，无内购付费、无暴力内容。', ix + 12, cy + 39);
 
     ctx.strokeStyle = 'rgba(140, 100, 62, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(ix + 12, cy + 57);
-    ctx.lineTo(ix + iw - 12, cy + 57);
+    ctx.moveTo(ix + 12, cy + 50);
+    ctx.lineTo(ix + iw - 12, cy + 50);
     ctx.stroke();
 
     ctx.fillStyle = '#422613';
-    ctx.font = fontSpec(12, '900');
+    ctx.font = fontSpec(11.5, '900');
     ctx.textAlign = 'center';
-    ctx.fillText('【健康游戏忠告】', ix + iw / 2, cy + 72);
+    ctx.fillText('【健康游戏忠告】', ix + iw / 2, cy + 64);
     ctx.fillStyle = '#5e3f27';
-    ctx.font = fontSpec(11, 'bold');
+    ctx.font = fontSpec(10.5, 'bold');
+    const lineStep = ch >= 158 ? 17.5 : 16;
     ['抵制不良游戏，拒绝盗版游戏。', '注意自我保护，谨防受骗上当。', '适度游戏益脑，沉迷游戏伤身。', '合理安排时间，享受健康生活。'].forEach((l, i) => {
-      ctx.fillText(l, ix + iw / 2, cy + 94 + i * 19);
+      ctx.fillText(l, ix + iw / 2, cy + 83 + i * lineStep);
     });
     ctx.restore();
 
-    // Bottom action row lifted cleanly with ~24px comfortable breathing room above the bottom wood frame border
-    const fbY = my + mh - 66;
+    // 5) Bottom action row (Feedback / Privacy / Close)
     const fbGap = 6;
     const fbW = Math.floor((iw - fbGap * 2) * 0.32);
     const okW = iw - fbW * 2 - fbGap * 2;
-    this.drawWoodBtn(ctx, ix, fbY, fbW, 36, '意见反馈', 'open_feedback', { variant: 'wood', fontSize: 11.5 });
-    this.feedbackRect = { x: ix, y: fbY, w: fbW, h: 36 };
-    this.drawWoodBtn(ctx, ix + fbW + fbGap, fbY, fbW, 36, '隐私指引', 'open_privacy', { variant: 'wood', fontSize: 11.5 });
-    this.drawWoodBtn(ctx, ix + fbW * 2 + fbGap * 2, fbY, okW, 36, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 13 });
+    this.drawWoodBtn(ctx, ix, fbY, fbW, 34, '意见反馈', 'open_feedback', { variant: 'wood', fontSize: 11.5 });
+    this.feedbackRect = { x: ix, y: fbY, w: fbW, h: 34 };
+    this.drawWoodBtn(ctx, ix + fbW + fbGap, fbY, fbW, 34, '隐私指引', 'open_privacy', { variant: 'wood', fontSize: 11.5 });
+    this.drawWoodBtn(ctx, ix + fbW * 2 + fbGap * 2, fbY, okW, 34, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 12.5 });
   }
 
   /**

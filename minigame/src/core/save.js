@@ -2,6 +2,7 @@
 import { SAVE_KEY_BAK, SAVE_KEY_MAIN, SAVE_VERSION, SKINS } from './constants.js';
 
 /** @typedef {import('../../../types/domain.d.ts').PlayerSaveV1} PlayerSaveV1 */
+/** @typedef {import('../../../types/domain.d.ts').CloudUserRecord} CloudUserRecord */
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 
 /** Precomputed CRC32 lookup table for save integrity verification. */
@@ -61,6 +62,9 @@ export function createDefaultSave() {
     skinTrial: null,
     skinCheckInDates: [],
     invitedFriendCount: 0,
+    redeemedCodes: [],
+    profile: { nickname: '', avatarUrl: '' },
+    cloudOpenId: '',
     settings: { muted: false, bgmEnabled: true, haptics: true },
     ftueCompleted: false
   };
@@ -127,6 +131,21 @@ function migrateSave(data) {
     ? Math.floor(data.invitedFriendCount)
     : 0;
 
+  /** @type {string[]} */
+  const redeemedCodes = [];
+  if (Array.isArray(data.redeemedCodes)) {
+    for (const c of data.redeemedCodes) {
+      if (typeof c === 'string') {
+        const clean = c.trim().toUpperCase();
+        if (clean && !redeemedCodes.includes(clean)) redeemedCodes.push(clean);
+      }
+    }
+  }
+
+  const rawNick = data.profile && typeof data.profile.nickname === 'string' ? data.profile.nickname.trim().slice(0, 20) : '';
+  const rawAva = data.profile && typeof data.profile.avatarUrl === 'string' ? data.profile.avatarUrl.trim().slice(0, 512) : '';
+  const cloudOpenId = typeof data.cloudOpenId === 'string' ? data.cloudOpenId.trim() : '';
+
   return {
     version: 1,
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : base.updatedAt,
@@ -139,6 +158,9 @@ function migrateSave(data) {
     skinTrial,
     skinCheckInDates: checkInDates,
     invitedFriendCount,
+    redeemedCodes,
+    profile: { nickname: rawNick, avatarUrl: rawAva },
+    cloudOpenId,
     settings: {
       muted: Boolean(data.settings?.muted),
       bgmEnabled: data.settings?.bgmEnabled !== false,
@@ -300,5 +322,142 @@ export class SaveManager {
       return this.data.skinTrial.skinId;
     }
     return this.data.equippedSkinId;
+  }
+
+  /**
+   * Extract a clean JSON-safe snapshot of progress, skins, and profile for CloudBase sync.
+   * @returns {Record<string, unknown>}
+   */
+  toCloudSavePayload() {
+    return {
+      highestUnlockedLevel: this.data.highestUnlockedLevel,
+      currentLevelId: this.data.currentLevelId,
+      clearedLevels: this.data.clearedLevels,
+      globalBestChain: this.data.globalBestChain,
+      unlockedSkins: this.data.unlockedSkins,
+      equippedSkinId: this.data.equippedSkinId,
+      skinCheckInDates: this.data.skinCheckInDates,
+      redeemedCodes: this.data.redeemedCodes,
+      profile: {
+        nickname: this.data.profile.nickname,
+        avatarUrl: this.data.profile.avatarUrl
+      },
+      ftueCompleted: this.data.ftueCompleted
+    };
+  }
+
+  /**
+   * Monotonic cross-device merge from a CloudBase user record into local save data.
+   * Always keeps higher cleared counts, better gold frames, larger bestChain, and union of skins/check-ins/codes.
+   * @param {CloudUserRecord | null | undefined} cloudUser
+   * @param {string} [openId]
+   * @param {number} [maxLevelCount=50]
+   * @returns {{ newlyUnlocked: string[]; changed: boolean }}
+   */
+  mergeCloudUser(cloudUser, openId, maxLevelCount = 50) {
+    const prevSnapshot = JSON.stringify(this.data);
+    const prevUnlocked = new Set(this.data.unlockedSkins);
+    const validSkinIds = new Set(SKINS.map(s => s.id));
+    const wasFreshDevice = this.countCleared() === 0 && this.data.unlockedSkins.length <= 1;
+
+    if (openId && openId.trim()) {
+      this.data.cloudOpenId = openId.trim();
+    } else if (cloudUser && typeof cloudUser._id === 'string' && cloudUser._id.trim()) {
+      this.data.cloudOpenId = cloudUser._id.trim();
+    }
+
+    if (cloudUser && typeof cloudUser === 'object') {
+      // 1) Cleared levels union (keep bestChain max, perfect OR, bestPushes min)
+      if (cloudUser.clearedLevels && typeof cloudUser.clearedLevels === 'object') {
+        for (const [k, rec] of Object.entries(cloudUser.clearedLevels)) {
+          const id = Number(k);
+          if (!Number.isInteger(id) || id < 1 || id > 200 || !rec) continue;
+          const prev = this.data.clearedLevels[id];
+          if (!prev) {
+            this.data.clearedLevels[id] = {
+              bestChain: Math.max(0, Math.floor(Number(rec.bestChain) || 0)),
+              perfect: Boolean(rec.perfect),
+              bestPushes: Math.max(1, Math.floor(Number(rec.bestPushes) || 1))
+            };
+          } else {
+            this.data.clearedLevels[id] = {
+              bestChain: Math.max(prev.bestChain, Math.floor(Number(rec.bestChain) || 0)),
+              perfect: Boolean(prev.perfect || rec.perfect),
+              bestPushes: Math.min(prev.bestPushes, Math.max(1, Math.floor(Number(rec.bestPushes) || prev.bestPushes)))
+            };
+          }
+        }
+      }
+
+      const clearedCount = this.countCleared();
+      this.data.highestUnlockedLevel = Math.max(
+        this.data.highestUnlockedLevel,
+        Number(cloudUser.highestUnlockedLevel) || 1,
+        Math.min(maxLevelCount, clearedCount + 1)
+      );
+      this.data.globalBestChain = Math.max(
+        this.data.globalBestChain,
+        Number(cloudUser.globalBestChain) || 0
+      );
+      this.data.ftueCompleted = Boolean(this.data.ftueCompleted || cloudUser.ftueCompleted);
+
+      // 2) Check-in dates union
+      const dateSet = new Set(this.data.skinCheckInDates);
+      if (Array.isArray(cloudUser.skinCheckInDates)) {
+        for (const d of cloudUser.skinCheckInDates) {
+          if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) dateSet.add(d);
+        }
+      }
+      this.data.skinCheckInDates = Array.from(dateSet).sort();
+
+      // 3) Server-authoritative new-friend invite counter
+      if (typeof cloudUser.invitedNewUsers === 'number' && cloudUser.invitedNewUsers >= 0) {
+        this.data.invitedFriendCount = Math.max(this.data.invitedFriendCount, Math.floor(cloudUser.invitedNewUsers));
+      }
+
+      // 4) Redeemed codes union
+      const codeSet = new Set(this.data.redeemedCodes);
+      if (Array.isArray(cloudUser.redeemedCodes)) {
+        for (const c of cloudUser.redeemedCodes) {
+          if (typeof c === 'string' && c.trim()) codeSet.add(c.trim().toUpperCase());
+        }
+      }
+      this.data.redeemedCodes = Array.from(codeSet);
+
+      // 5) Unlocked skins union + threshold recomputation
+      const skinSet = new Set(this.data.unlockedSkins);
+      if (Array.isArray(cloudUser.unlockedSkins)) {
+        for (const sid of cloudUser.unlockedSkins) {
+          if (typeof sid === 'string' && validSkinIds.has(sid)) skinSet.add(sid);
+        }
+      }
+      this.data.unlockedSkins = Array.from(skinSet);
+      this.syncSkinUnlocks();
+
+      // Adopt cloud equipped skin when restoring onto a fresh device
+      if (
+        wasFreshDevice &&
+        typeof cloudUser.equippedSkinId === 'string' &&
+        this.data.unlockedSkins.includes(cloudUser.equippedSkinId)
+      ) {
+        this.data.equippedSkinId = cloudUser.equippedSkinId;
+      }
+
+      // 6) Profile nickname & avatar sync (preserve non-empty values)
+      if (!this.data.profile.nickname && typeof cloudUser.nickname === 'string' && cloudUser.nickname.trim()) {
+        this.data.profile.nickname = cloudUser.nickname.trim().slice(0, 20);
+      }
+      if (!this.data.profile.avatarUrl && typeof cloudUser.avatarUrl === 'string' && cloudUser.avatarUrl.trim()) {
+        this.data.profile.avatarUrl = cloudUser.avatarUrl.trim().slice(0, 512);
+      }
+    }
+
+    /** @type {string[]} */
+    const newlyUnlocked = [];
+    for (const sid of this.data.unlockedSkins) {
+      if (!prevUnlocked.has(sid)) newlyUnlocked.push(sid);
+    }
+    const changed = JSON.stringify(this.data) !== prevSnapshot;
+    return { newlyUnlocked, changed };
   }
 }

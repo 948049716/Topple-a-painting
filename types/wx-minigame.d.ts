@@ -92,26 +92,63 @@ declare namespace WechatMinigame {
     hide(): void;
     destroy(): void;
   }
+  interface UserInfoRaw {
+    nickName?: string;
+    avatarUrl?: string;
+  }
+  interface UserInfoButton {
+    style: FeedbackButtonStyle;
+    show(): void;
+    hide(): void;
+    destroy(): void;
+    onTap(cb: (res?: { userInfo?: UserInfoRaw; errMsg?: string }) => void): void;
+    offTap?(cb: (res?: { userInfo?: UserInfoRaw; errMsg?: string }) => void): void;
+  }
+  interface CloudNamespace {
+    init(opts?: { env?: string; traceUser?: boolean }): void;
+    callFunction(opts: {
+      name: string;
+      data?: Record<string, unknown>;
+    }): Promise<{ result?: Record<string, unknown>; errMsg?: string }>;
+  }
   interface CallbackOpts {
     success?: (res?: unknown) => void;
     fail?: (err?: { errMsg?: string }) => void;
     complete?: () => void;
   }
   interface Wx {
+    cloud?: CloudNamespace;
     createCanvas(): Canvas;
     requirePrivacyAuthorize?(opts: CallbackOpts): void;
     openPrivacyContract?(opts?: CallbackOpts): void;
     createFeedbackButton?(opts: { type: 'text' | 'image'; text?: string; image?: string; style: FeedbackButtonStyle }): FeedbackButton;
+    createUserInfoButton?(opts: { type: 'text' | 'image'; text?: string; image?: string; withCredentials?: boolean; lang?: string; style: FeedbackButtonStyle }): UserInfoButton;
+    getSetting?(opts: { success?: (res: { authSetting?: Record<string, boolean> }) => void; fail?: () => void }): void;
+    getUserInfo?(opts: { lang?: string; success?: (res: { userInfo?: UserInfoRaw }) => void; fail?: () => void }): void;
     openSetting?(opts?: CallbackOpts): void;
     showModal?(opts: {
       title?: string;
       content?: string;
+      editable?: boolean;
+      placeholderText?: string;
       confirmText?: string;
       cancelText?: string;
       showCancel?: boolean;
-      success?: (res: { confirm: boolean; cancel: boolean }) => void;
+      success?: (res: { confirm: boolean; cancel: boolean; content?: string }) => void;
       fail?: () => void;
     }): void;
+    showKeyboard?(opts: {
+      defaultValue?: string;
+      maxLength?: number;
+      multiple?: boolean;
+      confirmHold?: boolean;
+      confirmType?: 'done' | 'next' | 'search' | 'go' | 'send';
+    }): void;
+    hideKeyboard?(): void;
+    onKeyboardConfirm?(cb: (res: { value: string }) => void): void;
+    offKeyboardConfirm?(cb: (res: { value: string }) => void): void;
+    onKeyboardComplete?(cb: (res: { value: string }) => void): void;
+    offKeyboardComplete?(cb: (res: { value: string }) => void): void;
     createImage?(): HTMLImageElement;
     loadFont?(path: string): string;
     getWindowInfo?(): WindowInfo;

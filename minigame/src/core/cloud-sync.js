@@ -1,0 +1,407 @@
+// @ts-check
+import { CLOUD_ENV_ID, CLOUD_FUNCTION_NAME } from './constants.js';
+import { getLocalDateKey } from './save.js';
+
+/** @typedef {import('../../../types/domain.d.ts').CloudUserRecord} CloudUserRecord */
+/** @typedef {import('../../../types/domain.d.ts').LeaderboardEntry} LeaderboardEntry */
+/** @typedef {import('../../../types/domain.d.ts').UserProfile} UserProfile */
+/** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
+/** @typedef {import('./engine.js').GameEngine} GameEngine */
+/** @typedef {import('./save.js').SaveManager} SaveManager */
+
+/**
+ * @typedef {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry | null; fetchedAt: number }} CachedCloudLeaderboard
+ */
+
+/**
+ * WeChat CloudBase (`wx.cloud`) synchronization service.
+ * Handles:
+ * - Silent openId login + strict new-user invite attribution
+ * - Monotonic cross-device save sync
+ * - Server-authoritative Beijing-time daily check-in
+ * - Real global leaderboard fetch & avatar image caching
+ * - Redeem code verification (with seamless offline fallback for admin code 888168)
+ */
+export class CloudSyncService {
+  /**
+   * @param {IPlatformAdapter} platform
+   * @param {GameEngine} engine
+   * @param {SaveManager} save
+   */
+  constructor(platform, engine, save) {
+    this.platform = platform;
+    this.engine = engine;
+    this.save = save;
+
+    this.cloudAvailable = false;
+    this.ready = false;
+    this.syncing = false;
+    this.openId = save.data.cloudOpenId || '';
+    this.serverDateKey = '';
+
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    this.syncTimer = null;
+    this.lastRefreshMs = 0;
+
+    /** @type {{ progress: CachedCloudLeaderboard | null; chain: CachedCloudLeaderboard | null }} */
+    this.leaderboards = { progress: null, chain: null };
+
+    /** @type {Map<string, CanvasImageSource | null>} */
+    this.avatarCache = new Map();
+    /** @type {Set<string>} */
+    this.avatarLoading = new Set();
+  }
+
+  /** @returns {string} */
+  getStatusLabel() {
+    if (this.ready) return '微信云端已同步';
+    if (this.syncing) return '云端同步中...';
+    if (this.cloudAvailable) return '云端未部署 · 本地存档';
+    return '本地存档模式';
+  }
+
+  /**
+   * Authoritative calendar date key (Beijing time from CloudBase when connected, local date offline).
+   * @returns {string}
+   */
+  getTodayDateKey() {
+    return this.serverDateKey || getLocalDateKey();
+  }
+
+  /**
+   * Initialize `wx.cloud` and sign in via `gameApi(login)` with optional `inviterOpenId`.
+   * @param {string | null} [inviterOpenId]
+   * @returns {Promise<boolean>}
+   */
+  async initAndLogin(inviterOpenId = null) {
+    const ok = this.platform.initCloud ? this.platform.initCloud(CLOUD_ENV_ID) : false;
+    this.cloudAvailable = Boolean(ok && this.platform.callCloudFunction);
+    if (this.save.data.profile.avatarUrl) {
+      this.getAvatarImage(this.save.data.profile.avatarUrl);
+    }
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
+
+    this.syncing = true;
+    try {
+      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+        action: 'login',
+        inviterOpenId: inviterOpenId || '',
+        localSave: this.save.toCloudSavePayload()
+      });
+      if (res && res.ok) {
+        this.ready = true;
+        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
+        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
+        if (res.user && typeof res.user === 'object') {
+          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: false });
+        }
+        if (this.save.data.profile.avatarUrl) {
+          this.getAvatarImage(this.save.data.profile.avatarUrl);
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  /**
+   * Debounced background sync of local save state to CloudBase.
+   * @param {number} [delayMs=400]
+   */
+  scheduleSyncSave(delayMs = 400) {
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return;
+    if (this.syncTimer !== null) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    this.syncTimer = setTimeout(() => {
+      this.syncTimer = null;
+      void this.syncSaveNow();
+    }, delayMs);
+  }
+
+  /**
+   * Push current save state to CloudBase and merge back any remote progress.
+   * @returns {Promise<boolean>}
+   */
+  async syncSaveNow() {
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
+    try {
+      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+        action: 'syncSave',
+        save: this.save.toCloudSavePayload()
+      });
+      if (res && res.ok) {
+        this.ready = true;
+        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
+        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
+        if (res.user && typeof res.user === 'object') {
+          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Pull latest cloud user state (detects when an invited new friend enters the game).
+   * @param {boolean} [force=false]
+   * @returns {Promise<boolean>}
+   */
+  async refreshProfile(force = false) {
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
+    const now = Date.now();
+    if (!force && now - this.lastRefreshMs < 4000) return false;
+    this.lastRefreshMs = now;
+    try {
+      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+        action: 'refreshProfile'
+      });
+      if (res && res.ok) {
+        this.ready = true;
+        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
+        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
+        if (res.user && typeof res.user === 'object') {
+          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: false });
+        }
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Claim the free-gift skin (星海小鲸鱼) immediately and persist to CloudBase.
+   * @param {string} skinId
+   * @returns {Promise<boolean>}
+   */
+  async claimFreeSkin(skinId) {
+    const ok = this.engine.claimFreeSkin(skinId);
+    if (!ok) return false;
+    if (this.cloudAvailable && this.platform.callCloudFunction) {
+      try {
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+          action: 'claimFreeSkin',
+          skinId
+        });
+        if (res && res.ok && res.user && typeof res.user === 'object') {
+          this.ready = true;
+          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
+        }
+      } catch {
+        // local unlock already persisted
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Perform daily check-in toward the 3-day skin (粉樱猫猫屋).
+   * Prefers authoritative server Beijing time (`UTC+8`); gracefully falls back to local date offline.
+   * @returns {Promise<{ ok: boolean; unlocked: boolean; reason?: string; count: number; target: number }>}
+   */
+  async checkIn() {
+    if (this.cloudAvailable && this.platform.callCloudFunction) {
+      try {
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+          action: 'checkIn'
+        });
+        if (res && typeof res === 'object') {
+          this.ready = true;
+          if (typeof res.serverDateKey === 'string' && res.serverDateKey) {
+            this.serverDateKey = res.serverDateKey;
+          }
+          const count = Number(res.count) || this.save.getCheckInCount();
+          const target = Number(res.target) || 3;
+          const unlocked = Boolean(res.unlocked);
+
+          if (res.user && typeof res.user === 'object') {
+            this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
+          }
+
+          if (res.ok) {
+            if (unlocked) {
+              this.engine.equipSkin('sakura_cat');
+              this.engine.emit({ type: 'TOAST', message: `签到满 ${target} 天！已解锁并换上「粉樱猫猫屋」` });
+            } else {
+              this.engine.emit({ type: 'TOAST', message: `今日签到成功（${count}/${target}天），再签 ${target - count} 天解锁` });
+            }
+            return { ok: true, unlocked, count, target };
+          }
+          if (res.reason === 'ALREADY_CHECKED_TODAY') {
+            this.engine.emit({ type: 'TOAST', message: `今日已签到（${count}/${target}天），明天再来吧` });
+            return { ok: false, unlocked, reason: 'ALREADY_CHECKED_TODAY', count, target };
+          }
+          if (res.reason === 'ALREADY_UNLOCKED') {
+            return { ok: false, unlocked: true, reason: 'ALREADY_UNLOCKED', count, target };
+          }
+        }
+      } catch {
+        // fall through to offline local check-in
+      }
+    }
+    return this.engine.checkInForSkin(this.getTodayDateKey());
+  }
+
+  /**
+   * Verify and redeem a code (e.g. admin test code "888168" unlocks all skins).
+   * Tries CloudBase first so dynamic codes work too, and falls back locally when offline.
+   * @param {string} rawCode
+   * @returns {Promise<{ ok: boolean; message: string }>}
+   */
+  async redeemCode(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) {
+      this.engine.emit({ type: 'TOAST', message: '请输入兑换码' });
+      return { ok: false, message: '请输入兑换码' };
+    }
+
+    if (this.cloudAvailable && this.platform.callCloudFunction) {
+      try {
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+          action: 'redeemCode',
+          code
+        });
+        if (res && typeof res === 'object') {
+          this.ready = true;
+          if (typeof res.serverDateKey === 'string' && res.serverDateKey) {
+            this.serverDateKey = res.serverDateKey;
+          }
+          if (res.ok) {
+            if (res.user && typeof res.user === 'object') {
+              this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
+            }
+            const desc = typeof res.rewardDesc === 'string' && res.rewardDesc ? res.rewardDesc : '已解锁全部皮肤';
+            const msg = `兑换成功！${desc}，快去皮肤页换上吧`;
+            this.engine.emit({ type: 'TOAST', message: msg });
+            return { ok: true, message: msg };
+          }
+          const errMsg = typeof res.message === 'string' && res.message ? res.message : '兑换码无效，请检查后重试';
+          this.engine.emit({ type: 'TOAST', message: errMsg });
+          return { ok: false, message: errMsg };
+        }
+      } catch {
+        // fall through to local code validation
+      }
+    }
+
+    const local = this.engine.redeemCode(code);
+    return { ok: local.ok, message: local.message };
+  }
+
+  /**
+   * Persist WeChat nickname & avatar locally and push to CloudBase.
+   * @param {Partial<UserProfile>} profile
+   * @returns {Promise<UserProfile>}
+   */
+  async updateProfile(profile) {
+    const updated = this.engine.updateProfile(profile);
+    if (updated.avatarUrl) {
+      this.getAvatarImage(updated.avatarUrl);
+    }
+    this.engine.emit({ type: 'TOAST', message: updated.nickname ? `欢迎画师「${updated.nickname}」` : '已更新微信头像信息' });
+
+    if (this.cloudAvailable && this.platform.callCloudFunction) {
+      try {
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+          action: 'updateProfile',
+          nickname: updated.nickname,
+          avatarUrl: updated.avatarUrl
+        });
+        if (res && res.ok) {
+          this.ready = true;
+          // Invalidate cached leaderboards so the player's new avatar/nickname shows up immediately
+          this.leaderboards.progress = null;
+          this.leaderboards.chain = null;
+        }
+      } catch {
+        // local profile already saved
+      }
+    }
+    return updated;
+  }
+
+  /**
+   * Fetch real global CloudBase leaderboard (`progress` or `chain`) and preload top avatars.
+   * @param {'progress' | 'chain'} tab
+   * @param {boolean} [force=false]
+   * @returns {Promise<CachedCloudLeaderboard | null>}
+   */
+  async fetchLeaderboard(tab, force = false) {
+    const key = tab === 'chain' ? 'chain' : 'progress';
+    const existing = this.leaderboards[key];
+    if (!force && existing && Date.now() - existing.fetchedAt < 15000) {
+      return existing;
+    }
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return existing;
+
+    try {
+      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
+        action: 'getLeaderboard',
+        tab: key,
+        limit: 50
+      });
+      if (res && res.ok && Array.isArray(res.entries)) {
+        this.ready = true;
+        /** @type {CachedCloudLeaderboard} */
+        const cached = {
+          entries: /** @type {LeaderboardEntry[]} */ (res.entries),
+          myEntry: /** @type {LeaderboardEntry | null} */ (res.myEntry || null),
+          fetchedAt: Date.now()
+        };
+        this.leaderboards[key] = cached;
+        for (let i = 0; i < Math.min(15, cached.entries.length); i++) {
+          const url = cached.entries[i].avatarUrl;
+          if (url) this.getAvatarImage(url);
+        }
+        return cached;
+      }
+      return existing;
+    } catch {
+      return existing;
+    }
+  }
+
+  /**
+   * Synchronously read the last fetched cloud leaderboard for rendering.
+   * @param {'progress' | 'chain'} tab
+   * @returns {CachedCloudLeaderboard | null}
+   */
+  getLeaderboardData(tab) {
+    return this.leaderboards[tab === 'chain' ? 'chain' : 'progress'];
+  }
+
+  /**
+   * Synchronously get a cached remote avatar image, triggering an async load on first access.
+   * @param {string | undefined} url
+   * @returns {CanvasImageSource | null}
+   */
+  getAvatarImage(url) {
+    if (!url || !/^https?:\/\//i.test(url)) return null;
+    if (this.avatarCache.has(url)) {
+      return this.avatarCache.get(url) || null;
+    }
+    if (!this.avatarLoading.has(url) && this.platform.loadImage) {
+      this.avatarLoading.add(url);
+      this.platform.loadImage(url)
+        .then(img => {
+          this.avatarLoading.delete(url);
+          this.avatarCache.set(url, img || null);
+        })
+        .catch(() => {
+          this.avatarLoading.delete(url);
+          this.avatarCache.set(url, null);
+        });
+    }
+    return null;
+  }
+}

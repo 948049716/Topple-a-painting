@@ -79,5 +79,22 @@ export interface IPlatformAdapter {
   openFeedback?(): boolean;
   /** Hot-start share-card query: fires when the game returns to foreground with a new `level` query. */
   onLaunchQuery?(cb: (levelId: number) => void): void;
+  /** Initialize WeChat CloudBase (`wx.cloud.init`). Returns true if CloudBase is available. */
+  initCloud?(envId?: string): boolean;
+  /** Call a deployed WeChat Cloud Function (`wx.cloud.callFunction`). Returns null when offline/unavailable. */
+  callCloudFunction?<T = Record<string, unknown>>(name: string, data: Record<string, unknown>): Promise<T | null>;
+  /** Cold-start launch query parameters (`level` & `inviter`). */
+  getLaunchParams?(): { levelId: number | null; inviterOpenId: string | null };
+  /** Hot-start launch query listener (`level` & `inviter`). */
+  onLaunchParams?(cb: (params: { levelId: number | null; inviterOpenId: string | null }) => void): void;
+  /** Keep a transparent native WeChat UserInfoButton aligned over the drawn avatar-auth button, or hide with `null`. */
+  syncUserInfoButton?(
+    rect: { left: number; top: number; width: number; height: number } | null,
+    onProfile: (profile: { nickname: string; avatarUrl: string }) => void
+  ): void;
+  /** Fallback profile authorization (used on web preview or already-authorized WeChat clients). */
+  requestUserProfile?(): Promise<{ nickname: string; avatarUrl: string } | null>;
+  /** Open a native text input modal/prompt (for redeem code entry). Returns trimmed string or null on cancel. */
+  promptTextInput?(opts: { title: string; placeholder?: string; confirmText?: string }): Promise<string | null>;
 }
 
