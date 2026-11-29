@@ -103,6 +103,10 @@ export class CanvasRenderer {
     this.comboLabel = '';
     this.comboHideAtMs = 0;
     this.comboBumpMs = 0;
+    this.visualFallenCount = 0;
+    this.progressAnimCount = 0;
+    this.progressPulseMs = -9999;
+    this.preCascadeBestChain = 0;
     this.toastMsg = '';
     this.toastHideAtMs = 0;
 
@@ -312,6 +316,11 @@ export class CanvasRenderer {
   syncLevelVisuals() {
     const snap = this.engine.getSnapshot();
     this.visualDown = new Uint8Array(snap.fallen);
+    const liveFallen = Math.max(0, snap.level.total - snap.remainingStanding);
+    this.visualFallenCount = liveFallen;
+    this.progressAnimCount = liveFallen;
+    this.progressPulseMs = -9999;
+    this.preCascadeBestChain = snap.bestChainInLevel;
     this.fallAnims = [];
     this.undoAnims = [];
     this.wiggleAnim = null;
@@ -657,7 +666,11 @@ export class CanvasRenderer {
    */
   triggerFall(cellIndex, dir, comboN, nowMs) {
     const level = this.engine.currentLevel();
-    this.visualDown[cellIndex] = 1;
+    if (!this.visualDown[cellIndex]) {
+      this.visualDown[cellIndex] = 1;
+      this.visualFallenCount = Math.min(level.total, this.visualFallenCount + 1);
+      this.progressPulseMs = nowMs;
+    }
     const col = level.colors[cellIndex] || 'O';
     const tp = level.types[cellIndex];
     this.fallAnims.push({ cellIndex, dir, startMs: nowMs, color: col, tp });
@@ -680,6 +693,9 @@ export class CanvasRenderer {
    * @param {number} nowMs
    */
   onCascadeFinishedVisual(chainSize, nowMs) {
+    const snap = this.engine.getSnapshot();
+    this.visualFallenCount = Math.max(0, snap.level.total - snap.remainingStanding);
+    this.preCascadeBestChain = Math.max(this.preCascadeBestChain, snap.bestChainInLevel, chainSize);
     if (chainSize >= 12) {
       const praise = chainSize >= 40 ? '超级连锁！' : (chainSize >= 25 ? '太爽了！' : '漂亮！');
       this.comboLabel = `×${chainSize} ${praise}`;
@@ -709,10 +725,17 @@ export class CanvasRenderer {
    * @param {number} nowMs
    */
   triggerUndoVisual(restoredCells, nowMs) {
+    const level = this.engine.currentLevel();
     for (const i of restoredCells) {
       this.visualDown[i] = 0;
       this.undoAnims.push({ cellIndex: i, startMs: nowMs, delayMs: Math.random() * 110 });
     }
+    let cnt = 0;
+    for (let i = 0; i < level.present.length; i++) {
+      if (level.present[i] && this.visualDown[i]) cnt++;
+    }
+    this.visualFallenCount = cnt;
+    this.preCascadeBestChain = this.engine.bestChainInLevel;
     this.fallAnims = [];
     this.winWaveStartMs = 0;
     this.winFusionComplete = false;
@@ -843,6 +866,15 @@ export class CanvasRenderer {
     this.hitBoxes = [];
     this.feedbackRect = null;
 
+    // Smoothly ease displayed painting progress in sync with live falling / undone dominoes
+    const progDiff = this.visualFallenCount - this.progressAnimCount;
+    if (Math.abs(progDiff) < 0.015) {
+      this.progressAnimCount = this.visualFallenCount;
+    } else {
+      const ease = 1 - Math.exp(-13 * dtSec);
+      this.progressAnimCount += progDiff * ease;
+    }
+
     // Auto-advance C01 splash screen after SPLASH_DURATION_MS
     if (this.screen === 'splash') {
       if (this.splashStartMs < 0 && nowMs > 0) this.splashStartMs = nowMs;
@@ -950,7 +982,7 @@ export class CanvasRenderer {
       this.drawComboBanner(ctx, nowMs);
 
       if (snap.ended === 'playing') {
-        this.drawBottomToolbar(ctx, snap, skin);
+        this.drawBottomToolbar(ctx, snap, skin, nowMs);
       } else if (snap.ended === 'won') {
         this.drawWinPanel(ctx, snap, skin);
       } else {
@@ -1729,41 +1761,43 @@ export class CanvasRenderer {
       ctx.arc(cx, cy, pr, 0, Math.PI * 2);
       ctx.fill();
     } else if (tp === '>') {
-      const tail = -size * 0.24;
-      const neck = size * 0.07;
-      const tip = size * 0.28;
-      const wing = size * 0.20;
-      ctx.strokeStyle = skin.turnIcon;
-      ctx.fillStyle = skin.turnIcon;
-      ctx.lineWidth = Math.max(1.7, size * 0.11);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx + tail, cy);
-      ctx.lineTo(cx + neck, cy);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx + tip, cy);
-      ctx.lineTo(cx + neck - size * 0.03, cy - wing);
-      ctx.lineTo(cx + neck - size * 0.03, cy + wing);
-      ctx.closePath();
-      ctx.fill();
+      const em = size * 0.78;
+      if (!this.atlas.drawSprite(ctx, 'domino_emblem_right', cx - em / 2, cy - em / 2, em, em)) {
+        const tail = -size * 0.24;
+        const neck = size * 0.04;
+        const tip = size * 0.28;
+        const wing = size * 0.22;
+        const halfStem = size * 0.105;
+        ctx.fillStyle = skin.turnIcon;
+        ctx.beginPath();
+        ctx.moveTo(cx + tail, cy - halfStem);
+        ctx.lineTo(cx + neck, cy - halfStem);
+        ctx.lineTo(cx + neck, cy - wing);
+        ctx.lineTo(cx + tip, cy);
+        ctx.lineTo(cx + neck, cy + wing);
+        ctx.lineTo(cx + neck, cy + halfStem);
+        ctx.lineTo(cx + tail, cy + halfStem);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else {
-      const arm = size * 0.28;
-      const head = Math.max(1.8, size * 0.11);
-      ctx.strokeStyle = skin.splitIcon;
-      ctx.lineWidth = Math.max(1.5, size * 0.085);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - arm);
-      ctx.lineTo(cx, cy + arm);
-      ctx.moveTo(cx - arm, cy);
-      ctx.lineTo(cx + arm, cy);
-      ctx.moveTo(cx - head, cy - arm + head); ctx.lineTo(cx, cy - arm); ctx.lineTo(cx + head, cy - arm + head);
-      ctx.moveTo(cx - head, cy + arm - head); ctx.lineTo(cx, cy + arm); ctx.lineTo(cx + head, cy + arm - head);
-      ctx.moveTo(cx - arm + head, cy - head); ctx.lineTo(cx - arm, cy); ctx.lineTo(cx - arm + head, cy + head);
-      ctx.moveTo(cx + arm - head, cy - head); ctx.lineTo(cx + arm, cy); ctx.lineTo(cx + arm - head, cy + head);
-      ctx.stroke();
+      const em = size * 0.86;
+      if (!this.atlas.drawSprite(ctx, 'domino_emblem_split', cx - em / 2, cy - em / 2, em, em)) {
+        const arm = size * 0.32;
+        const waist = size * 0.13;
+        ctx.fillStyle = skin.splitIcon;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - arm);
+        ctx.lineTo(cx + waist, cy - waist);
+        ctx.lineTo(cx + arm, cy);
+        ctx.lineTo(cx + waist, cy + waist);
+        ctx.lineTo(cx, cy + arm);
+        ctx.lineTo(cx - waist, cy + waist);
+        ctx.lineTo(cx - arm, cy);
+        ctx.lineTo(cx - waist, cy - waist);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -1774,10 +1808,11 @@ export class CanvasRenderer {
    * @param {CanvasRenderingContext2D} ctx
    * @param {EngineSnapshot} snap
    * @param {SkinDef} skin
+   * @param {number} [nowMs=0]
    */
-  drawBottomToolbar(ctx, snap, skin) {
+  drawBottomToolbar(ctx, snap, skin, nowMs = 0) {
     const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
-    const footerTop = this.logicalH - safeBot - 22;
+    const footerTop = this.logicalH - safeBot - 18;
     const boardBottom = this.board.frameY + this.board.frameH;
     const availBelow = footerTop - boardBottom;
 
@@ -1786,9 +1821,17 @@ export class CanvasRenderer {
     const bw = (this.logicalW - padX * 2 - gap * 2) / 3;
     const bh = 44;
 
-    const fallenCount = Math.max(0, snap.level.total - snap.remainingStanding);
-    const ratio = snap.level.total > 0 ? fallenCount / snap.level.total : 0;
+    const total = Math.max(1, snap.level.total);
+    const animFallen = Math.min(total, Math.max(0, this.progressAnimCount));
+    const fallenCount = Math.min(total, Math.max(0, Math.round(animFallen)));
+    const ratio = animFallen / total;
     const pct = Math.round(ratio * 100);
+    const liveRemaining = Math.max(0, snap.level.total - fallenCount);
+    const liveBestChain = snap.busy
+      ? Math.max(this.preCascadeBestChain, this.comboCount)
+      : snap.bestChainInLevel;
+    const pulseAge = nowMs - this.progressPulseMs;
+    const pulseAmt = (pulseAge >= 0 && pulseAge < 420) ? (1 - pulseAge / 420) : 0;
 
     let barY = boardBottom + 14;
     let tipY = -1;
@@ -1826,25 +1869,25 @@ export class CanvasRenderer {
       const legendCy = cardY + (isTall ? 60 : 54);
 
       ctx.save();
-      // Row 1: Painting progress stats + live best chain
-      ctx.fillStyle = '#4a2b17';
+      // Row 1: Painting progress stats + live best chain (ticks up synchronously with falling dominoes)
+      ctx.fillStyle = pulseAmt > 0.25 ? '#9c4308' : '#4a2b17';
       ctx.font = `900 11px ${FONT_STACK}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(`成画进度 ${fallenCount} / ${snap.level.total} · ${pct}%`, innerX, row1Y);
 
       ctx.textAlign = 'right';
-      if (snap.bestChainInLevel > 0) {
+      if (liveBestChain > 0) {
         ctx.fillStyle = '#c75e0c';
         ctx.font = `900 11px ${FONT_STACK}`;
-        ctx.fillText(`最长连 ×${snap.bestChainInLevel}`, innerX + innerW, row1Y);
+        ctx.fillText(`最长连 ×${liveBestChain}`, innerX + innerW, row1Y);
       } else {
         ctx.fillStyle = '#8a623c';
         ctx.font = `bold 10.5px ${FONT_STACK}`;
-        ctx.fillText(`剩 ${snap.remainingStanding} 块待推`, innerX + innerW, row1Y);
+        ctx.fillText(`剩 ${liveRemaining} 块待推`, innerX + innerW, row1Y);
       }
 
-      // Row 2: Warm tactile progress bar
+      // Row 2: Warm tactile progress bar with smooth sub-pixel growth & cascade sheen
       ctx.fillStyle = '#e2cfb0';
       roundRectPath(ctx, innerX, trackY, innerW, trackH, trackH / 2);
       ctx.fill();
@@ -1853,17 +1896,41 @@ export class CanvasRenderer {
       roundRectPath(ctx, innerX + 0.5, trackY + 0.5, innerW - 1, trackH - 1, trackH / 2);
       ctx.stroke();
 
-      if (fallenCount > 0) {
-        const fillW = Math.max(trackH, Math.round(innerW * ratio));
-        const barGrad = ctx.createLinearGradient(innerX, trackY, innerX, trackY + trackH);
-        barGrad.addColorStop(0, '#f8ad46');
-        barGrad.addColorStop(1, '#e67b20');
+      if (ratio > 0.002) {
+        const fillW = Math.min(innerW, Math.max(trackH, innerW * ratio));
+        const barGrad = ctx.createLinearGradient(innerX, trackY, innerX + fillW, trackY + trackH);
+        barGrad.addColorStop(0, '#f9be55');
+        barGrad.addColorStop(0.65, '#f08e29');
+        barGrad.addColorStop(1, pulseAmt > 0 ? '#ffcf5c' : '#e07219');
         ctx.fillStyle = barGrad;
         roundRectPath(ctx, innerX, trackY, fillW, trackH, trackH / 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+
+        // Top glossy cream highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
         roundRectPath(ctx, innerX + 2, trackY + 1.5, Math.max(4, fillW - 4), Math.max(2, trackH * 0.32), 2);
         ctx.fill();
+
+        // Active cascade glow pulse & sliding specular sheen at the bar's growing tip
+        if (pulseAmt > 0.02) {
+          ctx.save();
+          roundRectPath(ctx, innerX, trackY, fillW, trackH, trackH / 2);
+          ctx.clip();
+          const tipX = innerX + fillW;
+          const sheenW = Math.min(34, fillW * 0.45);
+          const tipGrad = ctx.createLinearGradient(tipX - sheenW, trackY, tipX, trackY);
+          tipGrad.addColorStop(0, 'rgba(255, 250, 210, 0)');
+          tipGrad.addColorStop(1, `rgba(255, 252, 224, ${(0.68 * pulseAmt).toFixed(2)})`);
+          ctx.fillStyle = tipGrad;
+          ctx.fillRect(tipX - sheenW, trackY, sheenW, trackH);
+          ctx.restore();
+
+          // Warm bright bead at leading edge while advancing
+          ctx.fillStyle = `rgba(255, 248, 200, ${(0.85 * pulseAmt).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(innerX + fillW - trackH * 0.45, trackY + trackH * 0.5, trackH * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
 
@@ -2083,11 +2150,22 @@ export class CanvasRenderer {
   }
 
   /**
-   * Bottom compliance footer (CADPA 8+ badge + v1.0.0 · 健康游戏忠告).
+   * Bottom footer:
+   * - In gameplay ('play'): subtle version caption only (zero age-badge/health-advice clutter).
+   * - On gallery home ('select'): keeps CADPA 8+ & health-advice entry for WeChat C01 compliance.
    * @param {CanvasRenderingContext2D} ctx
    */
   drawComplianceFooter(ctx) {
     const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
+    if (this.screen === 'play') {
+      const fy = this.logicalH - safeBot - 9;
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.font = `bold 9.5px ${FONT_STACK}`;
+      drawOutlinedText(ctx, `v${GAME_VERSION}`, this.logicalW / 2, fy, '#cfd4f2', '#202446', 2.0, 'center');
+      ctx.restore();
+      return;
+    }
     const fy = this.logicalH - safeBot - 18;
     if (!this.atlas.drawSprite(ctx, 'badge_cadpa_8plus', 12, fy, 26, 16)) {
       ctx.save();
@@ -2249,41 +2327,45 @@ export class CanvasRenderer {
       const isNextPlayable = !rec && def.levelId === nextPlayId;
       const numTag = String(def.levelId).padStart(2, '0');
 
-      const cardSp = rec ? 'card_level_cleared' : (isNextPlayable ? 'card_level_next' : 'card_level_locked');
+      const isGold = Boolean(rec && rec.perfect);
+      const cardSp = rec
+        ? (isGold && this.atlas.has('card_level_gold') ? 'card_level_gold' : 'card_level_cleared')
+        : (isNextPlayable ? 'card_level_next' : 'card_level_locked');
       if (!this.atlas.drawSprite(ctx, cardSp, x - 1, y - 1, cw + 2, ch + 3)) {
         ctx.save();
-        ctx.fillStyle = rec ? '#fffaf0' : (isNextPlayable ? '#fff3dc' : '#eae0cd');
+        ctx.fillStyle = isGold ? '#fff8df' : (rec ? '#fcf4e5' : (isNextPlayable ? '#fff3dc' : '#eae0cd'));
         roundRectPath(ctx, x, y, cw, ch, 10);
         ctx.fill();
-        ctx.strokeStyle = rec ? '#f2b705' : (isNextPlayable ? '#ff8e24' : '#85603e');
-        ctx.lineWidth = rec || isNextPlayable ? 2 : 1.2;
+        ctx.strokeStyle = isGold ? '#e0a214' : (rec ? '#9d6f45' : (isNextPlayable ? '#ff8e24' : '#85603e'));
+        ctx.lineWidth = isGold ? 2.6 : (rec || isNextPlayable ? 1.8 : 1.2);
         ctx.stroke();
         ctx.restore();
       }
 
       if (rec) {
-        // Completed level: show colorful pixel painting + level badge + gold star + painting name
-        this.drawMiniArt(ctx, lv, x + 8, y + 8, cw - 16, ch - 27);
+        // Completed level: ornate gilded frame + gold star seal for perfect; warm wood card for normal clear
+        const artPad = isGold ? 9.5 : 8;
+        this.drawMiniArt(ctx, lv, x + artPad, y + 8, cw - artPad * 2, ch - 27);
 
         ctx.save();
-        ctx.fillStyle = 'rgba(59, 31, 14, 0.78)';
-        roundRectPath(ctx, x + 5, y + 5, 18, 12, 4);
+        ctx.fillStyle = isGold ? 'rgba(102, 54, 8, 0.88)' : 'rgba(59, 31, 14, 0.78)';
+        roundRectPath(ctx, x + 5.5, y + 5.5, 17, 11.5, 4);
         ctx.fill();
-        ctx.fillStyle = '#fff8eb';
+        ctx.fillStyle = isGold ? '#ffeba8' : '#fff8eb';
         ctx.font = `900 8px ${FONT_STACK}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(numTag, x + 14, y + 11.5);
 
-        if (rec.perfect) {
-          this.atlas.drawSprite(ctx, 'icon_star_gold', x + cw - 17, y + 4, 13, 13);
+        if (isGold) {
+          this.atlas.drawSprite(ctx, 'icon_star_gold', x + cw - 17, y + 2, 16, 16);
         }
 
-        ctx.fillStyle = '#4a2c16';
+        ctx.fillStyle = isGold ? '#522905' : '#4a2c16';
         ctx.font = `900 10px ${FONT_STACK}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(def.name, x + cw / 2, y + ch - 3);
+        ctx.fillText(def.name, x + cw / 2, y + ch - 4);
         ctx.restore();
       } else {
         // Uncleared level: clearly show "待完成"

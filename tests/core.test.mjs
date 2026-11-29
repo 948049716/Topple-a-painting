@@ -502,6 +502,11 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.overlay = 'info';
     app.renderer.render(160, 0.016);
 
+    // Verify new AI domino emblems & gallery gold frame exist in the loaded atlas
+    for (const sp of ['domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split', 'card_level_gold']) {
+      assert.equal(app.atlas.has(sp), true, `UIAtlas must include ${sp}`);
+    }
+
     // Verify all 20 levels compile with 2x2 HD art and render cleanly across fusion wave, gallery & 20-art collage
     for (const lv of app.engine.levels) {
       assert.equal(lv.hdScale, 2, `Lv.${lv.def.levelId} must have 2x2 hdArt`);
@@ -510,11 +515,37 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     }
     app.engine.loadLevelById(7, false);
     const lv7 = app.engine.currentLevel();
-    for (const [y, x, d] of lv7.def.sol) {
+
+    // Verify bottom progress grows synchronously with falling dominoes (and animates smoothly) instead of jumping immediately
+    app.renderer.overlay = 'none';
+    app.renderer.screen = 'play';
+    let firstEvents = [];
+    const offCap = app.engine.onEvent(ev => {
+      if (ev.type === 'CASCADE_STARTED' && firstEvents.length === 0) firstEvents = ev.events;
+    });
+    const [sy0, sx0, sd0] = lv7.def.sol[0];
+    app.engine.pushCell(sy0 * lv7.W + sx0, sd0);
+    offCap();
+    assert.ok(bgmCtx.volume < 0.3, 'BGM should gently duck during active cascade');
+    assert.equal(app.renderer.visualFallenCount, 0, 'Visual progress must stay 0 before first domino falls');
+    for (let k = 0; k < Math.min(5, firstEvents.length); k++) {
+      const ev = firstEvents[k];
+      app.renderer.triggerFall(ev.cellIndex, ev.fallDir, k + 1, 200 + k * 50);
+      app.renderer.render(200 + k * 50, 0.05);
+    }
+    assert.equal(app.renderer.visualFallenCount, 5, 'Visual progress must match dominoes fallen so far');
+    assert.ok(
+      app.renderer.progressAnimCount > 0 && app.renderer.progressAnimCount < firstEvents.length,
+      'Animated progress must glide smoothly with falling dominoes instead of jumping to engine total'
+    );
+    app.engine.completeCascade();
+    assert.ok(bgmCtx.volume > 0.3, 'BGM should restore volume after cascade');
+    assert.equal(app.renderer.visualFallenCount, firstEvents.length, 'Visual progress must match total after cascade ends');
+
+    for (let si = 1; si < lv7.def.sol.length; si++) {
+      const [y, x, d] = lv7.def.sol[si];
       app.engine.pushCell(y * lv7.W + x, d);
-      assert.ok(bgmCtx.volume < 0.3, 'BGM should gently duck during active cascade');
       app.engine.completeCascade();
-      assert.ok(bgmCtx.volume > 0.3, 'BGM should restore volume after cascade');
     }
     app.renderer.screen = 'play';
     app.renderer.winWaveStartMs = 1000;

@@ -54,16 +54,17 @@ export class DominoCache {
   }
 
   /**
-   * Re-bake only when cellSize, dpr, or skinId changes.
-   * Uses calm matte Plan B vector baking across all skins (single soft micro-dot normal tiles,
-   * crisp pastel-blue turn arrows, warm pastel-amber 4-way split crosses) for clutter-free readability.
+   * Re-bake only when cellSize, dpr, skinId, or atlas availability changes.
+   * Keeps the calm matte Plan B standing tile body across all skins, paired with
+   * AI-painted storybook directional arrow & 4-way burst emblems from the master atlas.
    * @param {number} cellSize
    * @param {number} dpr
    * @param {SkinDef} skin
-   * @param {import('./ui-atlas.js').UIAtlas | null} [_atlas=null]
+   * @param {import('./ui-atlas.js').UIAtlas | null} [atlas=null]
    */
-  ensure(cellSize, dpr, skin, _atlas = null) {
-    const cacheKey = `${skin.id}_planB_v1`;
+  ensure(cellSize, dpr, skin, atlas = null) {
+    const hasAi = Boolean(atlas && atlas.has('domino_emblem_split') && atlas.has('domino_emblem_right'));
+    const cacheKey = `${skin.id}_planB_v2_${hasAi ? 'ai' : 'vec'}`;
     if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === cacheKey) {
       return;
     }
@@ -86,7 +87,7 @@ export class DominoCache {
     /** @type {('.' | '^' | '>' | 'v' | '<' | '+')[]} */
     const keys = ['.', '^', '>', 'v', '<', '+'];
     for (let idx = 0; idx < keys.length; idx++) {
-      this.bakeSingle(ctx, idx * this.stride, 0, cellSize, keys[idx], skin);
+      this.bakeSingle(ctx, idx * this.stride, 0, cellSize, keys[idx], skin, atlas);
     }
     ctx.restore();
   }
@@ -99,8 +100,9 @@ export class DominoCache {
    * @param {number} cs
    * @param {'.' | '^' | '>' | 'v' | '<' | '+'} tp
    * @param {SkinDef} skin
+   * @param {import('./ui-atlas.js').UIAtlas | null} [atlas=null]
    */
-  bakeSingle(ctx, ox, oy, cs, tp, skin) {
+  bakeSingle(ctx, ox, oy, cs, tp, skin, atlas = null) {
     const pad = 5;
     const inset = Math.max(1.2, cs * 0.045);
     const depth = Math.max(2.4, Math.min(3.8, cs * 0.088));
@@ -147,7 +149,7 @@ export class DominoCache {
     roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
     ctx.stroke();
 
-    // 5) Plan B Center Symbol
+    // 5) Center Symbol (Plan B micro-dot for normal; AI-painted storybook emblems for arrows & 4-way split)
     const cx = x + w / 2;
     const cy = y + h / 2;
 
@@ -159,49 +161,59 @@ export class DominoCache {
       ctx.arc(cx, cy, pr, 0, Math.PI * 2);
       ctx.fill();
     } else if (tp === '+') {
-      // Crisp 4-way cross with neat arrowheads in rich burnt amber (zero white outline noise)
-      const arm = w * 0.285;
-      const head = Math.max(2.6, w * 0.105);
-      ctx.strokeStyle = skin.splitIcon;
-      ctx.lineWidth = Math.max(1.9, w * 0.072);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - arm);
-      ctx.lineTo(cx, cy + arm);
-      ctx.moveTo(cx - arm, cy);
-      ctx.lineTo(cx + arm, cy);
-      // 4 crisp arrowheads
-      ctx.moveTo(cx - head, cy - arm + head); ctx.lineTo(cx, cy - arm); ctx.lineTo(cx + head, cy - arm + head);
-      ctx.moveTo(cx - head, cy + arm - head); ctx.lineTo(cx, cy + arm); ctx.lineTo(cx + head, cy + arm - head);
-      ctx.moveTo(cx - arm + head, cy - head); ctx.lineTo(cx - arm, cy); ctx.lineTo(cx - arm + head, cy + head);
-      ctx.moveTo(cx + arm - head, cy - head); ctx.lineTo(cx + arm, cy); ctx.lineTo(cx + arm - head, cy + head);
-      ctx.stroke();
+      const em = w * 0.86;
+      if (!atlas || !atlas.drawSprite(ctx, 'domino_emblem_split', cx - em / 2, cy - em / 2, em, em)) {
+        // Sculpted 4-way compass starburst fallback
+        const arm = w * 0.32;
+        const waist = w * 0.13;
+        ctx.fillStyle = skin.splitIcon;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - arm);
+        ctx.lineTo(cx + waist, cy - waist);
+        ctx.lineTo(cx + arm, cy);
+        ctx.lineTo(cx + waist, cy + waist);
+        ctx.lineTo(cx, cy + arm);
+        ctx.lineTo(cx - waist, cy + waist);
+        ctx.lineTo(cx - arm, cy);
+        ctx.lineTo(cx - waist, cy - waist);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffdf88';
+        ctx.beginPath();
+        ctx.arc(cx, cy, w * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
-      // Clean solid-head directional arrow in calm deep blue
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(DIR_RAD[tp]);
-      const tail = -w * 0.25;
-      const neck = w * 0.07;
-      const tip = w * 0.28;
-      const wing = w * 0.20;
-      ctx.strokeStyle = skin.turnIcon;
-      ctx.fillStyle = skin.turnIcon;
-      ctx.lineWidth = Math.max(2.3, w * 0.105);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tail, 0);
-      ctx.lineTo(neck, 0);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tip, 0);
-      ctx.lineTo(neck - w * 0.03, -wing);
-      ctx.lineTo(neck - w * 0.03, wing);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      const emMap = {
+        '^': 'domino_emblem_up',
+        '>': 'domino_emblem_right',
+        'v': 'domino_emblem_down',
+        '<': 'domino_emblem_left'
+      };
+      const em = w * 0.78;
+      if (!atlas || !atlas.drawSprite(ctx, emMap[tp], cx - em / 2, cy - em / 2, em, em)) {
+        // Plump rounded directional arrow fallback
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(DIR_RAD[tp]);
+        const tail = -w * 0.25;
+        const neck = w * 0.04;
+        const tip = w * 0.28;
+        const wing = w * 0.22;
+        const halfStem = w * 0.105;
+        ctx.fillStyle = skin.turnIcon;
+        ctx.beginPath();
+        ctx.moveTo(tail, -halfStem);
+        ctx.lineTo(neck, -halfStem);
+        ctx.lineTo(neck, -wing);
+        ctx.lineTo(tip, 0);
+        ctx.lineTo(neck, wing);
+        ctx.lineTo(neck, halfStem);
+        ctx.lineTo(tail, halfStem);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.restore();

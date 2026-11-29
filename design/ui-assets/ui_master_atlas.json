@@ -2,8 +2,8 @@
   "meta": {
     "image": "ui_master_spritesheet.png",
     "width": 1600,
-    "height": 1360,
-    "spriteCount": 61,
+    "height": 1560,
+    "spriteCount": 67,
     "styleReference": "design/ui-screens/00_style_reference.jpeg"
   },
   "frames": {
@@ -505,6 +505,48 @@
       "w": 122,
       "h": 126,
       "category": "tile"
+    },
+    "domino_emblem_up": {
+      "x": 36,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_right": {
+      "x": 160,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_down": {
+      "x": 284,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_left": {
+      "x": 408,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_split": {
+      "x": 532,
+      "y": 1394,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "card_level_gold": {
+      "x": 719,
+      "y": 1363,
+      "w": 152,
+      "h": 166,
+      "category": "card"
     }
   }
 }

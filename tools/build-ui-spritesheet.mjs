@@ -9,7 +9,7 @@ const ASSETS_DIR = path.join(ROOT, 'design', 'ui-assets');
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const SHEET_W = 1600;
-const SHEET_H = 1360;
+const SHEET_H = 1560;
 
 const HTML = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -267,27 +267,282 @@ function drawWoodCircleBtn(ctx, cx, cy, r, iconType) {
 
 function drawWoodPillBlank(ctx, x, y, w, h, variant = 'wood', disabled = false) {
   ctx.save();
-  if (disabled) ctx.globalAlpha = 0.56;
+  if (disabled) ctx.globalAlpha = 0.62;
   const r = h / 2;
-  ctx.fillStyle = 'rgba(14, 15, 38, 0.35)';
-  rr(ctx, x, y + 6, w, h, r); ctx.fill();
+  // Soft grounded shadow
+  ctx.fillStyle = 'rgba(14, 15, 38, 0.34)';
+  rr(ctx, x, y + 7, w, h, r); ctx.fill();
+
   const theme = variant === 'orange'
-    ? { top: '#ffad42', mid: '#f08122', bot: '#cf5d10', lip: '#993e06', out: '#4a1f06', hi: 'rgba(255,244,205,0.45)' }
+    ? {
+        rimTop: '#ffd27a', rimBot: '#c75c0e',
+        top: '#ffb64d', mid: '#f08322', bot: '#cc5b0e',
+        groove: 'rgba(112, 42, 4, 0.42)',
+        lip: '#943a05', out: '#421a04',
+        hi: 'rgba(255, 248, 214, 0.56)',
+        grain: 'rgba(155, 66, 10, 0.16)'
+      }
     : variant === 'green'
-    ? { top: '#6cc97a', mid: '#4ca85a', bot: '#378743', lip: '#25612e', out: '#183d1e', hi: 'rgba(230,255,232,0.4)' }
-    : { top: '#ae6c40', mid: '#8c522c', bot: '#6d3d1d', lip: '#512b13', out: '#3a1e0e', hi: 'rgba(255,224,180,0.34)' };
+    ? {
+        rimTop: '#9ae29f', rimBot: '#2e7d3b',
+        top: '#71cc7e', mid: '#4ca85a', bot: '#338040',
+        groove: 'rgba(20, 68, 28, 0.38)',
+        lip: '#235e2c', out: '#16381b',
+        hi: 'rgba(232, 255, 234, 0.48)',
+        grain: 'rgba(24, 78, 34, 0.15)'
+      }
+    : disabled
+    ? {
+        rimTop: '#9c8573', rimBot: '#5c493c',
+        top: '#8a7362', mid: '#705b4c', bot: '#594639',
+        groove: 'rgba(38, 28, 20, 0.36)',
+        lip: '#44352b', out: '#2d2119',
+        hi: 'rgba(240, 226, 210, 0.28)',
+        grain: 'rgba(42, 30, 22, 0.16)'
+      }
+    : {
+        // Matches AI-generated round walnut wood buttons & 00_style_reference.jpeg
+        rimTop: '#c98856', rimBot: '#6e3d1e',
+        top: '#b17042', mid: '#8e542e', bot: '#6e3e1f',
+        groove: 'rgba(54, 26, 10, 0.48)',
+        lip: '#4f2912', out: '#361909',
+        hi: 'rgba(255, 226, 184, 0.44)',
+        grain: 'rgba(66, 33, 14, 0.22)'
+      };
+
+  // Sculpted 3D bottom thickness lip
   ctx.fillStyle = theme.lip;
-  rr(ctx, x, y + 4.5, w, h, r); ctx.fill();
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5; ctx.stroke();
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, theme.top); g.addColorStop(0.55, theme.mid); g.addColorStop(1, theme.bot);
-  ctx.fillStyle = g;
+  rr(ctx, x, y + 5, w, h, r); ctx.fill();
+  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.6; ctx.stroke();
+
+  // Outer carved bevel ring (mirrors AI circular button outer rim!)
+  const rimG = ctx.createLinearGradient(0, y, 0, y + h);
+  rimG.addColorStop(0, theme.rimTop);
+  rimG.addColorStop(0.5, theme.mid);
+  rimG.addColorStop(1, theme.rimBot);
+  ctx.fillStyle = rimG;
   rr(ctx, x, y, w, h, r); ctx.fill();
-  if (variant === 'wood') drawWoodTexture(ctx, x, y, w, h, r);
-  ctx.strokeStyle = theme.hi; ctx.lineWidth = 2.5;
-  rr(ctx, x + 3.5, y + 3.5, w - 7, h - 7, r - 3.5); ctx.stroke();
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5;
+
+  // Recessed carved inner panel face
+  const inset = 6.5;
+  const ir = r - inset;
+  const faceG = ctx.createLinearGradient(0, y + inset, 0, y + h - inset);
+  faceG.addColorStop(0, theme.top);
+  faceG.addColorStop(0.55, theme.mid);
+  faceG.addColorStop(1, theme.bot);
+  ctx.fillStyle = faceG;
+  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir); ctx.fill();
+
+  // Subtle organic woodgrain inside face (horizontal wave lines for seamless 9-slice)
+  ctx.save();
+  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir);
+  ctx.clip();
+  ctx.strokeStyle = theme.grain;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const gy = y + inset + 12 + i * 15;
+    ctx.beginPath();
+    ctx.moveTo(x, gy);
+    ctx.bezierCurveTo(x + w * 0.33, gy - 2.2, x + w * 0.66, gy + 2.2, x + w, gy);
+    ctx.stroke();
+  }
+  // Soft top glossy band inside face
+  const sheen = ctx.createLinearGradient(0, y + inset, 0, y + inset + 22);
+  sheen.addColorStop(0, 'rgba(255, 244, 220, 0.24)');
+  sheen.addColorStop(1, 'rgba(255, 244, 220, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x + inset, y + inset, w - inset * 2, 22);
+  ctx.restore();
+
+  // Carved inner groove shadow + warm upper lip highlight
+  ctx.strokeStyle = theme.groove; ctx.lineWidth = 2.2;
+  rr(ctx, x + inset, y + inset, w - inset * 2, h - inset * 2, ir); ctx.stroke();
+
+  ctx.strokeStyle = theme.hi; ctx.lineWidth = 2;
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, r - 3); ctx.stroke();
+
+  // Crisp dark espresso outer outline
+  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.6;
   rr(ctx, x, y, w, h, r); ctx.stroke();
+  ctx.restore();
+}
+
+function drawGalleryGoldCard(ctx, lx, ly, cw, ch) {
+  ctx.save();
+  // Grounded soft shadow
+  ctx.fillStyle = 'rgba(42, 34, 14, 0.34)';
+  rr(ctx, lx + 1.5, ly + 5, cw, ch, 19); ctx.fill();
+
+  // 1) Outer antique bronze-gold 3D molding lip
+  ctx.fillStyle = '#8f530a';
+  rr(ctx, lx, ly + 2.5, cw, ch, 18); ctx.fill();
+
+  // 2) Main sculpted brushed metallic gold frame body
+  const frameG = ctx.createLinearGradient(lx, ly, lx + cw, ly + ch);
+  frameG.addColorStop(0.00, '#fff3ab');
+  frameG.addColorStop(0.18, '#f7c93d');
+  frameG.addColorStop(0.42, '#d48a14');
+  frameG.addColorStop(0.56, '#ffea8a');
+  frameG.addColorStop(0.76, '#e09a1a');
+  frameG.addColorStop(0.92, '#b86d0b');
+  frameG.addColorStop(1.00, '#f5c43c');
+  ctx.fillStyle = frameG;
+  rr(ctx, lx, ly, cw, ch, 18); ctx.fill();
+
+  // Subtle diagonal museum-gold specular ribbon across frame bevel
+  ctx.save();
+  rr(ctx, lx, ly, cw, ch, 18);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 252, 224, 0.36)';
+  ctx.beginPath();
+  ctx.moveTo(lx + 18, ly - 10);
+  ctx.lineTo(lx + 52, ly - 10);
+  ctx.lineTo(lx - 10, ly + 68);
+  ctx.lineTo(lx - 10, ly + 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(lx + cw - 12, ly + ch - 60);
+  ctx.lineTo(lx + cw + 10, ly + ch - 38);
+  ctx.lineTo(lx + cw - 42, ly + ch + 10);
+  ctx.lineTo(lx + cw - 66, ly + ch + 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Raised champagne-gold top/left bevel highlight & deep bronze outer contour
+  ctx.strokeStyle = 'rgba(255, 250, 212, 0.82)';
+  ctx.lineWidth = 2.4;
+  rr(ctx, lx + 3, ly + 3, cw - 6, ch - 6, 15.5); ctx.stroke();
+
+  ctx.strokeStyle = '#5c3208';
+  ctx.lineWidth = 3.2;
+  rr(ctx, lx, ly, cw, ch, 18); ctx.stroke();
+
+  // 3) Inner recessed gilded fillet & warm cream gallery mat
+  const m = 8.5;
+  ctx.fillStyle = '#995c0d';
+  rr(ctx, lx + m - 1.2, ly + m - 1.2, cw - (m - 1.2) * 2, ch - (m - 1.2) * 2, 12); ctx.fill();
+
+  const matG = ctx.createLinearGradient(0, ly + m, 0, ly + ch - m);
+  matG.addColorStop(0, '#fffaf0');
+  matG.addColorStop(0.76, '#fff4d6');
+  matG.addColorStop(1, '#f7dfa0');
+  ctx.fillStyle = matG;
+  rr(ctx, lx + m, ly + m, cw - m * 2, ch - m * 2, 10.5); ctx.fill();
+
+  // 4) Recessed sage-green painting canvas window with thin inner gold lip
+  const wx = lx + 12;
+  const wy = ly + 12;
+  const ww = cw - 24;
+  const wh = ch - 45;
+  ctx.fillStyle = '#d99c26';
+  rr(ctx, wx - 1.5, wy - 1.5, ww + 3, wh + 3, 9.5); ctx.fill();
+  const feltG = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  feltG.addColorStop(0, '#8ba16e');
+  feltG.addColorStop(1, '#9db280');
+  ctx.fillStyle = feltG;
+  rr(ctx, wx, wy, ww, wh, 8); ctx.fill();
+  // Soft top inner shadow inside art window
+  ctx.strokeStyle = 'rgba(54, 72, 34, 0.34)';
+  ctx.lineWidth = 2;
+  rr(ctx, wx + 1, wy + 1, ww - 2, wh - 2, 7.5); ctx.stroke();
+
+  // 5) Ornate golden corner filigree clasps & pearl rivets on all 4 corners
+  const corners = [
+    [lx + 8, ly + 8, 1, 1],
+    [lx + cw - 8, ly + 8, -1, 1],
+    [lx + 8, ly + ch - 8, 1, -1],
+    [lx + cw - 8, ly + ch - 8, -1, -1]
+  ];
+  for (const [cx, cy, sx, sy] of corners) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sx, sy);
+    // Embossed gold corner L-flourish bracket
+    ctx.fillStyle = '#ffe98c';
+    ctx.strokeStyle = '#6e3c07';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-4.5, 11);
+    ctx.quadraticCurveTo(-5, -5, 11, -4.5);
+    ctx.quadraticCurveTo(5, -1, 2, 2);
+    ctx.quadraticCurveTo(-1, 5, -4.5, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Bright gold corner pearl stud
+    ctx.fillStyle = '#fff5bd';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 6) Tiny royal golden diamond crest centered on top frame molding
+  const topCx = lx + cw / 2;
+  const topCy = ly + 3.5;
+  ctx.save();
+  ctx.fillStyle = '#fff1a6';
+  ctx.strokeStyle = '#6e3c07';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(topCx, topCy - 5.5);
+  ctx.lineTo(topCx + 8.5, topCy);
+  ctx.lineTo(topCx, topCy + 5.5);
+  ctx.lineTo(topCx - 8.5, topCy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(topCx - 1.5, topCy - 1, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 7) Subtle decorative gilded accents on bottom nameplate strip
+  const nameY = ly + ch - 19;
+  ctx.fillStyle = '#d18e1d';
+  for (const dx of [lx + 18, lx + cw - 18]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, nameY - 2.6);
+    ctx.lineTo(dx + 2.6, nameY);
+    ctx.lineTo(dx, nameY + 2.6);
+    ctx.lineTo(dx - 2.6, nameY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGalleryClearedWoodCard(ctx, lx, ly, cw, ch) {
+  ctx.save();
+  // Grounded soft shadow
+  ctx.fillStyle = 'rgba(42, 54, 24, 0.26)';
+  rr(ctx, lx + 1, ly + 4, cw, ch, 17); ctx.fill();
+
+  // Natural warm light-oak wooden frame (zero gold/yellow so gold frame stands out!)
+  const woodG = ctx.createLinearGradient(0, ly, 0, ly + ch);
+  woodG.addColorStop(0, '#c6996b');
+  woodG.addColorStop(1, '#9d6f45');
+  ctx.fillStyle = woodG;
+  rr(ctx, lx, ly, cw, ch, 17); ctx.fill();
+  ctx.strokeStyle = '#5c381c';
+  ctx.lineWidth = 2.6;
+  rr(ctx, lx, ly, cw, ch, 17); ctx.stroke();
+
+  // Warm cream parchment inner card
+  const m = 5.5;
+  ctx.fillStyle = '#fcf4e5';
+  rr(ctx, lx + m, ly + m, cw - m * 2, ch - m * 2, 12.5); ctx.fill();
+
+  // Recessed sage-green canvas window
+  ctx.fillStyle = '#92a676';
+  rr(ctx, lx + 11, ly + 11, cw - 22, ch - 43, 9); ctx.fill();
+  ctx.strokeStyle = 'rgba(72, 92, 50, 0.25)';
+  ctx.lineWidth = 1.6;
+  rr(ctx, lx + 11.5, ly + 11.5, cw - 23, ch - 44, 8.5); ctx.stroke();
   ctx.restore();
 }
 
@@ -488,7 +743,14 @@ async function build() {
   ctx.restore();
   reg('progress_bar_fill', 1220, 320, 342, 40, 'bar', [16, 16, 16, 16]);
 
-  // === ROW 3 (y=510..635): 10 Circular Carved Wooden Buttons ===
+  const loadAi = (name) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = '/ai-sprites/' + name + '.png';
+  });
+
+  // === ROW 3 (y=510..635): 10 Circular Carved Wooden Buttons (AI-generated storybook wood style) ===
   const circleKinds = [
     ['btn_circle_base', null],
     ['btn_circle_help', 'help'],
@@ -501,12 +763,18 @@ async function build() {
     ['btn_circle_close', 'close'],
     ['btn_circle_share', 'share']
   ];
-  circleKinds.forEach(([name, icon], i) => {
+  for (let i = 0; i < circleKinds.length; i++) {
+    const [name, icon] = circleKinds[i];
     const cx = 82 + i * 156;
     const cy = 568;
-    drawWoodCircleBtn(ctx, cx, cy, 42, icon);
+    const aiImg = icon ? await loadAi(name) : null;
+    if (aiImg) {
+      ctx.drawImage(aiImg, cx - 50, cy - 48, 100, 106);
+    } else {
+      drawWoodCircleBtn(ctx, cx, cy, 42, icon);
+    }
     reg(name, cx - 50, cy - 48, 100, 106, 'button');
-  });
+  }
 
   // === ROW 4 (y=655..780): 4 Blank Wooden Pill Bases + 5 Standalone Action Icons ===
   const pills = [
@@ -522,33 +790,51 @@ async function build() {
   });
 
   const standIcons = ['undo', 'bulb', 'reset', 'play', 'star_gold'];
-  standIcons.forEach((ic, i) => {
+  for (let i = 0; i < standIcons.length; i++) {
+    const ic = standIcons[i];
     const cx = 1148 + i * 94, cy = 716;
-    drawStandaloneIcon(ctx, cx, cy, ic);
+    const aiImg = await loadAi('icon_' + ic);
+    if (aiImg) {
+      ctx.drawImage(aiImg, cx - 32, cy - 32, 64, 64);
+    } else {
+      drawStandaloneIcon(ctx, cx, cy, ic);
+    }
     reg('icon_' + ic, cx - 32, cy - 32, 64, 64, 'icon');
-  });
+  }
 
   // === ROW 5 (y=800..990): Badges, Medals, Switches & 3 Level-Select Card Bases ===
-  // Red notification dot
-  ctx.save();
-  ctx.fillStyle = '#fff7e8'; ctx.beginPath(); ctx.arc(54, 868, 15, 0, Math.PI * 2); ctx.fill();
-  const rg = ctx.createRadialGradient(51, 864, 2, 54, 868, 12);
-  rg.addColorStop(0, '#ff7b6b'); rg.addColorStop(1, '#d92820');
-  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(54, 868, 12, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // Red notification dot (AI-generated glossy storybook bead)
+  const aiRedDot = await loadAi('badge_red_dot');
+  if (aiRedDot) {
+    ctx.drawImage(aiRedDot, 34, 848, 40, 40);
+  } else {
+    ctx.save();
+    ctx.fillStyle = '#fff7e8'; ctx.beginPath(); ctx.arc(54, 868, 15, 0, Math.PI * 2); ctx.fill();
+    const rg = ctx.createRadialGradient(51, 864, 2, 54, 868, 12);
+    rg.addColorStop(0, '#ff7b6b'); rg.addColorStop(1, '#d92820');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(54, 868, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   reg('badge_red_dot', 34, 848, 40, 40, 'badge');
 
-  // Gold / Silver / Bronze rank medals
-  [['medal_rank_1', '1', '#f2b705'], ['medal_rank_2', '2', '#9aa7b8'], ['medal_rank_3', '3', '#d9823b']].forEach(([name, num, col], i) => {
+  // Gold / Silver / Bronze rank medals (AI-generated sculpted storybook medals)
+  const medals = [['medal_rank_1', '1', '#f2b705'], ['medal_rank_2', '2', '#9aa7b8'], ['medal_rank_3', '3', '#d9823b']];
+  for (let i = 0; i < medals.length; i++) {
+    const [name, num, col] = medals[i];
     const cx = 142 + i * 96, cy = 868;
-    ctx.save();
-    ctx.fillStyle = col; ctx.strokeStyle = '#5c3312'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.font = '900 32px ' + FONT;
-    strokeTextChunky(ctx, num, cx, cy + 2, '#ffffff', '#5c3312', 5);
-    ctx.restore();
+    const aiMedal = await loadAi(name);
+    if (aiMedal) {
+      ctx.drawImage(aiMedal, cx - 38, cy - 38, 76, 76);
+    } else {
+      ctx.save();
+      ctx.fillStyle = col; ctx.strokeStyle = '#5c3312'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '900 32px ' + FONT;
+      strokeTextChunky(ctx, num, cx, cy + 2, '#ffffff', '#5c3312', 5);
+      ctx.restore();
+    }
     reg(name, cx - 38, cy - 38, 76, 76, 'badge');
-  });
+  }
 
   // Toggle switches ON & OFF
   [['toggle_on', true], ['toggle_off', false]].forEach(([name, isOn], i) => {
@@ -586,21 +872,22 @@ async function build() {
   ctx.restore();
   reg('tag_pending_muted', 936, 840, 130, 54, 'badge');
 
-  // 3 Level-Select Card Bases (Cleared gold / Next playable orange / Locked pending)
+  // 3 Level-Select Card Bases (Cleared natural wood / Next playable orange / Locked pending)
+  // Note: Ornate Perfect Gold Frame ('card_level_gold') is rendered in Row 8 below!
+  drawGalleryClearedWoodCard(ctx, 1094, 812, 140, 152);
+  reg('card_level_cleared', 1089, 807, 152, 166, 'card');
+
   const lvCards = [
-    ['card_level_cleared', '#fffaf0', '#f2b705', 4, true],
-    ['card_level_next', '#fff3dc', '#ff8e24', 4, false],
-    ['card_level_locked', '#eae0cd', '#85603e', 2.5, false]
+    ['card_level_next', '#fff3dc', '#ff8e24', 4],
+    ['card_level_locked', '#eae0cd', '#85603e', 2.5]
   ];
-  lvCards.forEach(([name, bgCol, brCol, lw, hasFelt], i) => {
+  lvCards.forEach(([name, bgCol, brCol, lw], idx) => {
+    const i = idx + 1;
     const lx = 1094 + i * 166, ly = 812, cw = 140, ch = 152;
     ctx.save();
     ctx.fillStyle = 'rgba(42, 54, 24, 0.25)'; rr(ctx, lx + 1, ly + 4, cw, ch, 18); ctx.fill();
     ctx.fillStyle = bgCol; rr(ctx, lx, ly, cw, ch, 18); ctx.fill();
     ctx.strokeStyle = brCol; ctx.lineWidth = lw; rr(ctx, lx + 1, ly + 1, cw - 2, ch - 2, 17); ctx.stroke();
-    if (hasFelt) {
-      ctx.fillStyle = '#97ab78'; rr(ctx, lx + 10, ly + 10, cw - 20, ch - 42, 12); ctx.fill();
-    }
     ctx.restore();
     reg(name, lx - 5, ly - 5, cw + 12, ch + 14, 'card');
   });
@@ -649,6 +936,29 @@ async function build() {
     reg('tile_' + code, tx - 6, ty - 6, s + 12, s + 16, 'tile');
   });
 
+  // === ROW 8 (y=1355..1545): AI Domino Directional/4-Way Emblems + Ornate Gallery Gold Frame ===
+  const dominoEmblems = [
+    'domino_emblem_up',
+    'domino_emblem_right',
+    'domino_emblem_down',
+    'domino_emblem_left',
+    'domino_emblem_split'
+  ];
+  for (let i = 0; i < dominoEmblems.length; i++) {
+    const name = dominoEmblems[i];
+    const ex = 36 + i * 124;
+    const ey = 1394;
+    const aiEm = await loadAi(name);
+    if (aiEm) {
+      ctx.drawImage(aiEm, ex, ey, 96, 96);
+    }
+    reg(name, ex, ey, 96, 96, 'domino');
+  }
+
+  // Ornate Perfect Gold Gallery Frame (baroque carved metallic gold molding + corner filigree + crown crest)
+  drawGalleryGoldCard(ctx, 724, 1368, 140, 152);
+  reg('card_level_gold', 719, 1363, 152, 166, 'card');
+
   const payload = {
     meta: {
       image: 'ui_master_spritesheet.png',
@@ -677,6 +987,17 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(HTML);
+    return;
+  }
+  if (req.method === 'GET' && req.url && req.url.startsWith('/ai-sprites/')) {
+    const fname = path.basename(req.url);
+    const fp = path.join(ASSETS_DIR, 'ai-sprites', fname);
+    if (fs.existsSync(fp)) {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      res.end(fs.readFileSync(fp));
+    } else {
+      res.writeHead(404); res.end('Not Found');
+    }
     return;
   }
   const chunks = [];
