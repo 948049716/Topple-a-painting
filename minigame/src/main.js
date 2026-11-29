@@ -70,7 +70,7 @@ export async function bootstrap(platform) {
     platform.submitLeaderboardScore(buildCloudKVData(save));
   }
 
-  // Non-blocking CloudBase login: cross-device merge + strict new-user invite attribution
+  // Non-blocking CloudBase login: cross-device merge + strict new-user invite attribution + pre-warm global rank
   void cloudSync.initAndLogin(launchParams.inviterOpenId).then(ok => {
     if (!ok) return;
     sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
@@ -78,6 +78,7 @@ export async function bootstrap(platform) {
     if (save.countCleared() > 0 && platform.submitLeaderboardScore) {
       platform.submitLeaderboardScore(buildCloudKVData(save));
     }
+    void cloudSync.fetchLeaderboard('progress');
   });
 
   // Active cascade playback queue driven strictly by rAF timestamps (pause-safe, zero setTimeout drift)
@@ -238,8 +239,10 @@ export async function bootstrap(platform) {
       }
     }
     renderer.openLeaderboard(tab);
-    if (target !== 'friends') {
-      void cloudSync.fetchLeaderboard(target === 'chain' ? 'chain' : 'progress');
+    if (target === 'chain') {
+      void cloudSync.fetchLeaderboard('chain');
+    } else {
+      void cloudSync.fetchLeaderboard('progress');
     }
   }
 
@@ -261,10 +264,16 @@ export async function bootstrap(platform) {
       renderer.galleryNeedsAutoScroll = true;
       sound.playTap();
     } else if (id === 'close_overlay') {
+      if (renderer.overlay === 'leaderboard' && platform.postOpenDataMessage) {
+        platform.postOpenDataMessage({ type: 'HIDE_RANK' });
+      }
       renderer.overlay = 'none';
       sound.playUndo();
     } else if (id === 'back_select' || id === 'open_gallery') {
       if (engine.busy) return;
+      if (renderer.overlay === 'leaderboard' && platform.postOpenDataMessage) {
+        platform.postOpenDataMessage({ type: 'HIDE_RANK' });
+      }
       renderer.overlay = 'none';
       renderer.screen = 'select';
       renderer.galleryNeedsAutoScroll = true;
@@ -380,7 +389,7 @@ export async function bootstrap(platform) {
       }
       sound.syncBgm();
       if (sound.bgmEnabled && !sound.muted) sound.playTap();
-      renderer.showToast(sound.bgmEnabled ? '已开启午后画室背景音乐' : '已关闭背景音乐', currentNowMs);
+      renderer.showToast(sound.bgmEnabled ? '已开启微风画室背景音乐' : '已关闭背景音乐', currentNowMs);
     } else if (id === 'toggle_haptics') {
       sound.haptics = engine.toggleHaptics();
       if (sound.haptics) platform.vibrateShort('light');

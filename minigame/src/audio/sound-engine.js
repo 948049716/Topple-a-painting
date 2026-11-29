@@ -4,7 +4,7 @@ import { SAME_LAYER_MAX_VOICES, VIBRATE_THROTTLE_MS } from '../core/constants.js
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 
-// G-major pentatonic (Japanese Yo healing scale: G-A-B-D-E), harmonically locked to "午后画室" BGM
+// G-major pentatonic (Japanese Yo healing scale: G-A-B-D-E), harmonically locked to "微风画室" BGM
 const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
 
 /**
@@ -74,7 +74,7 @@ export class SoundEngine {
     /** @type {BgmPlayer | null} */
     this.bgm = null;
     this.bgmSrc = 'assets/bgm_sunny_atelier.mp3';
-    this.bgmBaseVolume = 0.34;
+    this.bgmBaseVolume = 0.24;
     this.bgmDucked = false;
     this.bgmRequested = false;
     this.isHidden = false;
@@ -389,7 +389,7 @@ export class SoundEngine {
 
   /**
    * Studio Ghibli-inspired harp, celesta & glass furin wind-chime victory bloom ("绘本成画风铃竖琴").
-   * Harmonically locked to Gmaj9 in "午后画室" BGM.
+   * Harmonically locked to Gmaj9 in "微风画室" BGM.
    */
   playWin() {
     // Soft warm G3 + D4 pedal pad

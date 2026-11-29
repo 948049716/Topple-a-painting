@@ -168,23 +168,78 @@ export class CanvasRenderer {
     return Boolean(this.platform.getOpenDataCanvas && this.platform.getOpenDataCanvas());
   }
 
+  /**
+   * Compute canonical leaderboard modal & list viewport coordinates (single source of truth
+   * shared by openLeaderboard, resize, and drawLeaderboardOverlay).
+   */
+  computeLeaderboardLayout() {
+    const mx = 14;
+    const my = 56;
+    const mw = this.logicalW - 28;
+    const mh = this.logicalH - 94;
+    const tabY = my + 78;
+    const tabH = 29;
+    const shareH = 38;
+    const shareY = my + mh - 16 - shareH;
+    const myCardH = 46;
+    const myCardY = shareY - 8 - myCardH;
+    const listX = mx + 16;
+    const listY = tabY + tabH + 10;
+    const listW = mw - 32;
+    const listH = Math.max(120, myCardY - 10 - listY);
+    return { mx, my, mw, mh, tabY, tabH, shareH, shareY, myCardH, myCardY, listX, listY, listW, listH };
+  }
+
+  /**
+   * Resize WeChat's OpenDataContext `sharedCanvas` from the MAIN domain (the only domain
+   * permitted by WeChat Mini-Game runtime to change sharedCanvas.width / .height).
+   * @param {{ w: number; h: number }} rect
+   * @returns {{ resized: boolean; dpr: number }}
+   */
+  syncOpenDataCanvasSize(rect) {
+    const dpr = Math.min(2, Math.max(1, this.vp.dpr * this.scale));
+    const shared = this.platform.getOpenDataCanvas ? this.platform.getOpenDataCanvas() : null;
+    if (!shared) return { resized: false, dpr };
+    const targetW = Math.max(1, Math.round(rect.w * dpr));
+    const targetH = Math.max(1, Math.round(rect.h * dpr));
+    if (shared.width !== targetW || shared.height !== targetH) {
+      shared.width = targetW;
+      shared.height = targetH;
+      return { resized: true, dpr };
+    }
+    return { resized: false, dpr };
+  }
+
+  /**
+   * Post current viewport & level count to WeChat openDataContext after syncing sharedCanvas size.
+   */
+  postOpenDataShowRank() {
+    if (!this.platform.postOpenDataMessage) return;
+    const layout = this.computeLeaderboardLayout();
+    this.rankListRect = { x: layout.listX, y: layout.listY, w: layout.listW, h: layout.listH };
+    const { dpr } = this.syncOpenDataCanvasSize(this.rankListRect);
+    this.platform.postOpenDataMessage({
+      type: 'SHOW_RANK',
+      tab: 'progress',
+      width: this.rankListRect.w,
+      height: this.rankListRect.h,
+      dpr,
+      totalLevels: this.engine.levels.length
+    });
+  }
+
   /** @param {LeaderboardTab} [tab] */
   openLeaderboard(tab) {
     if (tab) this.rankTab = tab;
     if (this.rankTab === 'friends' && !this.hasWeChatFriendsRank()) {
       this.rankTab = 'progress';
     }
+    const layout = this.computeLeaderboardLayout();
+    this.rankListRect = { x: layout.listX, y: layout.listY, w: layout.listW, h: layout.listH };
     this.rankScrollY = 0;
     this.overlay = 'leaderboard';
-    if (this.rankTab === 'friends' && this.platform.postOpenDataMessage) {
-      this.platform.postOpenDataMessage({
-        type: 'SHOW_RANK',
-        tab: 'progress',
-        width: this.rankListRect.w,
-        height: this.rankListRect.h,
-        dpr: this.vp.dpr * this.scale,
-        totalLevels: this.engine.levels.length
-      });
+    if (this.rankTab === 'friends') {
+      this.postOpenDataShowRank();
     }
   }
 
@@ -1842,6 +1897,133 @@ export class CanvasRenderer {
   }
 
   /**
+   * Seamless vector wooden capsule button strictly synced to `design/ui-screens/00_style_reference.jpeg`.
+   * Drawn as a single continuous stadium path so semicircular end caps NEVER show 9-slice seams
+   * at any width, height, or DPR, and the top-left corner specular highlight never stretches.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} y
+   * @param {number} w
+   * @param {number} h
+   * @param {'wood' | 'orange' | 'green'} variant
+   * @param {boolean} disabled
+   */
+  drawStorybookPill(ctx, x, y, w, h, variant, disabled) {
+    const isDis = disabled && variant !== 'green';
+    const pal = variant === 'orange' && !isDis
+      ? {
+          out: '#4a1e08',
+          lipTop: '#b04e10', lipBot: '#863506', crease: '#752c04',
+          top: '#f7a542', upper: '#ee8b28', mid: '#e2761a', bot: '#d16310',
+          rimTop: '#ffd58c', rimBot: 'rgba(130, 48, 6, 0.34)',
+          spec: 'rgba(255, 246, 214, 0.44)'
+        }
+      : variant === 'green'
+      ? {
+          out: '#1b3d20',
+          lipTop: '#2e6b37', lipBot: '#204e26', crease: '#1b4220',
+          top: '#6cbd71', upper: '#55a95c', mid: '#47964e', bot: '#3a8241',
+          rimTop: '#a9e8ad', rimBot: 'rgba(24, 68, 30, 0.34)',
+          spec: 'rgba(234, 255, 236, 0.38)'
+        }
+      : isDis
+      ? {
+          out: '#352922',
+          lipTop: '#52443b', lipBot: '#3f342d', crease: '#382d27',
+          top: '#8a786b', upper: '#7d6b5f', mid: '#716054', bot: '#645449',
+          rimTop: '#afa094', rimBot: 'rgba(48, 36, 30, 0.32)',
+          spec: 'rgba(242, 234, 224, 0.20)'
+        }
+      : {
+          // Exact RGB-sampled palette from design/ui-screens/00_style_reference.jpeg ("撤销 / 提示 3 / 重摆")
+          out: '#3e1d13',
+          lipTop: '#713a2a', lipBot: '#5c2c1e', crease: '#5e291a',
+          top: '#a56748', upper: '#a06243', mid: '#975b40', bot: '#8a503a',
+          rimTop: '#c28a68', rimBot: 'rgba(72, 30, 18, 0.34)',
+          spec: 'rgba(255, 224, 196, 0.36)'
+        };
+
+    const r = Math.min(w / 2, h / 2);
+    const lip = Math.max(2.6, Math.min(4.2, h * 0.105));
+    const faceH = Math.max(12, h - lip);
+    const faceR = Math.min(w / 2, faceH / 2);
+
+    ctx.save();
+    // 1) Soft grounded ambient shadow beneath the wooden pill
+    ctx.fillStyle = 'rgba(18, 16, 40, 0.34)';
+    roundRectPath(ctx, x + 0.5, y + 3.2, w - 1, h, r);
+    ctx.fill();
+
+    // 2) Full 3D wooden underside bevel body (encased within the outer pill contour)
+    const lipG = ctx.createLinearGradient(0, y + faceH - 2, 0, y + h);
+    lipG.addColorStop(0, pal.lipTop);
+    lipG.addColorStop(1, pal.lipBot);
+    ctx.fillStyle = lipG;
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.fill();
+
+    // Subtle dark crease right beneath the raised top cushion face (exact ref_buttons detail)
+    ctx.fillStyle = pal.crease;
+    roundRectPath(ctx, x + 0.8, y + 1.2, w - 1.6, faceH + 0.8, faceR);
+    ctx.fill();
+
+    // 3) Raised silky-matte cushion top face (one seamless stadium path — ZERO splice seams!)
+    const faceG = ctx.createLinearGradient(0, y, 0, y + faceH);
+    faceG.addColorStop(0.00, pal.top);
+    faceG.addColorStop(0.24, pal.upper);
+    faceG.addColorStop(0.64, pal.mid);
+    faceG.addColorStop(1.00, pal.bot);
+    ctx.fillStyle = faceG;
+    roundRectPath(ctx, x + 0.6, y + 0.5, w - 1.2, faceH - 0.5, faceR);
+    ctx.fill();
+
+    // 4) Clipped interior craftsmanship: continuous warm upper bevel rim + delicate top-left corner specular
+    ctx.save();
+    roundRectPath(ctx, x + 1.2, y + 1.1, w - 2.4, faceH - 1.7, Math.max(2, faceR - 0.8));
+    ctx.clip();
+
+    // Warm upper inner bevel rim curving smoothly around top & shoulders (sampled #c28a68 from ref)
+    ctx.strokeStyle = pal.rimTop;
+    ctx.lineWidth = Math.max(1.5, Math.min(2.1, faceH * 0.052));
+    roundRectPath(ctx, x + 2.0, y + 2.0, w - 4.0, faceH - 1.2, Math.max(2, faceR - 1.6));
+    ctx.stroke();
+
+    // Soft warm underside inner rim along bottom of cushion face
+    ctx.strokeStyle = pal.rimBot;
+    ctx.lineWidth = 1.4;
+    roundRectPath(ctx, x + 1.6, y + 0.4, w - 3.2, faceH - 1.8, Math.max(2, faceR - 1.2));
+    ctx.stroke();
+
+    // Iconic fairytale top-left corner specular arc + tiny droplet (anchored to left semicircle so it NEVER stretches!)
+    const capR = Math.max(6, faceR - 4.4);
+    const capCx = x + faceR;
+    const capCy = y + faceR + 0.4;
+    const specW = Math.max(1.8, Math.min(2.6, faceH * 0.068));
+    ctx.strokeStyle = pal.spec;
+    ctx.lineWidth = specW;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(capCx, capCy, capR, Math.PI * 1.16, Math.PI * 1.29);
+    ctx.stroke();
+
+    // Companion tiny glossy droplet below the left tail of the arc
+    const dotAng = Math.PI * 1.07;
+    ctx.fillStyle = pal.spec;
+    ctx.beginPath();
+    ctx.arc(capCx + Math.cos(dotAng) * capR, capCy + Math.sin(dotAng) * capR, specW * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // 5) Crisp storybook dark espresso outer outline wrapping entire button seamlessly
+    ctx.strokeStyle = pal.out;
+    ctx.lineWidth = 1.85;
+    roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} x
    * @param {number} y
@@ -1853,20 +2035,9 @@ export class CanvasRenderer {
    */
   drawWoodBtn(ctx, x, y, w, h, label, id, opts = {}) {
     const { variant = 'wood', iconSprite, redDot = false, disabled = false, fontSize = 13, payload } = opts;
-    const sp = disabled && variant !== 'green'
-      ? 'btn_pill_disabled'
-      : (variant === 'orange' ? 'btn_pill_orange' : (variant === 'green' ? 'btn_pill_green' : 'btn_pill_wood'));
 
     ctx.save();
-    if (!this.atlas.drawNineSlice(ctx, sp, x - 2, y - 2, w + 4, h + 6, 0.36)) {
-      ctx.globalAlpha = disabled && variant !== 'green' ? 0.5 : 1;
-      ctx.fillStyle = variant === 'orange' ? '#f08122' : (variant === 'green' ? '#4ca85a' : '#8c522c');
-      roundRectPath(ctx, x, y, w, h, h / 2);
-      ctx.fill();
-      ctx.strokeStyle = '#3a1e0e';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    this.drawStorybookPill(ctx, x, y, w, h, variant, disabled);
 
     ctx.font = fontSpec(fontSize, '900');
     const textW = ctx.measureText(label).width;
@@ -1874,13 +2045,14 @@ export class CanvasRenderer {
     const icGap = iconSprite ? 4 : 0;
     const totalW = icSize + icGap + textW;
     const startX = x + (w - totalW) / 2;
-    const cy = y + h / 2;
+    const lip = Math.max(2.6, Math.min(4.2, h * 0.105));
+    const cy = y + (h - lip) * 0.5 + 0.5;
 
     if (iconSprite) {
       this.atlas.drawSprite(ctx, iconSprite, startX, cy - icSize / 2, icSize, icSize);
     }
-    const strokeCol = variant === 'orange' ? '#4a1f06' : (variant === 'green' ? '#183d1e' : '#3a1e0e');
-    const textCol = disabled && variant !== 'green' ? '#d7c8b8' : '#fffaf0';
+    const strokeCol = variant === 'orange' && !disabled ? '#4a1f06' : (variant === 'green' ? '#183d1e' : '#3e1d13');
+    const textCol = disabled && variant !== 'green' ? '#ded1c4' : '#fffaf0';
     drawOutlinedText(ctx, label, startX + icSize + icGap + textW / 2, cy + 0.5, textCol, strokeCol, 2.8);
 
     if (redDot && !disabled) {
@@ -2928,6 +3100,7 @@ export class CanvasRenderer {
     const allCleared = cleared >= totalLevels;
     const nextPlayId = Math.min(totalLevels, Math.max(1, this.engine.save.data.highestUnlockedLevel));
     const cloudProgress = this.cloudSync ? this.cloudSync.getLeaderboardData('progress') : null;
+    const rankLoading = Boolean(this.cloudSync && !cloudProgress && this.cloudSync.isLeaderboardLoading('progress'));
     const rankInfo = buildLeaderboard(this.engine.save, 'progress', cloudProgress);
 
     ctx.save();
@@ -2998,9 +3171,12 @@ export class CanvasRenderer {
         'left',
         { stroke: '#3b1f0e', lineWidth: 2.6, weight: '900' }
       );
+      const subRankStr = rankLoading
+        ? `★ ${gold} 枚金框 · 最高连 ×${this.engine.save.data.globalBestChain}`
+        : `★ ${gold} 枚金框 · 最高连 ×${this.engine.save.data.globalBestChain} · 第${rankInfo.myEntry.rank}名`;
       this.drawRichText(
         ctx,
-        `★ ${gold} 枚金框 · 最高连 ×${this.engine.save.data.globalBestChain} · 第${rankInfo.myEntry.rank}名`,
+        subRankStr,
         bx + 12,
         by + 33,
         10,
@@ -3169,57 +3345,75 @@ export class CanvasRenderer {
         ctx.textBaseline = 'bottom';
         ctx.fillText(def.name, x + cw / 2, y + ch - 4.5);
         ctx.restore();
-      } else {
+      } else if (isNextPlayable) {
         ctx.save();
-        if (isNextPlayable) {
-          drawNumCoin('#ffa642', '#e06c14', '#7a3506', '#fffaf0');
-        } else {
-          drawNumCoin('#ded3be', '#c7b89e', '#8f785c', '#6b533b');
-        }
+        drawNumCoin('#ffa642', '#e06c14', '#7a3506', '#fffaf0');
 
         const iconY = y + Math.max(12, Math.floor((ch - 44) * 0.42) + 8);
-        if (isNextPlayable) {
-          const ds = Math.min(20, Math.floor(ch * 0.28));
-          this.drawMiniDominoIcon(ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
-        } else {
-          const fw = 24;
-          const fh = 16;
-          const fx = x + (cw - fw) / 2;
-          ctx.save();
-          ctx.strokeStyle = 'rgba(125, 95, 65, 0.48)';
-          ctx.lineWidth = 1.2;
-          if (ctx.setLineDash) ctx.setLineDash([3, 2]);
-          roundRectPath(ctx, fx, iconY, fw, fh, 4);
-          ctx.stroke();
-          ctx.restore();
-          ctx.fillStyle = 'rgba(125, 95, 65, 0.55)';
-          ctx.font = fontSpec(10, '900');
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('?', x + cw / 2, iconY + fh / 2 + 0.5);
-        }
+        const ds = Math.min(20, Math.floor(ch * 0.28));
+        this.drawMiniDominoIcon(ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
 
         const tagW = Math.min(cw - 10, 46);
         const tagH = 16;
         const tagX = x + (cw - tagW) / 2;
         const tagY = y + ch - 32;
-        const tagSp = isNextPlayable ? 'tag_pending_orange' : 'tag_pending_muted';
-        if (!this.atlas.drawSprite(ctx, tagSp, tagX - 1, tagY - 1, tagW + 2, tagH + 2)) {
-          ctx.fillStyle = isNextPlayable ? '#ff8e24' : 'rgba(133, 96, 62, 0.22)';
+        if (!this.atlas.drawSprite(ctx, 'tag_pending_orange', tagX - 1, tagY - 1, tagW + 2, tagH + 2)) {
+          ctx.fillStyle = '#ff8e24';
           roundRectPath(ctx, tagX, tagY, tagW, tagH, 8);
           ctx.fill();
-          ctx.fillStyle = isNextPlayable ? '#fffaf0' : '#6e5239';
+          ctx.fillStyle = '#fffaf0';
           ctx.font = fontSpec(9, 'bold');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('待完成', x + cw / 2, tagY + tagH / 2 + 0.5);
         }
 
-        ctx.fillStyle = isNextPlayable ? '#6b3b18' : '#82674d';
+        ctx.fillStyle = '#6b3b18';
         ctx.font = fontSpec(9.5, 'bold');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
         ctx.fillText(`第${def.levelId}关`, x + cw / 2, y + ch - 3);
+        ctx.restore();
+      } else {
+        // Redesigned Locked Card ("待解锁"): cohesive muted aged-oak gallery picture frame +
+        // twine-veiled sage canvas + crisp square storybook wooden-brass padlock + clean bottom nameplate.
+        ctx.save();
+        drawNumCoin('#ded0b6', '#bfa888', '#6b533b', '#523b26');
+
+        // Align padlock optically centered over the twine X inside card_level_locked's recessed window
+        const lockCx = (x - 1) + (cw + 2) * 0.493;
+        const lockCy = (y - 1) + (ch + 3) * 0.422;
+        const lockSz = Math.min(31, Math.max(22, Math.round(Math.min(cw * 0.75, ch * 0.62) * 0.64)));
+
+        if (!this.atlas.drawSprite(ctx, 'icon_lock_wood', lockCx - lockSz / 2, lockCy - lockSz / 2, lockSz, lockSz)) {
+          // Storybook procedural fallback padlock matching warm wood + antique bronze palette
+          const bw = lockSz * 0.68;
+          const bh = lockSz * 0.52;
+          const bx = lockCx - bw / 2;
+          const by = lockCy - bh * 0.25;
+          ctx.strokeStyle = '#5c422c';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(lockCx, by, bw * 0.30, Math.PI, 0);
+          ctx.stroke();
+          ctx.fillStyle = '#c48f52';
+          roundRectPath(ctx, bx, by, bw, bh, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#472414';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#472414';
+          ctx.beginPath();
+          ctx.arc(lockCx, by + bh * 0.46, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Clean bottom nameplate centered inside the cream mat band (clear of bottom wood bevel)
+        ctx.fillStyle = '#6f553b';
+        ctx.font = fontSpec(9.2, 'bold');
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('待解锁', x + cw / 2, y + ch - 11.5);
         ctx.restore();
       }
 
@@ -3274,7 +3468,7 @@ export class CanvasRenderer {
       bottomBarY,
       wRank,
       bottomBarH,
-      `排行 · 第${rankInfo.myEntry.rank}名`,
+      rankLoading ? '排行榜' : `排行 · 第${rankInfo.myEntry.rank}名`,
       'open_leaderboard',
       {
         variant: 'wood',
@@ -3424,23 +3618,26 @@ export class CanvasRenderer {
     const activeTab = (this.rankTab === 'friends' && !hasFriends) ? 'progress' : this.rankTab;
     const rankKey = activeTab === 'chain' ? 'chain' : 'progress';
     const cloudData = this.cloudSync ? this.cloudSync.getLeaderboardData(rankKey) : null;
+    const isLoadingCloud = Boolean(this.cloudSync && !cloudData && this.cloudSync.isLeaderboardLoading(rankKey));
     const rankData = buildLeaderboard(this.engine.save, rankKey, cloudData);
 
-    const mx = 14;
-    const my = 56;
-    const mw = this.logicalW - 28;
-    const mh = this.logicalH - 94;
+    const layout = this.computeLeaderboardLayout();
+    const { mx, my, mw, mh, tabY, tabH, shareH, shareY, myCardH, myCardY, listX, listY, listW, listH } = layout;
+    this.rankListRect = { x: listX, y: listY, w: listW, h: listH };
+
     const totalLevels = this.engine.levels.length;
+    const cleared = this.engine.save.countCleared();
+    const bestChain = this.engine.save.data.globalBestChain;
     const subtitle = activeTab === 'friends'
       ? '微信好友实时成绩（过关自动同步云端）'
-      : (rankData.isCloud
-        ? `全服实时排行 · 第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`
-        : `当前排第 ${rankData.myEntry.rank} 名 · ${this.engine.save.countCleared()}/${totalLevels} 画 · 最高连 ×${this.engine.save.data.globalBestChain}`);
+      : (isLoadingCloud
+        ? `全服实时排行 · ${cleared}/${totalLevels} 画 · 最高连 ×${bestChain}`
+        : (rankData.isCloud
+          ? `全服实时排行 · 第 ${rankData.myEntry.rank} 名 · ${cleared}/${totalLevels} 画 · 最高连 ×${bestChain}`
+          : `当前排第 ${rankData.myEntry.rank} 名 · ${cleared}/${totalLevels} 画 · 最高连 ×${bestChain}`));
     this.drawModalBackdrop(ctx, '画师排行榜', subtitle, my, mh);
 
     // Tab strip
-    const tabY = my + 78;
-    const tabH = 29;
     const tabPad = 16;
     const tabGap = 6;
     /** @type {{ id: LeaderboardTab; label: string }[]} */
@@ -3464,28 +3661,40 @@ export class CanvasRenderer {
       });
     });
 
-    const shareH = 38;
-    const shareY = my + mh - 16 - shareH;
-    const myCardH = 46;
-    const myCardY = shareY - 8 - myCardH;
-
-    const listX = mx + 16;
-    const listY = tabY + tabH + 10;
-    const listW = mw - 32;
-    const listH = Math.max(120, myCardY - 10 - listY);
-    this.rankListRect = { x: listX, y: listY, w: listW, h: listH };
-
     if (activeTab === 'friends' && hasFriends) {
+      // If viewport resized while open, re-sync main-domain sharedCanvas size & notify openDataContext
+      const { resized } = this.syncOpenDataCanvasSize(this.rankListRect);
+      if (resized) {
+        this.postOpenDataShowRank();
+      }
       const shared = this.platform.getOpenDataCanvas ? this.platform.getOpenDataCanvas() : null;
       ctx.save();
-      ctx.fillStyle = '#f4e6ce';
-      roundRectPath(ctx, listX, listY, listW, listH, 12);
+      // Match modal parchment backdrop so each #f4e6ce friend card stands out cleanly like Global tabs
+      ctx.fillStyle = '#faf0dc';
+      roundRectPath(ctx, listX, listY, listW, listH, 10);
       ctx.fill();
-      if (shared) {
-        roundRectPath(ctx, listX, listY, listW, listH, 12);
+      if (shared && shared.width > 0 && shared.height > 0) {
+        roundRectPath(ctx, listX, listY, listW, listH, 10);
         ctx.clip();
         ctx.drawImage(/** @type {CanvasImageSource} */ (/** @type {unknown} */ (shared)), listX, listY, listW, listH);
       }
+      ctx.restore();
+    } else if (isLoadingCloud) {
+      // Calm cloud-loading state — NEVER flash fake MASTER_BENCHMARKS before CloudBase responds
+      this.rankMaxScrollY = 0;
+      this.rankScrollY = 0;
+      ctx.save();
+      ctx.fillStyle = '#faf0dc';
+      roundRectPath(ctx, listX, listY, listW, listH, 10);
+      ctx.fill();
+      ctx.fillStyle = '#855a37';
+      ctx.font = fontSpec(13, 'bold');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('正在读取全服排行榜...', listX + listW / 2, listY + listH / 2 - 10);
+      ctx.fillStyle = '#a07953';
+      ctx.font = fontSpec(10.5, 'bold');
+      ctx.fillText('实时同步画师战绩中，请稍候', listX + listW / 2, listY + listH / 2 + 12);
       ctx.restore();
     } else {
       const rowH = 40;
@@ -3580,7 +3789,11 @@ export class CanvasRenderer {
     ctx.font = fontSpec(12, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`我的排名：第 ${rankData.myEntry.rank} 名`, listX + 10, myCardY + 15);
+    ctx.fillText(
+      isLoadingCloud ? '我的排名：读取中...' : `我的排名：第 ${rankData.myEntry.rank} 名`,
+      listX + 10,
+      myCardY + 15
+    );
 
     this.drawRichText(
       ctx,
@@ -3596,7 +3809,8 @@ export class CanvasRenderer {
     ctx.fillStyle = '#875b34';
     ctx.font = fontSpec(10, 'bold');
     ctx.textAlign = 'left';
-    ctx.fillText(this.fitSingleLine(ctx, rankData.nextTargetHint, listW - 20), listX + 10, myCardY + 32);
+    const myHint = isLoadingCloud ? '正在同步全服最新排名...' : rankData.nextTargetHint;
+    ctx.fillText(this.fitSingleLine(ctx, myHint, listW - 20), listX + 10, myCardY + 32);
     ctx.restore();
 
     this.drawWoodBtn(ctx, listX, shareY, listW, shareH, '分享我的战绩', 'share_rank', { variant: 'orange', fontSize: 13 });
@@ -4013,8 +4227,8 @@ export class CanvasRenderer {
 
     drawToggleRow(
       my + 128,
-      '午后画室背景音乐',
-      muted ? '总音效已静音 · 点击可恢复音乐' : '木吉他与钢琴实录风配乐，舒缓循环',
+      '微风画室背景音乐',
+      muted ? '总音效已静音 · 点击可恢复音乐' : '木吉他、竖琴与风笛轻柔治愈长曲',
       bgmEnabled && !muted,
       'toggle_bgm'
     );

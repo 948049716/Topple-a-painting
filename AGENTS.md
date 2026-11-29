@@ -4,13 +4,29 @@
 
 ---
 
+## 0. 当前版本状态与多 AI 版本同步红线（必读）
+
+| 项目 | 当前口径 |
+| :--- | :--- |
+| **当前目标版本** | **`v1.0.0`**（微信小游戏首发版本，**尚未正式上线**） |
+| **唯一版本真源** | `package.json`（`"version": "1.0.0"`）↔ `package-lock.json` ↔ `minigame/src/core/constants.js`（`GAME_VERSION = '1.0.0'`） |
+| **当前版本需求文档** | [**`docs/releases/v1.0.0.md`**](docs/releases/v1.0.0.md)（所有 `v1.0.0` 需求、验收勾选项与待办均统一维护在此） |
+| **版本修改唯一命令** | `npm run set:version -- <X.Y.Z>`（由 `tools/verify-minigame.mjs` 在 `npm run verify:all` 中强校验三处完全一致） |
+
+> **多 AI 协作铁律**：
+> 1. **严禁任何 AI 擅自修改或递增版本号**；在项目负责人明确下达「升级版本至 `X.Y.Z`」指令之前，当前所有需求与修复均归属 `v1.0.0`。
+> 2. 接手任何新需求前，先读取 `docs/releases/v1.0.0.md` 对齐范围；完成需求后同步勾选更新该清单。
+> 3. `.github/workflows/wx-upload.yml` 会自动读取 `package.json` 主次版本拼装开发版上传号 `<major>.<minor>.<run_number>`，无需手动改动 workflow。
+
+---
+
 ## 1. 项目概览与当前版本状态
 
-- **游戏名称**：《推倒一幅画》（微信小游戏原生工程，当前共 **50 关**：首发 `1～20` + 扩关 `21～50`）
+- **游戏名称**：《推倒一幅画》（微信小游戏原生工程，当前共 **50 关**：`1～20` + `21～50`）
 - **AppID**：`wx923bf8440b65a1af`（见 `minigame/project.config.json`）
 - **技术栈**：纯原生 ES Module + Canvas 2D + WebAudio / `InnerAudioContext` + 外置 TypeScript JSDoc 校验（`jsconfig.json` + `types/*.d.ts`），**零运行时构建依赖**。
-- **当前版本与包体状态**：`v1.1.0`（50 关，全部 2×2 高清子像素画），主包体积约 `1820 KB`（上限 `4096 KB`），已通过四级自动化门禁（含 19 项单测、全 50 关紧界证明与跨关去重门禁）。
-- **自动发版 CI**：`.github/workflows/wx-upload.yml` —— 每次推送至 `main` 且改动 `minigame/**`、`types/**` 或 workflow 本身时，自动运行 `npm run verify:all` 并通过 `miniprogram-ci` 上传新开发版 `1.0.<run_number>`。**严禁将任何 `*.key` 密钥提交入库。**
+- **当前版本与包体状态**：`v1.0.0`（未正式上线，50 关全部 2×2 高清子像素画），主包体积约 `3310 KB`（上限 `4096 KB`），已通过四级自动化门禁（含 27 项单测、全 50 关紧界证明与跨关去重门禁、版本号强一致门禁）。
+- **自动发版 CI**：`.github/workflows/wx-upload.yml` —— 每次推送至 `main` 且改动 `minigame/**`、`types/**` 或 workflow 本身时，自动运行 `npm run verify:all` 并通过 `miniprogram-ci` 按 `package.json` 主次版本自动上传新开发版 `<major>.<minor>.<run_number>`。**严禁将任何 `*.key` 密钥提交入库。**
 
 ---
 
@@ -61,12 +77,12 @@
    - 未倒骨牌采用 **Plan B 极简磨砂牌身** + AI 生图高辨识符号（圆润皇室蓝四向箭头 + 四向琥珀星芒分岔符），严禁恢复杂乱底纹。
    - 局内底部「成画进度」条使用 `visualFallenCount` / `progressAnimCount` 与骨牌倒下过程实时缓动同步增长，禁止一推瞬间跳满。
    - 所有星星图标（含标题条、金框统计、排行榜、微信好友榜子域）统一使用 AI 生成的 `icon_star_gold` 贴图（主域通过 `drawRichText`，子域从总精灵图裁取），严禁裸画文字 `★`。
-   - 画廊采用香槟金斜切画框（`card_level_gold`）、暖枫木通关框（`card_level_cleared`）、圆角编号徽章与枕状立体胶囊按钮。
+   - 画廊采用香槟金斜切画框（`card_level_gold`）、暖枫木通关框（`card_level_cleared`）、麻绳封存橡木待解锁框（`card_level_locked` + AI 绘本木铜锁 `icon_lock_wood` + 底部「待解锁」铭牌）、圆角编号徽章与枕状立体胶囊按钮。
 5. **统一圆体字库与自动子集化**
-   - 全局字体采用开源圆体 **ChillRoundGothic Bold**（寒蝉圆黑体，SIL OFL 协议），打包产物为 `minigame/assets/game_font.ttf`（约 `190 KB`，591 字）。
+   - 全局字体采用开源圆体 **ChillRoundGothic Bold**（寒蝉圆黑体，SIL OFL 协议），打包产物为 `minigame/assets/game_font.ttf`（约 `205 KB`）。
    - **强制规范**：只要修改或新增了 `minigame/` 内的任何中文文本，**必须执行 `npm run build:font`** 重新扫描文字并生成子集字库，确保输出 `MISSING_CJK=0`！
 6. **背景音乐与日系治愈音效**
-   - **BGM**：`minigame/assets/bgm_sunny_atelier.mp3`（《午后画室》，G 大调 88 BPM，98.2 秒无缝循环，由 `python3 tools/compose-bgm.py` 经 FluidSynth + `FluidR3_GM.sf2` 真实采样乐器合成：尼龙吉他、三角钢琴、低音提琴、铝板琴、长笛、弦乐与竖琴）。
+   - **BGM**：`minigame/assets/bgm_sunny_atelier.mp3`（《微风画室》，G 大调 72 BPM，56 小节 6 乐章共 **186.7 秒 / 3 分 07 秒**无缝循环，**严禁加入钢琴**；由 `python3 tools/compose-bgm.py` 经 FluidSynth + `FluidR3_GM.sf2` 真实采样乐器轻柔混音合成：尼龙吉他、竖琴、木质马林巴、铝板琴、低音提琴、长笛、大提琴、陶笛与轻弦乐，母带响度约 `-20.7 LUFS`、运行时基础音量 `0.24`）。
    - **游戏音效（日系治愈风格）**：`minigame/src/audio/sound-engine.js`，全套按 G 调五声音阶与 BGM 锁定：
      - `playClack`：毛毡木槌 + 双失谐卡林巴/钢片琴 + 长连（≥3 层）风铃回声（4 套皮肤分别对应暖阳卡林巴 / 樱花马林巴 / 星夜八音盒 / 庭院鹿威竹筒水滴）；
      - `playTap`：动森风「水滴木珠」轻点音；
@@ -82,11 +98,11 @@
 修改 `minigame/` 代码时，以下约束由 `tools/verify-minigame.mjs` 与 `tests/core.test.mjs` 强制守护：
 
 1. **零浏览器 DOM 全局对象**：`minigame/` 下严禁出现 `window.`、`document.`、`eval`、`new Function`。
-2. **微信画布创建规则**：`wx.createCanvas()` 首次调用必须同步执行作为唯一主屏画布；后续离屏画布统一二次调用 `wx.createCanvas()`，**严禁使用 `wx.createOffscreenCanvas`**（小游戏无此 API）。
+2. **微信画布与开放数据域规则**：`wx.createCanvas()` 首次调用必须同步执行作为唯一主屏画布；后续离屏画布统一二次调用 `wx.createCanvas()`，**严禁使用 `wx.createOffscreenCanvas`**（小游戏无此 API）；开放数据域 `sharedCanvas` 的 `width`/`height` **只能由主域修改**（`syncOpenDataCanvasSize`），严禁在 `minigame/openDataContext/index.js` 中覆盖 `canvas.width`/`canvas.height`。
 3. **iOS WebAudio 安全**：AudioNode `.connect()` 在 iOS 微信返回 `undefined`，**严禁链式写法** `a.connect(b).connect(c)`，必须逐行连接并包 `try/catch`。
 4. **Canvas 2D 性能与兼容**：避免 `createRadialGradient` 与 `shadowBlur`；`drawImage` 的宽高参数必须严格 `> 0`（防 iOS CoreGraphics 异常）。
 5. **合规底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（失败页求助分享与通关分享不发放奖励）。
-6. **主包体积**：`minigame/` 总计必须 `<= 4096 KB`（当前约 `1820 KB`）。
+6. **主包体积与版本一致**：`minigame/` 总计必须 `<= 4096 KB`（当前约 `3310 KB`），且 `package.json`、`package-lock.json` 与 `GAME_VERSION` 三处版本号必须严格一致（由 `verify-minigame.mjs` 自动拦截）。
 7. **保护历史原型**：严禁修改 `demo/domino_pixel_demo.html`。
 
 ---
@@ -94,8 +110,11 @@
 ## 5. 常用开发、资产构建与验证命令
 
 ```bash
-# 全量四级验证（每次提交前必跑：L1 tsc + L2 19项单测 + L3 全50关紧界证明与跨关去重门禁 + L4 微信包门禁）
+# 全量四级验证（每次提交前必跑：L1 tsc + L2 27项单测 + L3 全50关紧界证明与跨关去重门禁 + L4 微信包与版本号一致性门禁）
 npm run verify:all
+
+# 仅在负责人明确发版时使用：统一同步 package.json / package-lock.json / GAME_VERSION 版本号
+npm run set:version -- 1.0.0
 
 # 根据像素源稿确定性重新生成第 21～50 关并同步校验紧界与跨关去重
 npm run gen:levels
@@ -112,7 +131,7 @@ node tools/build-ui-spritesheet.mjs
 # 从 AI 源图重新提取 23 枚透明精灵部件
 python3 tools/extract_ai_ui_sprites.py
 
-# 重新合成 98 秒实录风 BGM（需本机安装 fluidsynth、fluid-soundfont-gm、ffmpeg）
+# 重新合成 3 分 07 秒无钢琴治愈 BGM《微风画室》（需本机安装 fluidsynth、fluid-soundfont-gm、ffmpeg）
 python3 tools/compose-bgm.py
 
 # 重新导出微信小游戏 1024 / 512 / 144 提审图标
@@ -125,20 +144,24 @@ node tools/render-wechat-icon.mjs
 
 | 路径 | 职责 |
 | :--- | :--- |
+| `docs/releases/v1.0.0.md` | 当前 `v1.0.0` 首发版本需求与发版清单（多 AI 共享唯一进度看板） |
+| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md` 与版本同步红线 |
+| `tools/set-version.mjs` | 唯一版本号同步脚本（同步 `package.json`、`package-lock.json`、`GAME_VERSION`） |
 | `minigame/src/main.js` | 启动引导（并发加载 `LEVEL_PACK_FILES`）、事件编排、纵向画廊拖拽/滚轮与按钮分发 |
-| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 / 分套全家福 / 全部弹窗） |
-| `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与九宫格缩放绘制 |
+| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 / 分套全家福 / 全部弹窗 / 无缝木质胶囊按钮） |
+| `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与整数边界吸附九宫格绘制 |
 | `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎 + BGM 闪避与前后台生命周期同步 |
 | `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机、加速精确 BFS 紧界求解器与跨版本解锁对账 |
 | `minigame/src/core/save.js` | 双备份 CRC32 本地存档 |
 | `minigame/src/core/leaderboard.js` | 本地标杆榜（适配 50 关 / 95 连）+ `buildCloudKVData` 微信云托管载荷构造 |
 | `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈按钮 / 隐私指引） |
-| `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（支持主域动态下发 `totalLevels`） |
-| `minigame/levels/levels_001_020.json` | 首发 1～20 关关卡与 2×2 高清像素画数据 |
-| `minigame/levels/levels_021_050.json` | `v1.1.0` 扩关 21～50 关关卡与 2×2 高清像素画数据（纯基础三牌，最大 `12×12`，`L = 1～4`） |
+| `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（支持主域动态下发 `totalLevels` 与 1:1 等比映射） |
+| `minigame/levels/levels_001_020.json` | 第 1～20 关关卡与 2×2 高清像素画数据 |
+| `minigame/levels/levels_021_050.json` | 第 21～50 关关卡与 2×2 高清像素画数据（纯基础三牌，最大 `12×12`，`L = 1～4`） |
 | `design/levels/levels_021_050.src.mjs` | 第 21～50 关手绘像素画源稿与确定性随机种子 |
 | `tools/generate-levels.mjs` | 确定性离线关卡生成器（正向连锁 + 紧界证明 + 去重拦截 + 2×2 `hdArt` 合成） |
 | `tools/lib/level-dedup.mjs` | 跨关去重引擎（画名、D4 画面/剪影/结构指纹、模糊相似度 IoU、题材与主色轮换） |
 | `tools/verify-levels.mjs` | L3 关卡全量门禁（全 50 关紧界证明 + 跨关去重与轮换硬拦截） |
-| `tests/core.test.mjs` | 19 项自动化测试（含去重/轮换拦截、纵向画廊定位与严格 iOS 微信小游戏冒烟测试） |
-| `.github/workflows/wx-upload.yml` | GitHub Actions 自动验证 + `miniprogram-ci` 上传微信开发版 |
+| `tools/verify-minigame.mjs` | L4 微信包门禁（禁 DOM 全局变量、包体上限与全仓版本号强一致校验） |
+| `tests/core.test.mjs` & `tests/cloud.test.mjs` | 27 项自动化测试（含云同步防闪现、开放数据域等比缩放、去重/轮换拦截、纵向画廊与严格 iOS 微信冒烟测试） |
+| `.github/workflows/wx-upload.yml` | GitHub Actions 自动验证 + 读取 `package.json` 主次版本经 `miniprogram-ci` 上传微信开发版 |

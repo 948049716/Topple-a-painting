@@ -336,3 +336,43 @@ test('Cloud C05: global cloud leaderboard sorts real players with avatars & nick
   assert.equal(builtChain.isCloud, true);
   assert.equal(builtChain.myEntry.rank, 1);
 });
+
+test('Cloud C06: leaderboard loading state suppresses fake benchmark flash before first cloud fetch and preserves stale data across profile/save sync', async () => {
+  const db = createMemoryCloudDB();
+  const clock = { now: Date.UTC(2026, 10, 29, 15, 0, 0) };
+  const client = makeClientEnv(db, 'player_loading', clock);
+
+  await client.cloudSync.initAndLogin();
+  // Before fetchLeaderboard has resolved, cloud is connected so UI must show loading instead of flashing bots
+  assert.equal(client.cloudSync.getLeaderboardData('progress'), null);
+  assert.equal(client.cloudSync.isLeaderboardLoading('progress'), true);
+  assert.equal(client.cloudSync.isLeaderboardLoading('chain'), true);
+
+  await client.cloudSync.fetchLeaderboard('progress');
+  assert.equal(client.cloudSync.isLeaderboardLoading('progress'), false);
+  assert.ok(client.cloudSync.getLeaderboardData('progress'));
+  // Chain tab still not fetched yet -> stays in loading state until fetched (zero bot flash!)
+  assert.equal(client.cloudSync.isLeaderboardLoading('chain'), true);
+
+  // Updating profile marks cached leaderboard stale (fetchedAt = 0) WITHOUT clearing entries to null
+  await client.cloudSync.updateProfile({ nickname: '治愈画师' });
+  const cachedAfterProfile = client.cloudSync.getLeaderboardData('progress');
+  assert.ok(cachedAfterProfile, 'Profile update must preserve cached entries (stale-while-revalidate)');
+  assert.equal(cachedAfterProfile.fetchedAt, 0);
+  assert.equal(client.cloudSync.isLeaderboardLoading('progress'), false);
+
+  // Offline environment immediately reports not-loading so local benchmarks remain available
+  const offStorage = new Map();
+  const offPlatform = {
+    name: /** @type {const} */ ('web'),
+    readStorage(k) { return offStorage.has(k) ? offStorage.get(k) : null; },
+    writeStorage(k, v) { offStorage.set(k, v); }
+  };
+  const sm = new SaveManager(offPlatform);
+  sm.load();
+  const eng = new GameEngine(LEVELS, sm);
+  const offCloud = new CloudSyncService(/** @type {any} */ (offPlatform), eng, sm);
+  await offCloud.initAndLogin();
+  assert.equal(offCloud.isLeaderboardLoading('progress'), false);
+});
+

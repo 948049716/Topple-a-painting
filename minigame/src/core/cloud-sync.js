@@ -45,6 +45,12 @@ export class CloudSyncService {
 
     /** @type {{ progress: CachedCloudLeaderboard | null; chain: CachedCloudLeaderboard | null }} */
     this.leaderboards = { progress: null, chain: null };
+    /** @type {{ progress: boolean; chain: boolean }} */
+    this.leaderboardLoading = { progress: false, chain: false };
+    /** @type {{ progress: boolean; chain: boolean }} */
+    this.leaderboardFailed = { progress: false, chain: false };
+    /** @type {{ progress: Promise<CachedCloudLeaderboard | null> | null; chain: Promise<CachedCloudLeaderboard | null> | null }} */
+    this.leaderboardInFlight = { progress: null, chain: null };
 
     /** @type {Map<string, CanvasImageSource | null>} */
     this.avatarCache = new Map();
@@ -90,6 +96,8 @@ export class CloudSyncService {
       });
       if (res && res.ok) {
         this.ready = true;
+        this.leaderboardFailed.progress = false;
+        this.leaderboardFailed.chain = false;
         if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
         if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
         if (res.user && typeof res.user === 'object') {
@@ -100,8 +108,12 @@ export class CloudSyncService {
         }
         return true;
       }
+      this.leaderboardFailed.progress = true;
+      this.leaderboardFailed.chain = true;
       return false;
     } catch {
+      this.leaderboardFailed.progress = true;
+      this.leaderboardFailed.chain = true;
       return false;
     } finally {
       this.syncing = false;
@@ -142,6 +154,8 @@ export class CloudSyncService {
         if (res.user && typeof res.user === 'object') {
           this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
         }
+        if (this.leaderboards.progress) this.leaderboards.progress.fetchedAt = 0;
+        if (this.leaderboards.chain) this.leaderboards.chain.fetchedAt = 0;
         return true;
       }
       return false;
@@ -319,15 +333,27 @@ export class CloudSyncService {
         });
         if (res && res.ok) {
           this.ready = true;
-          // Invalidate cached leaderboards so the player's new avatar/nickname shows up immediately
-          this.leaderboards.progress = null;
-          this.leaderboards.chain = null;
+          // Mark cached leaderboards stale so next open refreshes in place without flashing fallback bots
+          if (this.leaderboards.progress) this.leaderboards.progress.fetchedAt = 0;
+          if (this.leaderboards.chain) this.leaderboards.chain.fetchedAt = 0;
         }
       } catch {
         // local profile already saved
       }
     }
     return updated;
+  }
+
+  /**
+   * Whether the UI should show a calm cloud-loading state instead of falling back to local bots.
+   * @param {'progress' | 'chain'} tab
+   * @returns {boolean}
+   */
+  isLeaderboardLoading(tab) {
+    const key = tab === 'chain' ? 'chain' : 'progress';
+    if (this.leaderboards[key]) return false;
+    if (this.leaderboardLoading[key] || this.syncing) return true;
+    return this.cloudAvailable && !this.leaderboardFailed[key];
   }
 
   /**
@@ -342,33 +368,54 @@ export class CloudSyncService {
     if (!force && existing && Date.now() - existing.fetchedAt < 15000) {
       return existing;
     }
-    if (!this.cloudAvailable || !this.platform.callCloudFunction) return existing;
-
-    try {
-      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
-        action: 'getLeaderboard',
-        tab: key,
-        limit: 50
-      });
-      if (res && res.ok && Array.isArray(res.entries)) {
-        this.ready = true;
-        /** @type {CachedCloudLeaderboard} */
-        const cached = {
-          entries: /** @type {LeaderboardEntry[]} */ (res.entries),
-          myEntry: /** @type {LeaderboardEntry | null} */ (res.myEntry || null),
-          fetchedAt: Date.now()
-        };
-        this.leaderboards[key] = cached;
-        for (let i = 0; i < Math.min(15, cached.entries.length); i++) {
-          const url = cached.entries[i].avatarUrl;
-          if (url) this.getAvatarImage(url);
-        }
-        return cached;
-      }
-      return existing;
-    } catch {
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) {
+      this.leaderboardFailed[key] = true;
       return existing;
     }
+    if (!force && this.leaderboardInFlight[key]) {
+      return this.leaderboardInFlight[key];
+    }
+
+    this.leaderboardLoading[key] = true;
+    this.leaderboardFailed[key] = false;
+
+    const req = (async () => {
+      try {
+        const res = await this.platform.callCloudFunction?.(CLOUD_FUNCTION_NAME, {
+          action: 'getLeaderboard',
+          tab: key,
+          limit: 50
+        });
+        if (res && res.ok && Array.isArray(res.entries)) {
+          this.ready = true;
+          /** @type {CachedCloudLeaderboard} */
+          const cached = {
+            entries: /** @type {LeaderboardEntry[]} */ (res.entries),
+            myEntry: /** @type {LeaderboardEntry | null} */ (res.myEntry || null),
+            fetchedAt: Date.now()
+          };
+          this.leaderboards[key] = cached;
+          for (let i = 0; i < Math.min(15, cached.entries.length); i++) {
+            const url = cached.entries[i].avatarUrl;
+            if (url) this.getAvatarImage(url);
+          }
+          return cached;
+        }
+        this.leaderboardFailed[key] = !this.leaderboards[key];
+        return this.leaderboards[key];
+      } catch {
+        this.leaderboardFailed[key] = !this.leaderboards[key];
+        return this.leaderboards[key];
+      }
+    })();
+
+    this.leaderboardInFlight[key] = req;
+    return req.finally(() => {
+      this.leaderboardLoading[key] = false;
+      if (this.leaderboardInFlight[key] === req) {
+        this.leaderboardInFlight[key] = null;
+      }
+    });
   }
 
   /**

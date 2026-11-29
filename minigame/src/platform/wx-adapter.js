@@ -238,7 +238,7 @@ export class WxMiniGameAdapter {
       }
       const audio = wx.createInnerAudioContext({ useWebAudioImplement: false });
       audio.loop = true;
-      audio.volume = 0.36;
+      audio.volume = 0.24;
       audio.obeyMuteSwitch = false;
       audio.src = relPath;
       if (audio.onError) audio.onError(() => {});

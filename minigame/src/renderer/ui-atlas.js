@@ -144,23 +144,39 @@ export class UIAtlas {
     const sy1 = f.y + st;
     const sy2 = f.y + f.h - sb;
 
-    // 4 corners (guarded for positive dimensions on iOS CoreGraphics)
-    if (sl > 0 && st > 0 && dl > 0 && dt > 0) ctx.drawImage(img, sx0, sy0, sl, st, dx, dy, dl, dt);
-    if (sr > 0 && st > 0 && dr > 0 && dt > 0) ctx.drawImage(img, sx2, sy0, sr, st, dx + dl + dwMid, dy, dr, dt);
-    if (sl > 0 && sb > 0 && dl > 0 && db > 0) ctx.drawImage(img, sx0, sy2, sl, sb, dx, dy + dt + dhMid, dl, db);
-    if (sr > 0 && sb > 0 && dr > 0 && db > 0) ctx.drawImage(img, sx2, sy2, sr, sb, dx + dl + dwMid, dy + dt + dhMid, dr, db);
+    const x0 = dx;
+    const x3 = dx + dw;
+    const y0 = dy;
+    const y3 = dy + dh;
+    const x1 = dwMid > 0 ? Math.max(x0 + 1, Math.min(x3 - 1, Math.round(dx + dl))) : dx + dl;
+    const x2 = dwMid > 0 ? Math.max(x1, Math.min(x3 - 1, Math.round(dx + dw - dr))) : dx + dl;
+    const y1 = dhMid > 0 ? Math.max(y0 + 1, Math.min(y3 - 1, Math.round(dy + dt))) : dy + dt;
+    const y2 = dhMid > 0 ? Math.max(y1, Math.min(y3 - 1, Math.round(dy + dh - db))) : dy + dt;
 
-    // 4 edges + center
-    if (dwMid > 0) {
-      if (st > 0 && dt > 0) ctx.drawImage(img, sx1, sy0, swMid, st, dx + dl, dy, dwMid, dt);
-      if (sb > 0 && db > 0) ctx.drawImage(img, sx1, sy2, swMid, sb, dx + dl, dy + dt + dhMid, dwMid, db);
+    const leftW = x1 - x0;
+    const midW = x2 - x1;
+    const rightW = x3 - x2;
+    const topH = y1 - y0;
+    const midH = y2 - y1;
+    const botH = y3 - y2;
+
+    // 4 corners (guarded for positive dimensions on iOS CoreGraphics)
+    if (sl > 0 && st > 0 && leftW > 0 && topH > 0) ctx.drawImage(img, sx0, sy0, sl, st, x0, y0, leftW, topH);
+    if (sr > 0 && st > 0 && rightW > 0 && topH > 0) ctx.drawImage(img, sx2, sy0, sr, st, x2, y0, rightW, topH);
+    if (sl > 0 && sb > 0 && leftW > 0 && botH > 0) ctx.drawImage(img, sx0, sy2, sl, sb, x0, y2, leftW, botH);
+    if (sr > 0 && sb > 0 && rightW > 0 && botH > 0) ctx.drawImage(img, sx2, sy2, sr, sb, x2, y2, rightW, botH);
+
+    // 4 edges + center abutting exact snapped interior boundaries (zero seam gaps & zero shadow double-blend)
+    if (midW > 0) {
+      if (st > 0 && topH > 0) ctx.drawImage(img, sx1, sy0, swMid, st, x1, y0, midW, topH);
+      if (sb > 0 && botH > 0) ctx.drawImage(img, sx1, sy2, swMid, sb, x1, y2, midW, botH);
     }
-    if (dhMid > 0) {
-      if (sl > 0 && dl > 0) ctx.drawImage(img, sx0, sy1, sl, shMid, dx, dy + dt, dl, dhMid);
-      if (sr > 0 && dr > 0) ctx.drawImage(img, sx2, sy1, sr, shMid, dx + dl + dwMid, dy + dt, dr, dhMid);
+    if (midH > 0) {
+      if (sl > 0 && leftW > 0) ctx.drawImage(img, sx0, sy1, sl, shMid, x0, y1, leftW, midH);
+      if (sr > 0 && rightW > 0) ctx.drawImage(img, sx2, sy1, sr, shMid, x2, y1, rightW, midH);
     }
-    if (dwMid > 0 && dhMid > 0) {
-      ctx.drawImage(img, sx1, sy1, swMid, shMid, dx + dl, dy + dt, dwMid, dhMid);
+    if (midW > 0 && midH > 0) {
+      ctx.drawImage(img, sx1, sy1, swMid, shMid, x1, y1, midW, midH);
     }
     return true;
   }

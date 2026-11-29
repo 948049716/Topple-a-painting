@@ -1,45 +1,48 @@
 # 《推倒一幅画》
 
-微信轻量小游戏原生工程与策划/技术文档仓库（`v1.1.0` 全 **50 关**，含首发 20 关 + 扩关 21～50 关）。
+微信轻量小游戏原生工程与策划/技术文档仓库（`v1.0.0` 全 **50 关**，未正式上线筹备中；首发需求与进度统一维护在 [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md)）。
 
-> **AI / 开发者交接必读**：完整的架构现状、已定稿视觉/音效规范、后端与流量主广告接入说明、微信真机防坑红线及资产构建命令，请直接查阅根目录 [**`AGENTS.md`**](AGENTS.md)。
+> **AI / 开发者交接必读**：完整的当前版本状态栏、多 AI 版本号同步红线、已定稿视觉/音效规范、后端与流量主广告接入说明、微信真机防坑红线及资产构建命令，请直接查阅根目录 [**`AGENTS.md`**](AGENTS.md)。
 
 核心玩法为**竖屏单指多米诺连锁推倒像素画**：按住一块骨牌朝指定方向轻滑，借助转向牌、分岔牌与「已倒即挡」规则规划路线与顺序，在最少推力内连锁推倒整幅 2×2 高清像素画。
 
 ## 快速运行与验收
 
-* **微信开发者工具**：直接导入 [`minigame/`](minigame/) 目录即可预览、真机调试与上传（纯原生 ES Module + Canvas 2D + 纵向滚动无章节 50 关画廊与「回到进度」定位 + AI 绘本风 UI 主精灵图 + 寒蝉圆黑体自动子集字库 + 98 秒实录风《午后画室》BGM + 日系治愈风铃/卡林巴音效 + 微信开放数据域好友榜；整包约 `1.82 MB`，远低于 4 MB 上限，零运行时构建依赖）。
+* **微信开发者工具**：直接导入 [`minigame/`](minigame/) 目录即可预览、真机调试与上传（纯原生 ES Module + Canvas 2D + 纵向滚动无章节 50 关画廊与「回到进度」定位 + AI 绘本风 UI 主精灵图 + 寒蝉圆黑体自动子集字库 + 3 分 07 秒无钢琴治愈长曲《微风画室》BGM + 日系治愈风铃/卡林巴音效 + 微信开放数据域好友榜；整包约 `3.23 MB`，低于 4 MB 上限，零运行时构建依赖）。
 * **本地浏览器预览**（加载同一份 `minigame/src/` 源码）：
   ```bash
   npm run preview
   # 打开 http://localhost:4173/preview/index.html
   ```
-* **四级自动化门禁**（L1 静态类型 + L2 19 项核心/去重/微信真机模拟单测 + L3 全 50 关紧界证明与跨关去重轮换门禁 + L4 微信包规范与体积扫描）：
+* **四级自动化门禁**（L1 静态类型 + L2 27 项核心/云同步/去重/微信真机模拟单测 + L3 全 50 关紧界证明与跨关去重轮换门禁 + L4 微信包规范、体积与版本号强一致扫描）：
   ```bash
   npm install
   npm run verify:all
   ```
-* **生成扩关与重建圆体子集字库**：
+* **生成扩关、重建圆体子集字库与统一升版**：
   ```bash
-  npm run gen:levels   # 根据像素源稿确定性生成 levels_021_050.json
-  npm run build:font   # 新增/修改中文文案后重建最小字库（确保 MISSING_CJK=0）
+  npm run gen:levels            # 根据像素源稿确定性生成 levels_021_050.json
+  npm run build:font            # 新增/修改中文文案后重建最小字库（确保 MISSING_CJK=0）
+  npm run set:version -- 1.0.0  # 仅在负责人明确发版时同步修改全仓唯一版本号
   ```
 
 ## 工程目录
 
-* [`AGENTS.md`](AGENTS.md)：**项目交接总册**（当前架构/后端与流量主现状、已定稿设计红线、微信真机防坑清单、资产构建命令）
-* `minigame/`：微信小游戏原生工程（`assets/` 主精灵图/星夜背景/分享封面/圆体子集字库/《午后画室》BGM、`src/core/` 连锁推演与双备份存档核心、`src/renderer/` `UIAtlas` 与 Canvas 2D 渲染器、`src/audio/` 日系治愈音效与 BGM 闪避控制器、`src/platform/wx-adapter.js` 微信适配层与预留广告位、`openDataContext/index.js` 微信好友榜子域、`levels/levels_001_020.json` + `levels_021_050.json` 全 50 关数据）
+* [`AGENTS.md`](AGENTS.md) & [`CLAUDE.md`](CLAUDE.md)：**项目交接总册与多 AI 版本同步入口**（当前版本指针、已定稿设计红线、微信真机防坑清单、资产构建命令）
+* [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md)：**当前版本首发需求与发版清单**（跨 AI 共享的唯一需求看板）
+* `minigame/`：微信小游戏原生工程（`assets/` 主精灵图/星夜背景/分享封面/圆体子集字库/《微风画室》BGM、`src/core/` 连锁推演与双备份存档核心、`src/renderer/` `UIAtlas` 与 Canvas 2D 渲染器、`src/audio/` 日系治愈音效与 BGM 闪避控制器、`src/platform/wx-adapter.js` 微信适配层与预留广告位、`openDataContext/index.js` 微信好友榜子域、`levels/levels_001_020.json` + `levels_021_050.json` 全 50 关数据）
 * `design/`：风格基准图、AI 精灵母版与 23 枚提取部件、微信提审图标（1024/512/144）、字库清单与第 21～50 关像素源稿 `design/levels/levels_021_050.src.mjs`（详见 [`design/README.md`](design/README.md)）
 * `preview/`：本地 Web 预览壳（`index.html` + `web-adapter.js` + `serve.mjs`）
 * `types/`：外置 TypeScript 类型契约（`domain.d.ts` / `platform.d.ts` / `wx-minigame.d.ts`）
-* `tests/`：Node 22 原生单测（19 项单测覆盖 E01～E10、双备份存档、50 关与排行榜、跨版本升级解锁、纵向滚动画廊与「回到进度」、跨关 D4 去重/轮换拦截及严格 iOS 微信运行时冒烟测试）
-* `tools/`：验证与资产构建工具（`generate-levels.mjs`、`lib/level-dedup.mjs`、`verify-levels.mjs`、`verify-minigame.mjs`、`build-font-subset.mjs`、`build-ui-spritesheet.mjs`、`extract_ai_ui_sprites.py`、`compose-bgm.py`、`render-wechat-icon.mjs`）
-* `.github/workflows/wx-upload.yml`：推送 `main` 时自动跑 4 门禁并经 `miniprogram-ci` 上传微信小游戏开发版
+* `tests/`：Node 22 原生单测（27 项单测覆盖 E01～E10、双备份存档、50 关与排行榜、云端防闪现与开放数据域等比缩放、跨版本升级解锁、纵向滚动画廊与「回到进度」、跨关 D4 去重/轮换拦截及严格 iOS 微信运行时冒烟测试）
+* `tools/`：验证与资产构建工具（`set-version.mjs`、`generate-levels.mjs`、`lib/level-dedup.mjs`、`verify-levels.mjs`、`verify-minigame.mjs`、`build-font-subset.mjs`、`build-ui-spritesheet.mjs`、`extract_ai_ui_sprites.py`、`compose-bgm.py`、`render-wechat-icon.mjs`）
+* `.github/workflows/wx-upload.yml`：推送 `main` 时自动跑 4 门禁并按 `package.json` 主次版本经 `miniprogram-ci` 上传微信小游戏开发版
 
 ## 文档索引
 
 | 编号 | 文档名称 | 当前版本 |
 | :---: | :--- | :---: |
+| `发版` | [v1.0.0 首发版本需求与发版清单](docs/releases/v1.0.0.md) | `v1.0.0`（进行中） |
 | `00` | [项目文档版本号管理规范](docs/00_《推倒一幅画》项目文档版本号管理规范_v0.1.1.md) | `v0.1.1` |
 | `01` | [核心玩法策划案](docs/01_《推倒一幅画》核心玩法策划案_v0.1.0.md) | `v0.1.0` |
 | `02` | [关卡与数值策划案](docs/02_《推倒一幅画》关卡与数值策划案_v0.2.0.md) | `v0.2.0` |

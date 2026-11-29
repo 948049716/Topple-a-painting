@@ -170,7 +170,7 @@ export class WebPreviewAdapter {
     try {
       const audio = new Audio(this.baseUrl + relPath);
       audio.loop = true;
-      audio.volume = 0.36;
+      audio.volume = 0.24;
       return {
         play() {
           try {

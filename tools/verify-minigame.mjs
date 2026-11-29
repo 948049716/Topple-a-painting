@@ -56,8 +56,40 @@ function walk(dir) {
 
 walk(MG_DIR);
 
+// Enforce strict single-source version consistency across package.json, package-lock.json & GAME_VERSION
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const pkgVersion = String(pkgJson.version || '').trim();
+if (!SEMVER_RE.test(pkgVersion)) {
+  throw new Error(`Invalid SemVer in package.json: "${pkgVersion}" (expected X.Y.Z)`);
+}
+const constSrc = fs.readFileSync(path.join(MG_DIR, 'src/core/constants.js'), 'utf8');
+const gvMatch = constSrc.match(/export\s+const\s+GAME_VERSION\s*=\s*['"]([^'"]+)['"]/);
+if (!gvMatch) {
+  throw new Error('GAME_VERSION constant missing from minigame/src/core/constants.js');
+}
+const gameVersion = gvMatch[1];
+if (!SEMVER_RE.test(gameVersion) || gameVersion !== pkgVersion) {
+  throw new Error(
+    `Version mismatch: package.json (${pkgVersion}) !== GAME_VERSION (${gameVersion}). Use \`npm run set:version -- <X.Y.Z>\` to keep them in sync.`
+  );
+}
+const lockPath = path.join(ROOT, 'package-lock.json');
+if (fs.existsSync(lockPath)) {
+  const lockJson = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  const lockRootVer = String(lockJson.version || '');
+  const lockPkgVer = String(lockJson.packages?.['']?.version || '');
+  if (lockRootVer !== pkgVersion || lockPkgVer !== pkgVersion) {
+    throw new Error(
+      `package-lock.json version (${lockRootVer}/${lockPkgVer}) !== package.json (${pkgVersion}). Run \`npm run set:version -- ${pkgVersion}\`.`
+    );
+  }
+}
+
 if (totalBytes > MAX_MAIN_BYTES) {
   throw new Error(`minigame/ size (${totalBytes} B) exceeds 4 MB WeChat limit`);
 }
 
-console.log(`L4 WX GATE PASSED: ${jsFiles} JS files, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`);
+console.log(
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
+);

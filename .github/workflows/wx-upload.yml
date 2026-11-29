@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '微信小游戏版本号（留空则自动使用 1.0.<run_number>）'
+        description: '微信小游戏版本号（留空则自动读取 package.json 主次版本生成 <major>.<minor>.<run_number>）'
         required: false
         default: ''
       desc:
@@ -62,7 +62,9 @@ jobs:
           printf '%s\n' "$WX_PRIVATE_KEY" > /tmp/wx_private.key
           chmod 600 /tmp/wx_private.key
 
-          VERSION="${INPUT_VERSION:-1.0.${RUN_NUMBER}}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          MAJOR_MINOR="$(printf '%s' "$PKG_VERSION" | cut -d. -f1,2)"
+          VERSION="${INPUT_VERSION:-${MAJOR_MINOR}.${RUN_NUMBER}}"
           SHORT_SHA="${COMMIT_SHA:0:7}"
           FIRST_LINE_MSG="$(printf '%s' "$COMMIT_MSG" | head -n 1)"
           DESC="${INPUT_DESC:-CI ${SHORT_SHA}: ${FIRST_LINE_MSG:-auto upload}}"

@@ -379,107 +379,98 @@ function drawWoodCircleBtn(ctx, cx, cy, r, iconType) {
 function drawWoodPillBlank(ctx, x, y, w, h, variant = 'wood', disabled = false) {
   ctx.save();
   const r = h / 2;
-  // Soft ambient grounded drop shadow
-  ctx.fillStyle = 'rgba(14, 16, 38, 0.34)';
-  rr(ctx, x + 1, y + 7.5, w - 2, h, r); ctx.fill();
+  const lip = Math.round(h * 0.11);
+  const faceH = h - lip;
+  const faceR = faceH / 2;
 
-  const theme = variant === 'orange'
+  const pal = variant === 'orange' && !disabled
     ? {
-        base: '#9c3f05', baseBot: '#732c03',
-        top: '#ffc863', upper: '#ff9e33', mid: '#ea7518', bot: '#c9560b', bounce: '#ffba52',
-        out: '#4a1e04',
-        spec: 'rgba(255, 252, 226, 0.54)',
-        grain: 'rgba(148, 56, 6, 0.14)',
-        rimBot: 'rgba(255, 224, 150, 0.34)'
+        out: '#4a1e08',
+        lipTop: '#b04e10', lipBot: '#863506', crease: '#752c04',
+        top: '#f7a542', upper: '#ee8b28', mid: '#e2761a', bot: '#d16310',
+        rimTop: '#ffd58c', rimBot: 'rgba(130, 48, 6, 0.34)',
+        spec: 'rgba(255, 246, 214, 0.44)'
       }
     : variant === 'green'
     ? {
-        base: '#255c2e', baseBot: '#18401e',
-        top: '#8be092', upper: '#62bf6e', mid: '#459e52', bot: '#2e7c3a', bounce: '#6fc97a',
-        out: '#183b1d',
-        spec: 'rgba(236, 255, 238, 0.48)',
-        grain: 'rgba(22, 74, 30, 0.15)',
-        rimBot: 'rgba(186, 245, 194, 0.28)'
+        out: '#1b3d20',
+        lipTop: '#2e6b37', lipBot: '#204e26', crease: '#1b4220',
+        top: '#6cbd71', upper: '#55a95c', mid: '#47964e', bot: '#3a8241',
+        rimTop: '#a9e8ad', rimBot: 'rgba(24, 68, 30, 0.34)',
+        spec: 'rgba(234, 255, 236, 0.38)'
       }
     : disabled
     ? {
-        base: '#4a3d34', baseBot: '#352b24',
-        top: '#968476', upper: '#806e61', mid: '#6b5a4e', bot: '#57473d', bounce: '#7a685b',
-        out: '#332720',
-        spec: 'rgba(246, 236, 224, 0.26)',
-        grain: 'rgba(42, 31, 24, 0.15)',
-        rimBot: 'rgba(218, 204, 190, 0.16)'
+        out: '#352922',
+        lipTop: '#52443b', lipBot: '#3f342d', crease: '#382d27',
+        top: '#8a786b', upper: '#7d6b5f', mid: '#716054', bot: '#645449',
+        rimTop: '#afa094', rimBot: 'rgba(48, 36, 30, 0.32)',
+        spec: 'rgba(242, 234, 224, 0.20)'
       }
     : {
-        // Warm fairytale sculpted cocoa-walnut cushion matching AI wood buttons & 00_style_reference.jpeg
-        base: '#542c13', baseBot: '#3a1d0b',
-        top: '#c48352', upper: '#a6663a', mid: '#894e28', bot: '#6c3a1b', bounce: '#9a5d34',
-        out: '#381a09',
-        spec: 'rgba(255, 234, 198, 0.42)',
-        grain: 'rgba(58, 28, 11, 0.18)',
-        rimBot: 'rgba(240, 192, 138, 0.24)'
+        out: '#3e1d13',
+        lipTop: '#713a2a', lipBot: '#5c2c1e', crease: '#5e291a',
+        top: '#a56748', upper: '#a06243', mid: '#975b40', bot: '#8a503a',
+        rimTop: '#c28a68', rimBot: 'rgba(72, 30, 18, 0.34)',
+        spec: 'rgba(255, 224, 196, 0.36)'
       };
 
-  // 1) Thick pillowy 3D bottom lip base
-  const baseG = ctx.createLinearGradient(0, y + 4, 0, y + h + 6);
-  baseG.addColorStop(0, theme.base);
-  baseG.addColorStop(1, theme.baseBot);
-  ctx.fillStyle = baseG;
-  rr(ctx, x, y + 5.5, w, h, r); ctx.fill();
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5; ctx.stroke();
+  // Soft ambient drop shadow
+  ctx.fillStyle = 'rgba(18, 16, 40, 0.34)';
+  rr(ctx, x + 1, y + 6.5, w - 2, h, r); ctx.fill();
 
-  // 2) Main sculpted pillow cushion face (smooth 5-stop lighting with warm bottom bounce!)
-  const bodyG = ctx.createLinearGradient(0, y, 0, y + h);
-  bodyG.addColorStop(0.00, theme.top);
-  bodyG.addColorStop(0.24, theme.upper);
-  bodyG.addColorStop(0.62, theme.mid);
-  bodyG.addColorStop(0.88, theme.bot);
-  bodyG.addColorStop(1.00, theme.bounce);
-  ctx.fillStyle = bodyG;
+  // Full 3D wooden underside bevel body
+  const lipG = ctx.createLinearGradient(0, y + faceH - 4, 0, y + h);
+  lipG.addColorStop(0, pal.lipTop); lipG.addColorStop(1, pal.lipBot);
+  ctx.fillStyle = lipG;
   rr(ctx, x, y, w, h, r); ctx.fill();
 
-  // 3) Clipped painterly woodgrain + plush upper specular cushion highlight + soft lower edge bounce
+  // Crease separating face and underside bevel
+  ctx.fillStyle = pal.crease;
+  rr(ctx, x + 1.5, y + 2.4, w - 3, faceH + 1.5, faceR); ctx.fill();
+
+  // Raised silky-matte cushion face
+  const faceG = ctx.createLinearGradient(0, y, 0, y + faceH);
+  faceG.addColorStop(0.00, pal.top);
+  faceG.addColorStop(0.24, pal.upper);
+  faceG.addColorStop(0.64, pal.mid);
+  faceG.addColorStop(1.00, pal.bot);
+  ctx.fillStyle = faceG;
+  rr(ctx, x + 1.2, y + 1, w - 2.4, faceH - 1, faceR); ctx.fill();
+
+  // Clipped interior rim + delicate top-left corner specular
   ctx.save();
-  rr(ctx, x + 2, y + 2, w - 4, h - 4, r - 2);
+  rr(ctx, x + 2.4, y + 2.2, w - 4.8, faceH - 3.4, faceR - 1.6);
   ctx.clip();
 
-  // Soft low-contrast wavy horizontal woodgrain (stretches cleanly in 9-slice)
-  ctx.strokeStyle = theme.grain;
-  ctx.lineWidth = 2.2;
-  for (let i = 0; i < 4; i++) {
-    const gy = y + 18 + i * 16;
-    ctx.beginPath();
-    ctx.moveTo(x - 6, gy);
-    ctx.bezierCurveTo(x + w * 0.3, gy - 2.5, x + w * 0.7, gy + 2.5, x + w + 6, gy);
-    ctx.stroke();
-  }
+  ctx.strokeStyle = pal.rimTop;
+  ctx.lineWidth = 3.8;
+  rr(ctx, x + 4, y + 4, w - 8, faceH - 2.4, faceR - 3.2); ctx.stroke();
 
-  // Soft glossy upper cushion pillow sheen (tapers cleanly inward from top rim)
-  const capH = Math.round(h * 0.36);
-  const sheenG = ctx.createLinearGradient(0, y + 3, 0, y + 3 + capH);
-  sheenG.addColorStop(0, theme.spec);
-  sheenG.addColorStop(0.55, 'rgba(255, 248, 232, 0.10)');
-  sheenG.addColorStop(1, 'rgba(255, 248, 232, 0)');
-  ctx.fillStyle = sheenG;
-  rr(ctx, x + 10, y + 4.5, w - 20, capH, capH / 2); ctx.fill();
+  ctx.strokeStyle = pal.rimBot;
+  ctx.lineWidth = 2.8;
+  rr(ctx, x + 3.2, y + 0.8, w - 6.4, faceH - 3.6, faceR - 2.4); ctx.stroke();
 
-  // Delicate warm bounce rim along bottom interior curve
-  ctx.strokeStyle = theme.rimBot;
-  ctx.lineWidth = 3;
-  rr(ctx, x + 3, y + 3, w - 6, h - 6, r - 3); ctx.stroke();
-
-  // Subtle top bevel hairline
-  ctx.strokeStyle = 'rgba(255, 246, 224, 0.32)';
-  ctx.lineWidth = 2;
+  const capR = faceR - 8.8;
+  const capCx = x + faceR;
+  const capCy = y + faceR + 0.8;
+  ctx.strokeStyle = pal.spec;
+  ctx.lineWidth = 5.0;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x + r * 0.85, y + 4);
-  ctx.lineTo(x + w - r * 0.85, y + 4);
+  ctx.arc(capCx, capCy, capR, Math.PI * 1.16, Math.PI * 1.29);
   ctx.stroke();
+
+  const dotAng = Math.PI * 1.07;
+  ctx.fillStyle = pal.spec;
+  ctx.beginPath();
+  ctx.arc(capCx + Math.cos(dotAng) * capR, capCy + Math.sin(dotAng) * capR, 2.2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  // 4) Crisp dark cocoa outer outline
-  ctx.strokeStyle = theme.out; ctx.lineWidth = 3.5;
-  rr(ctx, x, y, w, h, r); ctx.stroke();
+  // Outer storybook espresso outline
+  ctx.strokeStyle = pal.out; ctx.lineWidth = 3.6;
+  rr(ctx, x + 1, y + 1, w - 2, h - 2, r); ctx.stroke();
   ctx.restore();
 }
 
@@ -676,6 +667,104 @@ function drawGalleryClearedWoodCard(ctx, lx, ly, cw, ch) {
   });
 }
 
+function drawGalleryLockedCard(ctx, lx, ly, cw, ch) {
+  // Cohesive muted aged-oak mitered picture frame matching cleared/gold cards,
+  // with a twine-wrapped veiled sage canvas well ready for the storybook padlock emblem.
+  drawMiteredFrameBase(ctx, lx, ly, cw, ch, 6.5, {
+    shadow: 'rgba(38, 46, 22, 0.20)',
+    lip: '#78624b',
+    outline: '#574331',
+    outerHi: 'rgba(255, 246, 228, 0.36)',
+    topHi: '#ccb99e', top: '#b8a184', topEdge: '#9e876b',
+    leftHi: '#c1ad91', left: '#ad967a', leftEdge: '#947d62',
+    rightEdge: '#9d866a', right: '#8c755a', rightLo: '#776148',
+    botEdge: '#8b7459', bot: '#7a644b', botLo: '#65513b',
+    miterSeam: 'rgba(72, 50, 30, 0.22)',
+    sheen: null,
+    rabbet: '#877158',
+    matTop: '#f1e7d5', matMid: '#e9dec9', matBot: '#ddd0b7',
+    innerBead: null,
+    wellTrim: null
+  });
+
+  // Veiled unrevealed canvas inside the exact painting window
+  const wx = lx + 13;
+  const wy = ly + 13;
+  const ww = cw - 26;
+  const wh = ch - 47;
+  const cx = wx + ww / 2;
+  const cy = wy + wh / 2;
+
+  ctx.save();
+  rr(ctx, wx, wy, ww, wh, 7.5);
+  ctx.clip();
+
+  // Soft muted sage-moss veiled canvas base (quieter than cleared painting felt)
+  const veilG = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  veilG.addColorStop(0, '#829172');
+  veilG.addColorStop(1, '#738264');
+  ctx.fillStyle = veilG;
+  ctx.fillRect(wx, wy, ww, wh);
+
+  // Subtle hand-woven linen diagonal texture
+  ctx.strokeStyle = 'rgba(255, 248, 232, 0.075)';
+  ctx.lineWidth = 1.4;
+  for (let d = -wh; d < ww + wh; d += 9) {
+    ctx.beginPath();
+    ctx.moveTo(wx + d, wy);
+    ctx.lineTo(wx + d - wh, wy + wh);
+    ctx.stroke();
+  }
+
+  // Delicate crossed cream-hemp gallery twine ribbons sealing the veiled painting
+  const drawRibbon = (x0, y0, x1, y1) => {
+    // Soft grounded shadow beneath twine
+    ctx.strokeStyle = 'rgba(42, 52, 28, 0.16)';
+    ctx.lineWidth = 7.0;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + 2);
+    ctx.lineTo(x1, y1 + 2);
+    ctx.stroke();
+    // Warm storybook cocoa outline
+    ctx.strokeStyle = 'rgba(76, 54, 34, 0.30)';
+    ctx.lineWidth = 5.8;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    // Warm cream-hemp twine fill
+    ctx.strokeStyle = 'rgba(239, 226, 198, 0.56)';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    // Delicate center highlight thread
+    ctx.strokeStyle = 'rgba(255, 251, 240, 0.34)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 - 0.4);
+    ctx.lineTo(x1, y1 - 0.4);
+    ctx.stroke();
+  };
+  drawRibbon(wx - 4, wy - 4, wx + ww + 4, wy + wh + 4);
+  drawRibbon(wx + ww + 4, wy - 4, wx - 4, wy + wh + 4);
+
+  // Soft warm circular shadow nest behind the centered padlock
+  ctx.fillStyle = 'rgba(44, 54, 28, 0.22)';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 3, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Recessed interior shadow rim around canvas window
+  ctx.strokeStyle = 'rgba(44, 56, 28, 0.34)';
+  ctx.lineWidth = 2.4;
+  rr(ctx, wx + 0.9, wy + 0.9, ww - 1.8, wh - 1.8, 7);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawDomino3D(ctx, x, y, size, type) {
   const r = Math.max(9, size * 0.22);
   const lip = Math.max(5, size * 0.13);
@@ -818,18 +907,26 @@ async function build() {
   drawScallopedAwning(ctx, 392, 42, 660, 72, 11);
   reg('awning_strip_red_cream', 384, 38, 676, 86, 'chrome');
 
-  // Blank wooden progress banner
+  // Blank wooden progress banner (synced to 00_style_reference.jpeg warm chestnut wood, clean 9-slice)
   ctx.save();
-  const bx = 1094, by = 38, bw = 470, bh = 104;
-  ctx.fillStyle = 'rgba(14, 15, 36, 0.35)'; rr(ctx, bx, by + 7, bw, bh, 24); ctx.fill();
-  ctx.fillStyle = '#5b3218'; rr(ctx, bx, by + 5, bw, bh, 24); ctx.fill();
-  const bg = ctx.createLinearGradient(0, by, 0, by + bh);
-  bg.addColorStop(0, '#a6663c'); bg.addColorStop(1, '#794524');
-  ctx.fillStyle = bg; rr(ctx, bx, by, bw, bh, 24); ctx.fill();
-  drawWoodTexture(ctx, bx, by, bw, bh, 24);
-  ctx.strokeStyle = '#3a1e0e'; ctx.lineWidth = 3.5; rr(ctx, bx, by, bw, bh, 24); ctx.stroke();
+  const bx = 1094, by = 38, bw = 470, bh = 104, br = 24;
+  ctx.fillStyle = 'rgba(18, 16, 40, 0.34)'; rr(ctx, bx + 1, by + 7, bw - 2, bh, br); ctx.fill();
+  const lipBg = ctx.createLinearGradient(0, by + bh - 16, 0, by + bh);
+  lipBg.addColorStop(0, '#713a2a'); lipBg.addColorStop(1, '#5c2c1e');
+  ctx.fillStyle = lipBg; rr(ctx, bx, by, bw, bh, br); ctx.fill();
+  const bFaceH = bh - 10;
+  ctx.fillStyle = '#5e291a'; rr(ctx, bx + 1.5, by + 2, bw - 3, bFaceH + 1.5, br - 2); ctx.fill();
+  const bg = ctx.createLinearGradient(0, by, 0, by + bFaceH);
+  bg.addColorStop(0, '#a56748'); bg.addColorStop(0.55, '#975b40'); bg.addColorStop(1, '#8a503a');
+  ctx.fillStyle = bg; rr(ctx, bx + 1.2, by + 1, bw - 2.4, bFaceH - 1, br - 2); ctx.fill();
+  ctx.save();
+  rr(ctx, bx + 2.5, by + 2.5, bw - 5, bFaceH - 3.5, br - 3); ctx.clip();
+  ctx.strokeStyle = '#c28a68'; ctx.lineWidth = 3.2;
+  rr(ctx, bx + 4, by + 4, bw - 8, bFaceH - 2, br - 4); ctx.stroke();
   ctx.restore();
-  reg('banner_wood_bar', bx - 6, by - 6, bw + 12, bh + 18, 'chrome', [28, 28, 28, 28]);
+  ctx.strokeStyle = '#3e1d13'; ctx.lineWidth = 3.5; rr(ctx, bx + 1, by + 1, bw - 2, bh - 2, br); ctx.stroke();
+  ctx.restore();
+  reg('banner_wood_bar', bx - 6, by - 6, bw + 12, bh + 18, 'chrome', [32, 32, 32, 32]);
 
   // === ROW 2 (y=220..495): Reusable 9-Slice Frames, Cards & Progress Bar ===
   drawWoodFrame9(ctx, 28, 232, 236, 236, '#a7b687');
@@ -1029,17 +1126,10 @@ async function build() {
     ctx.restore();
     reg('card_level_next', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
   }
-  // Locked card: calm soft warm linen card
+  // Locked card: cohesive muted aged-oak mitered gallery frame with veiled canvas & crossed twine
   {
     const lx = 1094 + 332, ly = 812, cw = 140, ch = 152;
-    ctx.save();
-    ctx.fillStyle = 'rgba(42, 54, 24, 0.20)'; rr(ctx, lx + 1, ly + 3.5, cw, ch, 16); ctx.fill();
-    const lg = ctx.createLinearGradient(0, ly, 0, ly + ch);
-    lg.addColorStop(0, '#efe6d5'); lg.addColorStop(1, '#e2d6bf');
-    ctx.fillStyle = lg; rr(ctx, lx, ly, cw, ch, 16); ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 252, 244, 0.65)'; ctx.lineWidth = 2; rr(ctx, lx + 2.5, ly + 2.5, cw - 5, ch - 5, 13.5); ctx.stroke();
-    ctx.strokeStyle = '#9c8364'; ctx.lineWidth = 2.2; rr(ctx, lx, ly, cw, ch, 16); ctx.stroke();
-    ctx.restore();
+    drawGalleryLockedCard(ctx, lx, ly, cw, ch);
     reg('card_level_locked', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
   }
 
@@ -1130,7 +1220,7 @@ async function build() {
     reg(name, ex, ey, 96, 96, 'skin_domino');
   }
 
-  // === ROW 9 (y=1568..1840): 3 Custom 9-Slice Skin Board Frames + 4 AI Corner Ornaments ===
+  // === ROW 9 (y=1568..1840): 3 Custom 9-Slice Skin Board Frames + 4 AI Corner Ornaments + Gallery Lock Icon ===
   const skinFrames = [
     ['frame_board_sakura_cat', 'sakura_cat', 28],
     ['frame_board_starlight_whale', 'starlight_whale', 304],
@@ -1142,17 +1232,18 @@ async function build() {
   }
 
   const ornaments = [
-    ['ornament_sakura_flower', 880, 1646, 64, 64],
-    ['ornament_sakura_petal', 980, 1646, 64, 64],
-    ['ornament_whale_corner', 1084, 1636, 84, 84],
-    ['ornament_panda_knot', 1208, 1642, 72, 72]
+    ['ornament_sakura_flower', 880, 1646, 64, 64, 'skin_ornament'],
+    ['ornament_sakura_petal', 980, 1646, 64, 64, 'skin_ornament'],
+    ['ornament_whale_corner', 1084, 1636, 84, 84, 'skin_ornament'],
+    ['ornament_panda_knot', 1208, 1642, 72, 72, 'skin_ornament'],
+    ['icon_lock_wood', 1316, 1642, 72, 72, 'icon']
   ];
-  for (const [name, ox, oy, ow, oh] of ornaments) {
+  for (const [name, ox, oy, ow, oh, cat] of ornaments) {
     const aiOrn = await loadAi(name);
     if (aiOrn) {
       ctx.drawImage(aiOrn, ox, oy, ow, oh);
     }
-    reg(name, ox, oy, ow, oh, 'skin_ornament');
+    reg(name, ox, oy, ow, oh, cat);
   }
 
   // === ROW 10–11 (y=1868..2456): 3 Full-Width Themed Scalloped Awnings with Cute Mascots ===

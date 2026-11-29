@@ -646,10 +646,10 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const prompted = await adapter.promptTextInput({ title: '礼包兑换码', placeholder: '请输入兑换码' });
     assert.equal(prompted, '888168');
 
-    // Verify AI domino emblems, gallery gold frame, and all 16 redesigned skin sprites exist in the loaded atlas
+    // Verify AI domino emblems, gallery gold frame, locked-card padlock, and all 16 redesigned skin sprites exist in the loaded atlas
     for (const sp of [
       'domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split',
-      'card_level_gold',
+      'card_level_gold', 'card_level_locked', 'icon_lock_wood',
       'frame_board_sakura_cat', 'frame_board_starlight_whale', 'frame_board_bamboo_panda',
       'skin_awning_sakura_cat', 'skin_awning_starlight_whale', 'skin_awning_bamboo_panda',
       'domino_sakura_normal', 'domino_sakura_split',
@@ -694,7 +694,8 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const [sy0, sx0, sd0] = lv7.def.sol[0];
     app.engine.pushCell(sy0 * lv7.W + sx0, sd0);
     offCap();
-    assert.ok(bgmCtx.volume < 0.3, 'BGM should gently duck during active cascade');
+    assert.ok(app.sound.bgmBaseVolume <= 0.28, 'Soft healing BGM base volume should stay gentle');
+    assert.ok(bgmCtx.volume < app.sound.bgmBaseVolume, 'BGM should gently duck during active cascade');
     assert.equal(app.renderer.visualFallenCount, 0, 'Visual progress must stay 0 before first domino falls');
     for (let k = 0; k < Math.min(5, firstEvents.length); k++) {
       const ev = firstEvents[k];
@@ -707,7 +708,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
       'Animated progress must glide smoothly with falling dominoes instead of jumping to engine total'
     );
     app.engine.completeCascade();
-    assert.ok(bgmCtx.volume > 0.3, 'BGM should restore volume after cascade');
+    assert.equal(bgmCtx.volume, app.sound.bgmBaseVolume, 'BGM should restore base volume after cascade');
     assert.equal(app.renderer.visualFallenCount, firstEvents.length, 'Visual progress must match total after cascade ends');
 
     for (let si = 1; si < lv7.def.sol.length; si++) {
@@ -947,6 +948,149 @@ test('Level deduplication & rotation gate catches name, D4 art/layout/sol duplic
   assert.equal(badColor.ok, false);
   assert.ok(badColor.errors.some(e => e.includes('主色调连排违规')));
 });
+
+test('OpenDataContext friend leaderboard: main domain sizes sharedCanvas & openDataContext preserves 1:1 aspect without mutating canvas size', async () => {
+  const vm = await import('node:vm');
+  const prevWx = globalThis.wx;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  const sharedDraws = [];
+  const sharedTransforms = [];
+  const sharedCtx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'alphabetic',
+    save() {}, restore() {}, clearRect() {}, beginPath() {}, closePath() {},
+    moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, fill() {}, stroke() {}, clip() {},
+    measureText: t => ({ width: String(t).length * 7 }),
+    setTransform(a, b, c, d, e, f) { sharedTransforms.push([a, b, c, d, e, f]); },
+    fillText(txt, x, y) { sharedDraws.push({ kind: 'text', txt, x, y }); },
+    drawImage() { sharedDraws.push({ kind: 'img' }); }
+  };
+
+  // Backing sharedCanvas: starts at default phone window size (390x844) before main domain resizes it
+  const sharedCanvas = {
+    width: 390,
+    height: 844,
+    getContext: () => sharedCtx
+  };
+  /** @type {((msg: any) => void) | null} */
+  let openDataOnMessage = null;
+  let openDataMutatedCanvasSize = false;
+
+  // Run minigame/openDataContext/index.js inside isolated sandbox with read-only width/height proxy
+  // (simulating real iOS WeChat Mini-Game where openDataContext cannot change sharedCanvas dimensions)
+  const readOnlySharedProxy = new Proxy(sharedCanvas, {
+    set(_target, prop) {
+      if (prop === 'width' || prop === 'height') {
+        openDataMutatedCanvasSize = true;
+        return true; // silently ignored on real WeChat openDataContext!
+      }
+      return true;
+    }
+  });
+
+  const openDataCode = fs.readFileSync(path.join(ROOT, 'minigame', 'openDataContext', 'index.js'), 'utf8');
+  vm.runInNewContext(openDataCode, {
+    wx: {
+      loadFont: () => '',
+      createImage: () => ({ width: 0, height: 0, onload: null, onerror: null, src: '' }),
+      getSharedCanvas: () => readOnlySharedProxy,
+      onMessage(cb) { openDataOnMessage = cb; },
+      getFriendCloudStorage(opts) {
+        opts.success({
+          data: [
+            {
+              nickname: '迅萌龙',
+              avatarUrl: '',
+              KVDataList: [
+                { key: 'cleared_count', value: '20' },
+                { key: 'gold_frames', value: '12' },
+                { key: 'best_chain', value: '74' }
+              ]
+            },
+            {
+              nickname: 'Miles',
+              avatarUrl: '',
+              KVDataList: [
+                { key: 'cleared_count', value: '8' },
+                { key: 'gold_frames', value: '5' },
+                { key: 'best_chain', value: '36' }
+              ]
+            }
+          ]
+        });
+      }
+    }
+  });
+  assert.ok(openDataOnMessage, 'openDataContext must register wx.onMessage');
+
+  // Now boot main domain on tall iPhone viewport (390x844) and open Friends tab directly
+  const makeNoopCtx = () => ({
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {},
+    fill() {}, stroke() {}, clip() {}, fillRect() {}, fillText() {}, strokeText() {}, drawImage() {},
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'alphabetic',
+    globalAlpha: 1, lineCap: 'butt', lineJoin: 'miter'
+  });
+
+  try {
+    globalThis.requestAnimationFrame = () => 1;
+    globalThis.wx = {
+      createCanvas: () => ({ width: 390, height: 844, getContext: () => makeNoopCtx() }),
+      createImage: () => ({ width: 1600, height: 2480, src: '' }),
+      getWindowInfo: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810, left: 0, right: 390, width: 390, height: 763 } }),
+      getSystemInfoSync: () => ({ windowWidth: 390, windowHeight: 844, pixelRatio: 3 }),
+      getMenuButtonBoundingClientRect: () => ({ left: 296, top: 51, right: 383, bottom: 83, width: 87, height: 32 }),
+      getFileSystemManager: () => ({
+        readFileSync: (relPath, enc) => fs.readFileSync(path.join(ROOT, 'minigame', relPath.replace(/^\.?\//, '')), enc)
+      }),
+      getStorageSync: () => '',
+      setStorageSync() {},
+      onTouchStart() {}, onTouchMove() {}, onTouchEnd() {}, onTouchCancel() {},
+      onHide() {}, onShow() {}, showShareMenu() {}, onShareAppMessage() {}, onShareTimeline() {},
+      vibrateShort() {}, setInnerAudioOption() {}, createInnerAudioContext: () => ({ play() {}, pause() {}, destroy() {}, onError() {} }),
+      createWebAudioContext: () => null, reportEvent() {},
+      getOpenDataContext: () => ({
+        canvas: sharedCanvas,
+        postMessage(msg) {
+          if (openDataOnMessage) openDataOnMessage(msg);
+        }
+      })
+    };
+
+    const { WxMiniGameAdapter } = await import('../minigame/src/platform/wx-adapter.js');
+    const { bootstrap } = await import('../minigame/src/main.js');
+    const app = await bootstrap(new WxMiniGameAdapter());
+
+    // Open friends tab BEFORE drawLeaderboardOverlay ever ran
+    app.renderer.openLeaderboard('friends');
+
+    // 1) Main domain must compute true tall-screen list rect & resize sharedCanvas to match exact aspect ratio
+    const layout = app.renderer.computeLeaderboardLayout();
+    assert.equal(app.renderer.rankListRect.w, layout.listW);
+    assert.equal(app.renderer.rankListRect.h, layout.listH);
+    const sharedAspect = sharedCanvas.width / sharedCanvas.height;
+    const listAspect = layout.listW / layout.listH;
+    assert.ok(Math.abs(sharedAspect - listAspect) < 0.01, `sharedCanvas aspect (${sharedAspect.toFixed(3)}) must match list rect (${listAspect.toFixed(3)})`);
+
+    // 2) openDataContext must NEVER try to mutate sharedCanvas.width/height
+    assert.equal(openDataMutatedCanvasSize, false, 'openDataContext must never write sharedCanvas.width/height');
+
+    // 3) Last non-identity transform in openDataContext must have equal scaleX and scaleY (zero horizontal stretch!)
+    const lastScaled = [...sharedTransforms].reverse().find(t => t[0] !== 1 || t[3] !== 1);
+    assert.ok(lastScaled, 'openDataContext should scale onto HiDPI sharedCanvas');
+    assert.ok(Math.abs(lastScaled[0] - lastScaled[3]) < 0.02, `scaleX (${lastScaled[0]}) must match scaleY (${lastScaled[3]})`);
+
+    // 4) Both friend nickname AND right-side score metrics must be drawn cleanly inside [0..listW]
+    assert.ok(sharedDraws.some(d => d.kind === 'text' && d.txt.includes('迅萌龙')));
+    assert.ok(sharedDraws.some(d => d.kind === 'text' && d.txt.includes('20/50 画') && d.x <= layout.listW));
+  } finally {
+    globalThis.wx = prevWx;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
 
 
 
