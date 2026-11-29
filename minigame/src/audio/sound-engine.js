@@ -445,6 +445,127 @@ export class SoundEngine {
   }
 
   /**
+   * Soft iOS-safe pitched glide helper (never chains .connect()) for adorable healing mascot voices.
+   * @param {number} f0
+   * @param {number} f1
+   * @param {number} dur
+   * @param {number} vol
+   * @param {number} delay
+   * @param {OscillatorType} [type='sine']
+   * @param {number} [filterHz=0]
+   */
+  spawnGlide(f0, f1, dur, vol, delay, type = 'sine', filterHz = 0) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator();
+      o.type = type;
+      safeSetAt(o.frequency, Math.max(40, f0), t);
+      safeExpRamp(o.frequency, Math.max(40, f1), t + dur * 0.85);
+      const g = this.ctx.createGain();
+      const atk = Math.min(0.018, dur * 0.22);
+      safeSetAt(g.gain, 0.0008, t);
+      safeLinearRamp(g.gain, vol, t + atk);
+      safeExpRamp(g.gain, 0.0008, t + dur);
+      if (filterHz > 0) {
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.value = filterHz;
+        o.connect(flt);
+        flt.connect(g);
+      } else {
+        o.connect(g);
+      }
+      g.connect(this.ctx.destination);
+      o.start(t);
+      o.stop(t + dur + 0.025);
+    } catch {
+      // ignore iOS WebAudio edge errors
+    }
+  }
+
+  /**
+   * Play expressive, gentle Japanese-healing mascot voices harmonized to G major pentatonic
+   * when pushing dominoes, hitting combos, winning, or petting the perched skin animal.
+   * Strictly unchained .connect() for iOS WeChat WebAudio safety.
+   * @param {string} skinId
+   * @param {'push' | 'combo' | 'pet' | 'win'} mood
+   */
+  playMascotSound(skinId, mood) {
+    if (!this.ctx || this.muted) return;
+    if (skinId === 'sakura_cat') {
+      if (mood === 'push') {
+        // Soft curious kitten "mrrp?" upward chirrup (G5 -> B5)
+        this.spawnGlide(740.0, 987.77, 0.115, 0.052, 0, 'triangle', 1900);
+        this.spawnGlide(1480.0, 1975.5, 0.085, 0.014, 0.004, 'sine', 2600);
+      } else if (mood === 'combo' || mood === 'win') {
+        // Joyful melodic kitten "nya~!" (D5 -> A5 -> G5) + warm kalimba sparkle
+        this.spawnGlide(587.33, 932.33, 0.09, 0.064, 0, 'triangle', 1850);
+        this.spawnGlide(932.33, 783.99, 0.17, 0.060, 0.08, 'triangle', 1700);
+        this.spawnNote(1567.98, 0.24, 0.022, 0.09, 'sine', 0.006);
+        if (mood === 'win') {
+          this.spawnGlide(783.99, 1174.66, 0.14, 0.054, 0.26, 'triangle', 1900);
+        }
+      } else {
+        // Petted: cozy soft rhythmic purr + sweet affectionate "mew~" sigh
+        for (let k = 0; k < 4; k++) {
+          this.spawnNote(164.81, 0.052, 0.032, k * 0.058, 'sine', 0.014);
+        }
+        this.spawnGlide(783.99, 1046.5, 0.095, 0.058, 0.04, 'triangle', 1800);
+        this.spawnGlide(1046.5, 880.0, 0.15, 0.050, 0.125, 'triangle', 1650);
+        this.spawnNote(1975.53, 0.22, 0.018, 0.14, 'sine', 0.008);
+      }
+      if (mood === 'pet' && this.haptics) this.platform.vibrateShort('light');
+      return;
+    }
+
+    if (skinId === 'starlight_whale') {
+      if (mood === 'push') {
+        // Playful underwater water-bubble "bloop!" + tiny star twinkle
+        this.spawnGlide(293.66, 440.0, 0.095, 0.060, 0, 'sine');
+        this.spawnNote(1174.66, 0.16, 0.020, 0.045, 'sine', 0.005);
+      } else if (mood === 'combo' || mood === 'win') {
+        // Dreamy baby-whale singing glide + shimmering starlight spout droplets
+        this.spawnGlide(392.0, 587.33, 0.22, 0.068, 0, 'sine');
+        this.spawnGlide(587.33, 783.99, 0.26, 0.056, 0.15, 'sine');
+        this.spawnNote(1174.66, 0.22, 0.024, 0.12, 'sine', 0.005);
+        this.spawnNote(1567.98, 0.26, 0.022, 0.19, 'sine', 0.005);
+        this.spawnNote(1975.53, 0.30, 0.018, 0.26, 'sine', 0.006);
+      } else {
+        // Petted: bubbly double-bloop whale giggle + crystalline musicbox star chord
+        this.spawnGlide(392.0, 523.25, 0.085, 0.058, 0, 'sine');
+        this.spawnGlide(493.88, 659.25, 0.11, 0.056, 0.095, 'sine');
+        this.spawnNote(987.77, 0.28, 0.024, 0.12, 'sine', 0.006);
+        this.spawnNote(1567.98, 0.34, 0.020, 0.16, 'sine', 0.006);
+      }
+      if (mood === 'pet' && this.haptics) this.platform.vibrateShort('light');
+      return;
+    }
+
+    if (skinId === 'bamboo_panda') {
+      if (mood === 'push') {
+        // Crisp playful bamboo-shoot "poko" hop (G4 -> B4)
+        this.spawnGlide(392.0, 493.88, 0.075, 0.062, 0, 'triangle', 1400);
+        this.spawnNote(587.33, 0.11, 0.040, 0.05, 'sine', 0.004);
+      } else if (mood === 'combo' || mood === 'win') {
+        // Cheerful baby-panda chirp + courtyard hollow bamboo wind-chime ripple
+        this.spawnGlide(587.33, 783.99, 0.09, 0.060, 0, 'triangle', 1550);
+        this.spawnGlide(783.99, 987.77, 0.12, 0.054, 0.085, 'triangle', 1650);
+        const chimes = [587.33, 783.99, 880.0, 1174.66];
+        chimes.forEach((f, idx) => {
+          this.spawnNote(f, 0.24, 0.036, 0.12 + idx * 0.048, 'sine', 0.005);
+        });
+      } else {
+        // Petted: cozy bamboo-crunch double-munch + happy playful wooden giggle
+        this.spawnGlide(440.0, 587.33, 0.07, 0.058, 0, 'triangle', 1450);
+        this.spawnGlide(523.25, 783.99, 0.095, 0.056, 0.085, 'triangle', 1600);
+        this.spawnNote(1174.66, 0.20, 0.024, 0.15, 'sine', 0.005);
+      }
+      if (mood === 'pet' && this.haptics) this.platform.vibrateShort('light');
+    }
+  }
+
+  /**
    * Legacy alias preserved for backward compatibility.
    * @param {number} freq
    * @param {number} dur

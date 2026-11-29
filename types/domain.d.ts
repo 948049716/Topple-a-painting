@@ -98,7 +98,7 @@ export interface SkinDef {
   feltBgBot: string;
   feltDot: string;
   slotFill: string;
-  slotMotif: 'none' | 'paw' | 'star' | 'bamboo';
+  slotMotif: 'none' | 'dot' | 'paw' | 'star' | 'bamboo';
   frameSprite: string;
   awningSprite: string;
   normalEmblem?: string;

@@ -38,7 +38,7 @@ import { UIAtlas, drawOutlinedText, fontSpec } from './ui-atlas.js';
  */
 
 const SPLASH_DURATION_MS = 1850;
-const TABLE_TOP_OVER = 96;
+const TABLE_TOP_OVER = 104;
 const TABLE_BOT_OVER = 14;
 const TABLE_SIDE_OVER = 12;
 
@@ -144,6 +144,21 @@ export class CanvasRenderer {
 
     /** Selected collage milestone poster page index (0 = Lv.1~20, 1 = Lv.21~40, ...). */
     this.collagePageIndex = 0;
+
+    /** Dynamic interactive skin mascot state (idle / watch / combo / pet + thematic floating particles). */
+    this.mascot = {
+      /** @type {'idle' | 'watch' | 'combo' | 'pet'} */
+      pose: 'idle',
+      poseUntilMs: 0,
+      springStartMs: -9999,
+      springStrength: 0,
+      lookTargetX: 0,
+      lookCurrentX: 0,
+      petCount: 0,
+      lastComboChimeMs: -9999,
+      /** @type {{ x: number; y: number; vx: number; vy: number; kind: 'heart' | 'star' | 'note' | 'drop' | 'leaf'; age: number; life: number; size: number; color: string; rot: number }[]} */
+      fx: []
+    };
 
     /** @type {HitBox[]} */
     this.hitBoxes = [];
@@ -421,9 +436,9 @@ export class CanvasRenderer {
     // Row 1 (left-only back + level sign aligned with capsule) + Row 2 (utility buttons + push tokens)
     const headerBottom = Math.max(safeTopLogical + 80, capsuleBotLogical + 40);
     const isThemedMascot = this.getSkin().id !== 'warm_wood';
-    // Generous vertical headroom above board so cat ears / whale moon / panda chime clear Row 2 HUD cleanly
-    const mascotGap = isThemedMascot ? (this.logicalH >= 700 ? 52 : 24) : 10;
-    const bottomReserve = (isThemedMascot && this.logicalH < 700 ? 136 : 152) + safeBotLogical;
+    // Generous vertical headroom above board so dynamic 1:1 mascots & humble wood awning clear Row 2 HUD cleanly
+    const mascotGap = isThemedMascot ? (this.logicalH >= 700 ? 66 : 36) : (this.logicalH >= 700 ? 60 : 44);
+    const bottomReserve = (this.logicalH < 700 ? 136 : 152) + safeBotLogical;
 
     const frameMarginX = 6;
     const sideInset = 13; // wood rim + felt inner margin (360 - 38 = 322 >= 12*24 + 11*3 = 321)
@@ -534,6 +549,10 @@ export class CanvasRenderer {
     this.comboHideAtMs = 0;
     this.dragVisual = null;
     this.particles.clear();
+    this.mascot.pose = 'idle';
+    this.mascot.poseUntilMs = 0;
+    this.mascot.lookTargetX = 0;
+    this.mascot.fx = [];
     this.recomputeBoardMetrics();
   }
 
@@ -967,7 +986,7 @@ export class CanvasRenderer {
     const { W, H } = this.engine.currentLevel();
     const { frameX, frameY, frameW, frameH, gridX, gridY, cellSize, gap } = this.board;
     const dpr = this.vp.dpr * this.scale;
-    const key = `${skin.id}_v3_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${this.atlas.loaded ? 1 : 0}`;
+    const key = `${skin.id}_v5_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${this.atlas.loaded ? 1 : 0}`;
     if (this.tableCache && this.tableCacheKey === key) return;
     this.tableCacheKey = key;
 
@@ -1034,19 +1053,19 @@ export class CanvasRenderer {
       }
     }
 
-    // 4) Bespoke frame accents (sakura flower corner studs / gold crescent L-brackets / bamboo joints + rope knots)
+    // 4) Bespoke frame accents (humble brass nails / sakura studs / gold L-brackets / bamboo joints + rope knots)
     this.drawSkinFrameDecor(tctx, skin, ox, oy, frameW, frameH);
 
-    // 5) Themed scalloped awning + cute animal mascot perched cleanly on top
+    // 5) Themed scalloped awning perched cleanly on top
     this.drawSkinAwning(tctx, skin, ox, oy, frameW);
 
     tctx.restore();
   }
 
   /**
-   * Subtle embossed watermark inside empty recessed board slots matching the 3 skin designs.
+   * Subtle embossed watermark inside empty recessed board slots matching the 4 skin designs.
    * @param {CanvasRenderingContext2D} ctx
-   * @param {'paw' | 'star' | 'bamboo'} motif
+   * @param {'dot' | 'paw' | 'star' | 'bamboo'} motif
    * @param {number} cx
    * @param {number} cy
    * @param {number} cs
@@ -1054,7 +1073,18 @@ export class CanvasRenderer {
   drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
     ctx.save();
     ctx.translate(cx, cy);
-    if (motif === 'paw') {
+    if (motif === 'dot') {
+      // Humble classic atelier pin-dot recessed dimple matching skin_00_warm_wood.jpg
+      const r = Math.max(1.5, cs * 0.068);
+      ctx.fillStyle = 'rgba(42, 66, 30, 0.24)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 250, 224, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.42, r * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (motif === 'paw') {
       ctx.fillStyle = 'rgba(78, 32, 48, 0.14)';
       const r = cs * 0.145;
       // Main soft heart-oval pad
@@ -1128,6 +1158,36 @@ export class CanvasRenderer {
   }
 
   /**
+   * Draw one humble antique-brass round pin stud on the classic warm_wood board corners.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} cx
+   * @param {number} cy
+   */
+  drawBrassPinStud(ctx, cx, cy) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(42, 18, 10, 0.36)';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 1.0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createLinearGradient(cx, cy - 3.2, cx, cy + 3.2);
+    g.addColorStop(0, '#f5d280');
+    g.addColorStop(0.55, '#d69e46');
+    g.addColorStop(1, '#9d6822');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#472112';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 250, 226, 0.72)';
+    ctx.beginPath();
+    ctx.arc(cx - 1.0, cy - 1.0, 1.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
    * Draw protruding cut bamboo pole ends at the 4 frame corners for Bamboo Panda skin.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} ox
@@ -1166,6 +1226,13 @@ export class CanvasRenderer {
    * @param {number} fh
    */
   drawSkinFrameDecor(ctx, skin, ox, oy, fw, fh) {
+    if (skin.id === 'warm_wood') {
+      // Humble classic antique-brass round pin studs at the bottom two wooden frame corners
+      // (top two brass pins are stamped directly below the scalloped awning in drawSkinAwning)
+      this.drawBrassPinStud(ctx, ox + 7.5, oy + fh - 8.5);
+      this.drawBrassPinStud(ctx, ox + fw - 7.5, oy + fh - 8.5);
+      return;
+    }
     if (skin.id === 'sakura_cat') {
       // Bottom golden 5-petal sakura corner studs + dainty floating pink sakura petals along sides
       const sz = 14;
@@ -1253,8 +1320,9 @@ export class CanvasRenderer {
    */
   drawSkinAwning(ctx, skin, frameX, frameY, frameW) {
     if (skin.id === 'sakura_cat' && this.atlas.has('skin_awning_sakura_cat')) {
+      const f = this.atlas.frames['skin_awning_sakura_cat'];
       const dw = frameW + 8;
-      const dh = Math.round(dw * 0.285);
+      const dh = Math.round(dw * (f.h / f.w));
       const ax = frameX - 4;
       const ay = frameY + 25 - dh;
       this.atlas.drawSprite(ctx, 'skin_awning_sakura_cat', ax, ay, dw, dh);
@@ -1265,18 +1333,20 @@ export class CanvasRenderer {
       return;
     }
     if (skin.id === 'starlight_whale' && this.atlas.has('skin_awning_starlight_whale')) {
-      const dw = frameW - 14;
-      const dh = Math.round(dw * 0.315);
-      const ax = frameX + 7;
-      const ay = frameY + 24 - dh;
+      const f = this.atlas.frames['skin_awning_starlight_whale'];
+      const dw = frameW - 10;
+      const dh = Math.round(dw * (f.h / f.w));
+      const ax = frameX + 5;
+      const ay = frameY + 25 - dh;
       this.atlas.drawSprite(ctx, 'skin_awning_starlight_whale', ax, ay, dw, dh);
       return;
     }
     if (skin.id === 'bamboo_panda' && this.atlas.has('skin_awning_bamboo_panda')) {
+      const f = this.atlas.frames['skin_awning_bamboo_panda'];
       const dw = frameW + 8;
-      const dh = Math.round(dw * 0.295);
+      const dh = Math.round(dw * (f.h / f.w));
       const ax = frameX - 4;
-      const ay = frameY + 25 - dh;
+      const ay = frameY + 26 - dh;
       this.atlas.drawSprite(ctx, 'skin_awning_bamboo_panda', ax, ay, dw, dh);
       // Top-left & top-right hemp-rope X-knots lashing the bamboo roof to the side poles
       const ksz = 18;
@@ -1285,10 +1355,405 @@ export class CanvasRenderer {
       return;
     }
 
+    if (skin.id === 'warm_wood' && this.atlas.has('skin_awning_warm_wood')) {
+      const f = this.atlas.frames['skin_awning_warm_wood'];
+      const dw = frameW + 4;
+      const dh = Math.round(dw * (f.h / f.w));
+      const ax = frameX - 2;
+      const ay = frameY + 28 - dh;
+      this.atlas.drawSprite(ctx, 'skin_awning_warm_wood', ax, ay, dw, dh);
+      // Humble antique-brass round pin studs nestled cleanly below the scalloped awning corners
+      this.drawBrassPinStud(ctx, frameX + 7.5, frameY + 32.5);
+      this.drawBrassPinStud(ctx, frameX + frameW - 7.5, frameY + 32.5);
+      return;
+    }
+
     if (this.atlas.has('awning_strip_red_cream')) {
       this.atlas.drawSprite(ctx, 'awning_strip_red_cream', frameX + 12, frameY - 7, frameW - 24, 34);
     } else {
       this.drawFallbackAwning(ctx, frameX + 14, frameY - 6, frameW - 28, 28, 11);
+    }
+  }
+
+  /**
+   * Compute 1:1 un-squashed anchor rect for the active skin's live mascot perched on top of the awning.
+   * @param {SkinDef} skin
+   * @returns {{ cx: number; baseY: number; size: number } | null}
+   */
+  getMascotAnchor(skin) {
+    if (skin.id === 'warm_wood') return null;
+    const { frameX, frameY, frameW } = this.board;
+    const baseSize = this.logicalH < 700 ? 72 : 86;
+    const size = Math.min(baseSize, Math.max(64, Math.round(frameW * 0.245)));
+    if (skin.id === 'sakura_cat') {
+      return { cx: frameX + frameW * 0.50, baseY: frameY - 12, size };
+    }
+    if (skin.id === 'starlight_whale') {
+      return { cx: frameX + frameW * 0.44, baseY: frameY - 10, size: Math.round(size * 1.04) };
+    }
+    if (skin.id === 'bamboo_panda') {
+      return { cx: frameX + frameW * 0.44, baseY: frameY - 4, size: Math.round(size * 1.02) };
+    }
+    return null;
+  }
+
+  /**
+   * Spawn thematic floating emotion particles (hearts / stars / droplets / petals / leaves / notes)
+   * directly above the live mascot. Uses pure Canvas 2D paths (zero shadowBlur / radialGradient).
+   * @param {string} skinId
+   * @param {'push' | 'combo' | 'pet' | 'win' | 'fail'} mode
+   * @param {number} count
+   */
+  spawnMascotFx(skinId, mode, count) {
+    const anchor = this.getMascotAnchor(this.getSkin());
+    if (!anchor) return;
+    const originX = anchor.cx;
+    const originY = anchor.baseY - anchor.size * 0.90;
+    /** @type {('heart' | 'star' | 'note' | 'drop' | 'leaf')[]} */
+    const kinds = mode === 'pet'
+      ? (skinId === 'starlight_whale' ? ['heart', 'star', 'drop'] : ['heart', 'note', 'heart'])
+      : mode === 'fail'
+      ? ['heart']
+      : skinId === 'sakura_cat'
+      ? ['heart', 'leaf', 'star']
+      : skinId === 'starlight_whale'
+      ? ['star', 'drop', 'star']
+      : ['leaf', 'note', 'star'];
+    const colors = skinId === 'sakura_cat'
+      ? ['#ff7aa2', '#ffb6cc', '#ffd966']
+      : skinId === 'starlight_whale'
+      ? ['#ffd966', '#7fd4ff', '#ff94b8']
+      : ['#74c958', '#ffd966', '#ff85a8'];
+
+    for (let i = 0; i < count; i++) {
+      if (this.mascot.fx.length >= 24) this.mascot.fx.shift();
+      const side = (i % 2 === 0 ? -1 : 1);
+      const spread = side * (16 + Math.floor(i / 2) * 11 + Math.random() * 8);
+      this.mascot.fx.push({
+        x: originX + spread,
+        y: originY + (Math.random() - 0.5) * 10,
+        vx: spread * 0.85 + (Math.random() - 0.5) * 14,
+        vy: -(34 + Math.random() * 24),
+        kind: kinds[i % kinds.length],
+        age: 0,
+        life: 0.85 + Math.random() * 0.45,
+        size: 5.5 + Math.random() * 3.0,
+        color: colors[i % colors.length],
+        rot: (Math.random() - 0.5) * 0.6
+      });
+    }
+  }
+
+  /**
+   * React when the player pushes a domino: mascot perks up attentively toward the starting column.
+   * @param {number} cellIndex
+   * @param {number} nowMs
+   */
+  onMascotPushStart(cellIndex, nowMs) {
+    const skin = this.getSkin();
+    if (skin.id === 'warm_wood') return;
+    const { W } = this.engine.currentLevel();
+    const col = cellIndex % W;
+    this.mascot.pose = 'watch';
+    this.mascot.poseUntilMs = nowMs + 1600;
+    this.mascot.springStartMs = nowMs;
+    this.mascot.springStrength = 0.20;
+    this.mascot.lookTargetX = W > 1 ? ((col / (W - 1)) * 2 - 1) : 0;
+    this.spawnMascotFx(skin.id, 'push', 2);
+  }
+
+  /**
+   * React live during a falling cascade: tracks active domino column and cheers on combo milestones.
+   * Returns true when a combo milestone mascot voice chime should be played.
+   * @param {number} cellIndex
+   * @param {number} comboN
+   * @param {number} nowMs
+   * @returns {boolean}
+   */
+  onMascotCascadeStep(cellIndex, comboN, nowMs) {
+    const skin = this.getSkin();
+    if (skin.id === 'warm_wood') return false;
+    const { W } = this.engine.currentLevel();
+    const col = cellIndex % W;
+    this.mascot.lookTargetX = W > 1 ? ((col / (W - 1)) * 2 - 1) : 0;
+
+    if (comboN >= 6) {
+      const isMilestone = comboN === 6 || comboN === 14 || comboN === 26 || comboN === 42 || comboN === 65;
+      if (this.mascot.pose !== 'combo' || isMilestone) {
+        this.mascot.pose = 'combo';
+        this.mascot.poseUntilMs = Math.max(this.mascot.poseUntilMs, nowMs + 1500);
+      }
+      if (isMilestone) {
+        this.mascot.springStartMs = nowMs;
+        this.mascot.springStrength = 0.32;
+        this.spawnMascotFx(skin.id, 'combo', 4);
+        if (nowMs - this.mascot.lastComboChimeMs >= 1150) {
+          this.mascot.lastComboChimeMs = nowMs;
+          return true;
+        }
+      }
+    } else if (this.mascot.pose === 'idle') {
+      this.mascot.pose = 'watch';
+      this.mascot.poseUntilMs = nowMs + 1200;
+    }
+    return false;
+  }
+
+  /**
+   * Celebratory victory reaction when the full painting is revealed.
+   * @param {number} nowMs
+   */
+  onMascotWin(nowMs) {
+    const skin = this.getSkin();
+    if (skin.id === 'warm_wood') return;
+    this.mascot.pose = 'combo';
+    this.mascot.poseUntilMs = nowMs + 2800;
+    this.mascot.springStartMs = nowMs;
+    this.mascot.springStrength = 0.36;
+    this.mascot.lookTargetX = 0;
+    this.spawnMascotFx(skin.id, 'win', 7);
+  }
+
+  /**
+   * Gentle comforting reaction when pushes run out before completing the painting.
+   * @param {number} nowMs
+   */
+  onMascotFail(nowMs) {
+    const skin = this.getSkin();
+    if (skin.id === 'warm_wood') return;
+    this.mascot.pose = 'pet';
+    this.mascot.poseUntilMs = nowMs + 1400;
+    this.mascot.springStartMs = nowMs;
+    this.mascot.springStrength = 0.14;
+    this.mascot.lookTargetX = 0;
+    this.spawnMascotFx(skin.id, 'fail', 2);
+  }
+
+  /**
+   * Direct player interaction: tapping/petting the mascot perched on top of the board.
+   * @param {number} nowMs
+   */
+  triggerMascotPet(nowMs) {
+    const skin = this.getSkin();
+    if (skin.id === 'warm_wood') return;
+    this.mascot.petCount++;
+    this.mascot.pose = 'pet';
+    this.mascot.poseUntilMs = nowMs + 1750;
+    this.mascot.springStartMs = nowMs;
+    this.mascot.springStrength = 0.34;
+    this.mascot.lookTargetX = 0;
+    this.spawnMascotFx(skin.id, 'pet', 5);
+  }
+
+  /**
+   * Render floating thematic emotion icons above the mascot.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} dtSec
+   */
+  updateAndDrawMascotFx(ctx, dtSec) {
+    if (this.mascot.fx.length === 0) return;
+    ctx.save();
+    let i = 0;
+    while (i < this.mascot.fx.length) {
+      const p = this.mascot.fx[i];
+      p.age += dtSec;
+      if (p.age >= p.life) {
+        this.mascot.fx.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dtSec;
+      p.y += p.vy * dtSec;
+      p.vx *= Math.pow(0.25, dtSec);
+      p.vy *= Math.pow(0.55, dtSec);
+      const t = p.age / p.life;
+      const alpha = t < 0.16 ? (t / 0.16) : Math.max(0, 1 - (t - 0.16) / 0.84);
+      const sc = t < 0.22 ? (0.5 + (t / 0.22) * 0.65) : (1.15 - t * 0.25);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot + Math.sin(p.age * 5) * 0.12);
+      ctx.scale(sc, sc);
+      const s = p.size;
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#472518';
+      ctx.lineWidth = 1.1;
+
+      if (p.kind === 'heart') {
+        const r = s * 0.36;
+        ctx.beginPath();
+        ctx.arc(-r * 0.85, -r * 0.25, r, Math.PI * 0.82, Math.PI * 1.98);
+        ctx.arc(r * 0.85, -r * 0.25, r, Math.PI * 1.02, Math.PI * 0.18);
+        ctx.lineTo(0, s * 0.56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'star') {
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4 - Math.PI / 2;
+          const rad = k % 2 === 0 ? s * 0.82 : s * 0.34;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'drop') {
+        const r = s * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 0.82);
+        ctx.lineTo(r * 0.92, r * 0.15);
+        ctx.arc(0, r * 0.30, r, -0.15, Math.PI + 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'leaf') {
+        ctx.save();
+        ctx.rotate(-0.45);
+        ctx.scale(s * 0.78, s * 0.38);
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.restore();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Cozy musical eighth note
+        ctx.save();
+        ctx.translate(-s * 0.18, s * 0.25);
+        ctx.rotate(-0.35);
+        ctx.scale(s * 0.36, s * 0.28);
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.restore();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(s * 0.12, s * 0.18);
+        ctx.lineTo(s * 0.12, -s * 0.72);
+        ctx.lineTo(s * 0.56, -s * 0.44);
+        ctx.lineTo(s * 0.46, -s * 0.18);
+        ctx.stroke();
+      }
+      ctx.restore();
+      i++;
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw the active themed skin's live interactive animal mascot perched on top of the awning
+   * at strict 1:1 natural aspect ratio (ZERO squashing) with 60 FPS breathing, spring bounces,
+   * domino-tracking gaze lean, and tap-to-pet hit box.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {SkinDef} skin
+   * @param {EngineSnapshot} snap
+   * @param {number} nowMs
+   * @param {number} dtSec
+   */
+  drawLiveMascot(ctx, skin, snap, nowMs, dtSec) {
+    const anchor = this.getMascotAnchor(skin);
+    if (!anchor) return;
+
+    // Return smoothly to idle once timed reaction expires (unless actively cascading)
+    if (this.mascot.pose !== 'idle' && nowMs >= this.mascot.poseUntilMs && !snap.busy) {
+      this.mascot.pose = 'idle';
+      this.mascot.lookTargetX = 0;
+    }
+
+    // Smoothly track horizontal domino gaze target
+    const gazeEase = 1 - Math.exp(-8 * dtSec);
+    this.mascot.lookCurrentX += (this.mascot.lookTargetX - this.mascot.lookCurrentX) * gazeEase;
+
+    // 2-frame cel animation cadence tailored per mood (8 frames total per animal: 4 poses x 2 frames)
+    const posePeriodMs = this.mascot.pose === 'combo'
+      ? 175
+      : (this.mascot.pose === 'watch' ? 240 : (this.mascot.pose === 'pet' ? 260 : 680));
+    const celIdx = Math.floor(Math.max(0, nowMs) / posePeriodMs) % 2;
+    const spName = `mascot_${skin.id}_${this.mascot.pose}_${celIdx}`;
+    const spAlt = `mascot_${skin.id}_${this.mascot.pose}_0`;
+    const fallbackName = `mascot_${skin.id}_idle_0`;
+    const activeSp = this.atlas.has(spName)
+      ? spName
+      : (this.atlas.has(spAlt) ? spAlt : (this.atlas.has(fallbackName) ? fallbackName : null));
+    if (!activeSp) return;
+
+    // 1) Gentle living idle motion tailored to each animal
+    const breath = Math.sin(nowMs * 0.0028);
+    let sx = 1 + breath * 0.020;
+    let sy = 1 - breath * 0.022;
+    let offsetY = 0;
+    let rot = this.mascot.lookCurrentX * 0.065;
+
+    if (skin.id === 'starlight_whale') {
+      // Dreamy buoyant levitation float above the starry awning
+      offsetY = Math.sin(nowMs * 0.0024) * 2.6 - 1.5;
+      rot += Math.sin(nowMs * 0.0018) * 0.032;
+    } else if (skin.id === 'bamboo_panda') {
+      // Cozy gentle side-to-side panda sway
+      rot += Math.sin(nowMs * 0.0022) * 0.028;
+    }
+
+    // 2) Tactile damped spring squash-and-stretch + hop on push / combo / pet / win
+    const springElapsed = (nowMs - this.mascot.springStartMs) / 1000;
+    if (springElapsed >= 0 && springElapsed < 0.72 && this.mascot.springStrength > 0) {
+      const decay = Math.exp(-6.2 * springElapsed);
+      const osc = Math.sin(springElapsed * 17.5);
+      const amp = this.mascot.springStrength * decay;
+      sx += -osc * amp * 0.42;
+      sy += osc * amp * 0.48;
+      if (this.mascot.pose === 'combo' || this.mascot.pose === 'pet') {
+        offsetY -= Math.max(0, Math.sin(Math.min(1, springElapsed * 2.6) * Math.PI)) * (anchor.size * 0.14 * this.mascot.springStrength * 3.0);
+      }
+    }
+
+    // 3) Extra joyful rhythm bounce during victory cheer
+    if (this.mascot.pose === 'combo' && snap.ended === 'won' && nowMs < this.mascot.poseUntilMs) {
+      const hop = Math.abs(Math.sin(nowMs * 0.0095));
+      offsetY -= hop * 5.5;
+      rot += Math.sin(nowMs * 0.0095) * 0.055;
+    }
+
+    const sz = anchor.size;
+    // Baseline inside the 160x160 sprite sits at y = 154/160 = 0.9625
+    const pivotX = anchor.cx + this.mascot.lookCurrentX * 4;
+    const pivotY = anchor.baseY + offsetY;
+
+    ctx.save();
+    // Subtle grounded contact shadow beneath mascot on the awning roof (universal arc+scale, zero ctx.ellipse)
+    const shadowScale = Math.max(0.68, 1 + offsetY * 0.028);
+    ctx.save();
+    ctx.fillStyle = 'rgba(32, 18, 28, 0.22)';
+    ctx.translate(pivotX, anchor.baseY + 1.5);
+    ctx.scale(sz * 0.30 * shadowScale, sz * 0.065 * shadowScale);
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Draw sprite anchored strictly at bottom baseline with exact 1:1 natural aspect ratio
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
+    this.atlas.drawSprite(ctx, activeSp, -sz * 0.5, -sz * 0.9625, sz, sz);
+    ctx.restore();
+
+    // Draw thematic floating emotion particles (hearts / stars / petals / leaves / drops)
+    this.updateAndDrawMascotFx(ctx, dtSec);
+
+    // Register interactive pettable hit box whenever no modal overlay is covering the board
+    if (this.overlay === 'none') {
+      const hitW = sz * 0.92;
+      const hitH = sz * 0.88;
+      this.hitBoxes.push({
+        id: 'pet_mascot',
+        x: anchor.cx - hitW * 0.5,
+        y: anchor.baseY - hitH,
+        w: hitW,
+        h: hitH
+      });
     }
   }
 
@@ -1441,6 +1906,7 @@ export class CanvasRenderer {
       this.drawSwipePreview(ctx, snap);
       this.drawGuideHand(ctx, snap, nowMs);
       this.particles.draw(ctx);
+      this.drawLiveMascot(ctx, skin, snap, nowMs, dtSec);
 
       ctx.restore();
 
@@ -1461,7 +1927,7 @@ export class CanvasRenderer {
 
     // Active full-canvas modal overlays
     if (this.overlay === 'leaderboard') this.drawLeaderboardOverlay(ctx, skin);
-    else if (this.overlay === 'skins') this.drawSkinsOverlay(ctx, skin);
+    else if (this.overlay === 'skins') this.drawSkinsOverlay(ctx, skin, nowMs);
     else if (this.overlay === 'collage') this.drawCollageOverlay(ctx, skin);
     else if (this.overlay === 'info') this.drawInfoOverlay(ctx, skin);
 
@@ -3825,8 +4291,9 @@ export class CanvasRenderer {
    * - Invite 1 Friend: 翠竹熊猫院 (邀请好友)
    * @param {CanvasRenderingContext2D} ctx
    * @param {SkinDef} _skin
+   * @param {number} [nowMs=0]
    */
-  drawSkinsOverlay(ctx, _skin) {
+  drawSkinsOverlay(ctx, _skin, nowMs = 0) {
     this.hitBoxes = [];
     const unlockedCount = this.engine.save.data.unlockedSkins.length;
     const activeId = this.engine.save.getActiveSkinId();
@@ -3873,11 +4340,48 @@ export class CanvasRenderer {
         roundRectPath(ctx, sx + 5, sy + 5, sw - 10, sh - 10, 6);
         ctx.fill();
       }
-      // Mini themed awning + sitting mascot across the top of the swatch
+      // Mini themed awning (exact natural aspect) + 1:1 living mini mascot perched cleanly on top
       if (s.id !== 'warm_wood' && this.atlas.has(s.awningSprite)) {
+        const af = this.atlas.frames[s.awningSprite];
         const aw = sw + 4;
-        const ah = Math.round(aw * 0.38);
+        const ah = Math.round(aw * (af.h / af.w));
         this.atlas.drawSprite(ctx, s.awningSprite, sx - 2, sy + 11 - ah, aw, ah);
+        const idleIdx = Math.floor(Math.max(0, nowMs) / 720) % 2;
+        const mascotSp = this.atlas.has(`mascot_${s.id}_idle_${idleIdx}`)
+          ? `mascot_${s.id}_idle_${idleIdx}`
+          : `mascot_${s.id}_idle_0`;
+        if (this.atlas.has(mascotSp)) {
+          const msz = 23;
+          const breath = Math.sin(nowMs * 0.003 + cy * 0.05) * 0.03;
+          const mCx = sx + sw * (s.id === 'sakura_cat' ? 0.50 : 0.44);
+          const mBaseY = sy + (s.id === 'bamboo_panda' ? 3 : 2);
+          ctx.save();
+          ctx.translate(mCx, mBaseY);
+          ctx.scale(1 + breath, 1 - breath);
+          this.atlas.drawSprite(ctx, mascotSp, -msz * 0.5, -msz * 0.9625, msz, msz);
+          ctx.restore();
+        }
+      } else if (this.atlas.has(s.awningSprite)) {
+        const af = this.atlas.frames[s.awningSprite];
+        const aw = sw + 4;
+        const ah = Math.round(aw * (af.h / af.w));
+        this.atlas.drawSprite(ctx, s.awningSprite, sx - 2, sy + 10 - ah, aw, ah);
+        // 4 subtle antique-brass corner pins matching the redesigned humble warm_wood frame
+        const pins = [
+          [sx + 4, sy + 11],
+          [sx + sw - 4, sy + 11],
+          [sx + 4, sy + sh - 4],
+          [sx + sw - 4, sy + sh - 4]
+        ];
+        ctx.fillStyle = '#e5b864';
+        ctx.strokeStyle = '#472112';
+        ctx.lineWidth = 0.8;
+        for (const [px, py] of pins) {
+          ctx.beginPath();
+          ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       } else if (this.atlas.has('awning_strip_red_cream')) {
         this.atlas.drawSprite(ctx, 'awning_strip_red_cream', sx + 4, sy - 2, sw - 8, 10);
       }

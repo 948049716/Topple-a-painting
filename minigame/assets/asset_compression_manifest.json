@@ -1,0 +1,34 @@
+{
+  "policy": {
+    "pngMinPsnrDb": 42,
+    "pngMaxChannelErr": 10,
+    "jpgMinPsnrDb": 38,
+    "tool": "tools/compress-assets.mjs"
+  },
+  "assets": {
+    "assets/bg_night_village.jpg": {
+      "sha256": "b950fd164e8ec148db849dd0d197526052eacdd9f0f8775cfd18560d96a41461",
+      "bytes": 38118,
+      "width": 750,
+      "height": 1334,
+      "mode": "lossless",
+      "psnrDb": "lossless"
+    },
+    "assets/share_cover.jpg": {
+      "sha256": "89394f584d20ec611d547039fc16f6591f5d9d40f0cef87df4ff5e2817ba373b",
+      "bytes": 36266,
+      "width": 500,
+      "height": 400,
+      "mode": "lossless",
+      "psnrDb": "lossless"
+    },
+    "assets/ui_master_spritesheet.png": {
+      "sha256": "e48b5e605116f9d28c2709f38074473c179d206eebd0f459284e20af51596ae4",
+      "bytes": 1846295,
+      "width": 1600,
+      "height": 2904,
+      "mode": "lossless",
+      "psnrDb": "lossless"
+    }
+  }
+}

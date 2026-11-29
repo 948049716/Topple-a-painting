@@ -646,30 +646,62 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const prompted = await adapter.promptTextInput({ title: '礼包兑换码', placeholder: '请输入兑换码' });
     assert.equal(prompted, '888168');
 
-    // Verify AI domino emblems, gallery gold frame, locked-card padlock, and all 16 redesigned skin sprites exist in the loaded atlas
-    for (const sp of [
+    // Verify AI domino emblems, gallery gold frame, locked-card padlock, all 4 skin awnings, and all 24 dynamic mascot keyframes (8 per animal, 1:1 aspect)
+    const expectedSprites = [
       'domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split',
       'card_level_gold', 'card_level_locked', 'icon_lock_wood',
       'frame_board_sakura_cat', 'frame_board_starlight_whale', 'frame_board_bamboo_panda',
-      'skin_awning_sakura_cat', 'skin_awning_starlight_whale', 'skin_awning_bamboo_panda',
+      'skin_awning_warm_wood', 'skin_awning_sakura_cat', 'skin_awning_starlight_whale', 'skin_awning_bamboo_panda',
       'domino_sakura_normal', 'domino_sakura_split',
       'domino_whale_normal', 'domino_whale_split',
       'domino_panda_normal', 'domino_panda_split',
       'ornament_sakura_flower', 'ornament_sakura_petal', 'ornament_whale_corner', 'ornament_panda_knot'
-    ]) {
+    ];
+    for (const sk of ['sakura_cat', 'starlight_whale', 'bamboo_panda']) {
+      for (const pose of ['idle', 'watch', 'combo', 'pet']) {
+        for (const fIdx of [0, 1]) {
+          expectedSprites.push(`mascot_${sk}_${pose}_${fIdx}`);
+        }
+      }
+    }
+    for (const sp of expectedSprites) {
       assert.equal(app.atlas.has(sp), true, `UIAtlas must include ${sp}`);
+      if (sp.startsWith('mascot_')) {
+        const f = app.atlas.frames[sp];
+        assert.equal(f.w, f.h, `Mascot sprite ${sp} must preserve strict 1:1 square aspect ratio`);
+      }
     }
 
-    // Unlock and render all 3 redesigned skins cleanly under strict iOS CoreGraphics checks
+    // Unlock and render all 3 redesigned skins + dynamic mascot interactions cleanly under strict iOS CoreGraphics & WebAudio checks
     app.engine.claimFreeSkin('starlight_whale');
     app.renderer.overlay = 'none';
     app.renderer.screen = 'play';
     app.renderer.render(170, 0.016);
+    assert.ok(app.renderer.hitBoxes.some(h => h.id === 'pet_mascot'), 'Starlight Whale mascot must expose pet_mascot hitbox');
+    app.renderer.triggerMascotPet(172);
+    assert.equal(app.renderer.mascot.pose, 'pet');
+    app.sound.playMascotSound('starlight_whale', 'pet');
+    app.renderer.onMascotPushStart(0, 174);
+    assert.equal(app.renderer.mascot.pose, 'watch');
+    app.sound.playMascotSound('starlight_whale', 'push');
+    assert.equal(app.renderer.onMascotCascadeStep(5, 6, 176), true, 'Combo milestone 6 should trigger mascot voice');
+    assert.equal(app.renderer.mascot.pose, 'combo');
+    app.sound.playMascotSound('starlight_whale', 'combo');
+    app.renderer.render(178, 0.016);
+
     app.engine.checkInForSkin('2026-11-29');
     app.engine.checkInForSkin('2026-11-30');
     app.engine.checkInForSkin('2026-12-01');
-    app.renderer.render(180, 0.016);
+    app.renderer.onMascotWin(180);
+    app.sound.playMascotSound('sakura_cat', 'win');
+    app.sound.playMascotSound('sakura_cat', 'pet');
+    app.renderer.render(182, 0.016);
+
     app.engine.recordFriendInvite();
+    app.renderer.onMascotFail(188);
+    app.sound.playMascotSound('bamboo_panda', 'push');
+    app.sound.playMascotSound('bamboo_panda', 'combo');
+    app.sound.playMascotSound('bamboo_panda', 'pet');
     app.renderer.render(190, 0.016);
     app.renderer.overlay = 'skins';
     app.renderer.render(195, 0.016);

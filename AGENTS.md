@@ -25,7 +25,7 @@
 - **游戏名称**：《推倒一幅画》（微信小游戏原生工程，当前共 **50 关**：`1～20` + `21～50`）
 - **AppID**：`wx923bf8440b65a1af`（见 `minigame/project.config.json`）
 - **技术栈**：纯原生 ES Module + Canvas 2D + WebAudio / `InnerAudioContext` + 外置 TypeScript JSDoc 校验（`jsconfig.json` + `types/*.d.ts`），**零运行时构建依赖**。
-- **当前版本与包体状态**：`v1.0.0`（未正式上线，50 关全部 2×2 高清子像素画），主包体积约 `3310 KB`（上限 `4096 KB`），已通过四级自动化门禁（含 27 项单测、全 50 关紧界证明与跨关去重门禁、版本号强一致门禁）。
+- **当前版本与包体状态**：`v1.0.0`（未正式上线，50 关全部 2×2 高清子像素画），主包体积约 `3607.5 KB`（上限 `4096 KB`），已通过四级自动化门禁（含 27 项单测、全 50 关紧界证明与跨关去重门禁、版本号强一致与图片压缩清单 SHA-256 门禁）。
 - **自动发版 CI**：`.github/workflows/wx-upload.yml` —— 每次推送至 `main` 且改动 `minigame/**`、`types/**` 或 workflow 本身时，自动运行 `npm run verify:all` 并通过 `miniprogram-ci` 按 `package.json` 主次版本自动上传新开发版 `<major>.<minor>.<run_number>`。**严禁将任何 `*.key` 密钥提交入库。**
 
 ---
@@ -102,7 +102,12 @@
 3. **iOS WebAudio 安全**：AudioNode `.connect()` 在 iOS 微信返回 `undefined`，**严禁链式写法** `a.connect(b).connect(c)`，必须逐行连接并包 `try/catch`。
 4. **Canvas 2D 性能与兼容**：避免 `createRadialGradient` 与 `shadowBlur`；`drawImage` 的宽高参数必须严格 `> 0`（防 iOS CoreGraphics 异常）。
 5. **合规底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（失败页求助分享与通关分享不发放奖励）。
-6. **主包体积与版本一致**：`minigame/` 总计必须 `<= 4096 KB`（当前约 `3310 KB`），且 `package.json`、`package-lock.json` 与 `GAME_VERSION` 三处版本号必须严格一致（由 `verify-minigame.mjs` 自动拦截）。
+6. **主包体积、版本一致与素材强制无损压缩**：
+   - `minigame/` 总计必须 `<= 4096 KB`（当前约 `3607.5 KB`），且 `package.json`、`package-lock.json` 与 `GAME_VERSION` 三处版本号必须严格一致。
+   - **图片素材强制压缩规范（严禁失真）**：所有进入 `minigame/` 的光栅图片素材（`.png` / `.jpg` / `.jpeg` / `.webp`）**必须经过 `npm run compress:assets`（`tools/compress-assets.mjs`）压缩并登记至 `minigame/assets/asset_compression_manifest.json`** 后方可使用；由 `tools/verify-minigame.mjs` 在 `npm run verify:all` 中按 SHA-256 强制校验，未压缩或修改后未重跑压缩的图片会被直接拦截。压缩策略自带防失真保护（PNG 默认无损 `optipng`；仅当 `pngquant` 满足 `RGBA PSNR >= 42 dB`、`maxErr <= 10` 且体积下降 `>= 20%` 时才采用视觉无损；JPEG 采用无损渐进优化或 `PSNR >= 38 dB` 保护，绝不出现色带与模糊）。
+   - **动态帧最省 Token 制作规范与全 4 套皮肤定位**：
+     - 制作角色或装饰多帧动画时，优先以单张网格精灵表（每张 3×4 共 12 帧：Frame A `design/ui-assets/ai-raw/ai_skin_mascots_sheet.jpg` + Frame B `ai_skin_mascots_sheet_b.jpg`，仅 2 次生图即可产出 3 只动物 × **8 帧** = **24 帧** A/B 双交替手绘动画）一次性出图再脚本裁切，配合 Canvas 2D 弹性物理二次动效与粒子实现 60 FPS 活体交互；主题皮肤顶部的动物与屋檐分离绘制，动物必须按 `1:1` 原始纵横比绘制严禁压扁变形。
+     - **默认皮肤「暖木绿呢」定位**：严格遵循 `design/ui-screens/00_style_reference.jpeg` 与 `skin_00_warm_wood.jpg`（收录于 `skins_design_sheet_4in1.jpg`），保持「朴素经典」气质——顶部仅配低矮暖木檐板与蓬松红白条纹波浪遮阳棚（**不放动物萌宠**）、栗木雕花外框配四角微缩黄铜铆钉、鼠尾草绿呢棋盘配低调凹印圆点槽位，既保证绘本质感又与 3 套可解锁的动态萌宠主题皮肤形成清晰梯度。
 7. **保护历史原型**：严禁修改 `demo/domino_pixel_demo.html`。
 
 ---
@@ -110,8 +115,11 @@
 ## 5. 常用开发、资产构建与验证命令
 
 ```bash
-# 全量四级验证（每次提交前必跑：L1 tsc + L2 27项单测 + L3 全50关紧界证明与跨关去重门禁 + L4 微信包与版本号一致性门禁）
+# 全量四级验证（每次提交前必跑：L1 tsc + L2 27项单测 + L3 全50关紧界证明与跨关去重门禁 + L4 微信包/版本号/图片压缩门禁）
 npm run verify:all
+
+# 强制压缩所有 minigame/ 光栅图片素材并更新防失真校验清单（新增/替换图片后必跑）
+npm run compress:assets
 
 # 仅在负责人明确发版时使用：统一同步 package.json / package-lock.json / GAME_VERSION 版本号
 npm run set:version -- 1.0.0
@@ -125,10 +133,13 @@ npm run build:font
 # 本地浏览器实时预览（直连 minigame/src/ 源码，支持触控拖拽与滚轮纵向滚动）
 npm run preview   # http://localhost:4173/preview/index.html
 
-# 重新打包 UI 主精灵图并同步至 minigame/assets/（依赖 design/ui-assets/ai-sprites/）
+# 从双张 3x4 精灵表提取 24 枚 8 帧动态主题动物帧 + 4 张洁净屋檐底图（含默认暖木红白棚）并合成四联皮肤总图
+python3 tools/extract_mascot_sprites.py
+
+# 重新打包 109 部件 UI 主精灵图并自动运行无损压缩同步至 minigame/assets/（依赖 design/ui-assets/ai-sprites/）
 node tools/build-ui-spritesheet.mjs
 
-# 从 AI 源图重新提取 23 枚透明精灵部件
+# 从 AI 源图重新提取 24 枚透明基础 UI 精灵部件
 python3 tools/extract_ai_ui_sprites.py
 
 # 重新合成 3 分 07 秒无钢琴治愈 BGM《微风画室》（需本机安装 fluidsynth、fluid-soundfont-gm、ffmpeg）
@@ -145,12 +156,14 @@ node tools/render-wechat-icon.mjs
 | 路径 | 职责 |
 | :--- | :--- |
 | `docs/releases/v1.0.0.md` | 当前 `v1.0.0` 首发版本需求与发版清单（多 AI 共享唯一进度看板） |
-| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md` 与版本同步红线 |
+| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md`、版本同步与图片压缩红线 |
 | `tools/set-version.mjs` | 唯一版本号同步脚本（同步 `package.json`、`package-lock.json`、`GAME_VERSION`） |
-| `minigame/src/main.js` | 启动引导（并发加载 `LEVEL_PACK_FILES`）、事件编排、纵向画廊拖拽/滚轮与按钮分发 |
-| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 / 分套全家福 / 全部弹窗 / 无缝木质胶囊按钮） |
+| `tools/compress-assets.mjs` | 防失真图片压缩脚本（无损 `optipng`/`jpegoptim` + PSNR 保护 + 生成 `asset_compression_manifest.json`） |
+| `tools/extract_mascot_sprites.py` | 从双张 3×4 精灵表提取 24 枚（每只动物 8 帧）1:1 动态萌宠帧 + 4 张洁净屋檐贴图，并生成 `mascots_24frames_sheet.png` 与 `skins_design_sheet_4in1.jpg` |
+| `minigame/src/main.js` | 启动引导（并发加载 `LEVEL_PACK_FILES`）、事件编排、动态宠物交互、纵向画廊拖拽/滚轮与按钮分发 |
+| `minigame/src/renderer/canvas-renderer.js` | 全屏 Canvas 2D 渲染（加载页 / 纵向滚动选关画廊 +「回到进度」/ 对局 + 朴素默认暖木棚 + 1:1 8帧动态交互皮肤动物 / 分套全家福 / 全部弹窗 / 无缝木质胶囊按钮） |
 | `minigame/src/renderer/ui-atlas.js` | 主精灵图加载与整数边界吸附九宫格绘制 |
-| `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎 + BGM 闪避与前后台生命周期同步 |
+| `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎（含三套皮肤动物交互声效 `playMascotSound`）+ BGM 闪避与前后台生命周期同步 |
 | `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机、加速精确 BFS 紧界求解器与跨版本解锁对账 |
 | `minigame/src/core/save.js` | 双备份 CRC32 本地存档 |
 | `minigame/src/core/leaderboard.js` | 本地标杆榜（适配 50 关 / 95 连）+ `buildCloudKVData` 微信云托管载荷构造 |
@@ -162,6 +175,6 @@ node tools/render-wechat-icon.mjs
 | `tools/generate-levels.mjs` | 确定性离线关卡生成器（正向连锁 + 紧界证明 + 去重拦截 + 2×2 `hdArt` 合成） |
 | `tools/lib/level-dedup.mjs` | 跨关去重引擎（画名、D4 画面/剪影/结构指纹、模糊相似度 IoU、题材与主色轮换） |
 | `tools/verify-levels.mjs` | L3 关卡全量门禁（全 50 关紧界证明 + 跨关去重与轮换硬拦截） |
-| `tools/verify-minigame.mjs` | L4 微信包门禁（禁 DOM 全局变量、包体上限与全仓版本号强一致校验） |
-| `tests/core.test.mjs` & `tests/cloud.test.mjs` | 27 项自动化测试（含云同步防闪现、开放数据域等比缩放、去重/轮换拦截、纵向画廊与严格 iOS 微信冒烟测试） |
+| `tools/verify-minigame.mjs` | L4 微信包门禁（禁 DOM 全局变量、包体上限、版本号强一致与图片压缩清单 SHA-256 强制校验） |
+| `tests/core.test.mjs` & `tests/cloud.test.mjs` | 27 项自动化测试（含动态宠物交互、云同步防闪现、开放数据域等比缩放、去重/轮换拦截、纵向画廊与严格 iOS 微信冒烟测试） |
 | `.github/workflows/wx-upload.yml` | GitHub Actions 自动验证 + 读取 `package.json` 主次版本经 `miniprogram-ci` 上传微信开发版 |

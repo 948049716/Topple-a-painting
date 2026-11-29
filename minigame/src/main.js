@@ -102,6 +102,10 @@ export async function bootstrap(platform) {
       });
     } else if (ev.type === 'CASCADE_STARTED') {
       sound.setBgmDucking(true);
+      if (ev.events.length > 0) {
+        renderer.onMascotPushStart(ev.events[0].cellIndex, now);
+        sound.playMascotSound(save.getActiveSkinId(), 'push');
+      }
       // Precompute accelerated layer timestamps (docs/01 §6.1)
       /** @type {number[]} */
       const layerTimes = [0];
@@ -148,7 +152,9 @@ export async function bootstrap(platform) {
       });
     } else if (ev.type === 'LEVEL_WON') {
       renderer.triggerWinCelebration(now);
+      renderer.onMascotWin(now);
       sound.playWin();
+      sound.playMascotSound(save.getActiveSkinId(), 'win');
       if (platform.submitLeaderboardScore) {
         platform.submitLeaderboardScore(buildCloudKVData(save));
       }
@@ -165,6 +171,7 @@ export async function bootstrap(platform) {
         duration_sec: Math.round((Date.now() - engine.levelStartTs) / 1000)
       });
     } else if (ev.type === 'LEVEL_FAILED') {
+      renderer.onMascotFail(now);
       sound.playFail();
       platform.reportEvent('level_fail', {
         level_id: engine.currentLevel().def.levelId,
@@ -174,7 +181,11 @@ export async function bootstrap(platform) {
     } else if (ev.type === 'SKIN_CHANGED') {
       sound.soundStyle = getSkinById(ev.skinId).soundStyle;
       renderer.recomputeBoardMetrics();
-      sound.playClack(3, 1);
+      if (ev.skinId !== 'warm_wood') {
+        sound.playMascotSound(ev.skinId, 'pet');
+      } else {
+        sound.playClack(3, 1);
+      }
       cloudSync.scheduleSyncSave(400);
       platform.reportEvent('skin_equip', { skin_id: ev.skinId });
     } else if (ev.type === 'SKIN_UNLOCKED') {
@@ -534,6 +545,12 @@ export async function bootstrap(platform) {
       });
       platform.reportEvent('share_event', { scene: 'leaderboard', cleared: save.countCleared() });
       renderer.showToast('已呼出战绩分享', currentNowMs);
+    } else if (id === 'pet_mascot') {
+      const skinId = save.getActiveSkinId();
+      if (skinId !== 'warm_wood') {
+        renderer.triggerMascotPet(currentNowMs);
+        sound.playMascotSound(skinId, 'pet');
+      }
     }
   }
 
@@ -704,6 +721,9 @@ export async function bootstrap(platform) {
       renderer.triggerFall(item.ev.cellIndex, item.ev.fallDir, item.comboN, ts);
       sound.playClack(item.ev.layer, item.voiceInLayer);
       sound.pulseCascadeHaptic(ts);
+      if (renderer.onMascotCascadeStep(item.ev.cellIndex, item.comboN, ts)) {
+        sound.playMascotSound(save.getActiveSkinId(), 'combo');
+      }
     }
 
     if (engine.busy && pendingSteps.length === 0 && cascadeEndAtMs > 0 && ts >= cascadeEndAtMs) {

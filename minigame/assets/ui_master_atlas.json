@@ -2,8 +2,8 @@
   "meta": {
     "image": "ui_master_spritesheet.png",
     "width": 1600,
-    "height": 2480,
-    "spriteCount": 84,
+    "height": 2904,
+    "spriteCount": 109,
     "styleReference": "design/ui-screens/00_style_reference.jpeg"
   },
   "frames": {
@@ -668,22 +668,197 @@
       "x": 24,
       "y": 1872,
       "w": 680,
-      "h": 280,
+      "h": 208,
       "category": "skin_awning"
     },
     "skin_awning_starlight_whale": {
       "x": 744,
       "y": 1872,
       "w": 680,
-      "h": 280,
+      "h": 208,
       "category": "skin_awning"
     },
     "skin_awning_bamboo_panda": {
       "x": 24,
-      "y": 2176,
+      "y": 2104,
       "w": 680,
-      "h": 280,
+      "h": 224,
       "category": "skin_awning"
+    },
+    "skin_awning_warm_wood": {
+      "x": 744,
+      "y": 2136,
+      "w": 680,
+      "h": 161,
+      "category": "skin_awning"
+    },
+    "mascot_sakura_cat_idle_0": {
+      "x": 24,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_idle_1": {
+      "x": 218,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_watch_0": {
+      "x": 412,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_watch_1": {
+      "x": 606,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_combo_0": {
+      "x": 800,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_combo_1": {
+      "x": 994,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_pet_0": {
+      "x": 1188,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_pet_1": {
+      "x": 1382,
+      "y": 2352,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_idle_0": {
+      "x": 24,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_idle_1": {
+      "x": 218,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_watch_0": {
+      "x": 412,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_watch_1": {
+      "x": 606,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_combo_0": {
+      "x": 800,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_combo_1": {
+      "x": 994,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_pet_0": {
+      "x": 1188,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_pet_1": {
+      "x": 1382,
+      "y": 2536,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_idle_0": {
+      "x": 24,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_idle_1": {
+      "x": 218,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_watch_0": {
+      "x": 412,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_watch_1": {
+      "x": 606,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_combo_0": {
+      "x": 800,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_combo_1": {
+      "x": 994,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_pet_0": {
+      "x": 1188,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_pet_1": {
+      "x": 1382,
+      "y": 2720,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
     }
   }
 }

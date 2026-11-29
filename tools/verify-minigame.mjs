@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MG_DIR = path.join(ROOT, 'minigame');
 const MAX_MAIN_BYTES = 4 * 1024 * 1024; // 4 MB WeChat main package hard limit
+const RASTER_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
 const FORBIDDEN = [
   { name: 'document.', re: /\bdocument\s*\./ },
@@ -15,6 +17,8 @@ const FORBIDDEN = [
 
 let totalBytes = 0;
 let jsFiles = 0;
+/** @type {string[]} */
+const rasterFiles = [];
 
 /** @param {string} dir */
 function walk(dir) {
@@ -26,6 +30,10 @@ function walk(dir) {
     }
     const stat = fs.statSync(full);
     totalBytes += stat.size;
+    const ext = path.extname(entry.name).toLowerCase();
+    if (RASTER_EXTS.has(ext)) {
+      rasterFiles.push(full);
+    }
     if (!entry.name.endsWith('.js')) continue;
     jsFiles++;
 
@@ -86,10 +94,29 @@ if (fs.existsSync(lockPath)) {
   }
 }
 
+// Enforce mandatory distortion-free image compression on every raster asset in minigame/
+const manifestPath = path.join(MG_DIR, 'assets', 'asset_compression_manifest.json');
+if (!fs.existsSync(manifestPath)) {
+  throw new Error('Missing minigame/assets/asset_compression_manifest.json. Run `npm run compress:assets`.');
+}
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const manifestAssets = manifest && typeof manifest.assets === 'object' ? manifest.assets : {};
+for (const full of rasterFiles) {
+  const rel = path.relative(MG_DIR, full).split(path.sep).join('/');
+  const rec = manifestAssets[rel];
+  if (!rec || typeof rec.sha256 !== 'string') {
+    throw new Error(`Uncompressed raster asset "${rel}" missing from compression manifest. Run \`npm run compress:assets\`.`);
+  }
+  const actualSha = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+  if (actualSha !== rec.sha256) {
+    throw new Error(`Modified uncompressed raster asset "${rel}" (SHA-256 mismatch). Run \`npm run compress:assets\`.`);
+  }
+}
+
 if (totalBytes > MAX_MAIN_BYTES) {
   throw new Error(`minigame/ size (${totalBytes} B) exceeds 4 MB WeChat limit`);
 }
 
 console.log(
-  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
 );

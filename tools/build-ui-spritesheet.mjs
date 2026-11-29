@@ -9,7 +9,7 @@ const ASSETS_DIR = path.join(ROOT, 'design', 'ui-assets');
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const SHEET_W = 1600;
-const SHEET_H = 2480;
+const SHEET_H = 2904;
 
 const HTML = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -152,25 +152,28 @@ function drawScallopedAwning(ctx, x, y, w, h, count = 11) {
 
 function drawWoodFrame9(ctx, x, y, w, h, innerBg) {
   ctx.save();
-  ctx.fillStyle = 'rgba(12, 14, 34, 0.36)';
+  ctx.fillStyle = 'rgba(14, 16, 38, 0.36)';
   rr(ctx, x + 2, y + 9, w, h, 34); ctx.fill();
-  ctx.fillStyle = '#5a3118';
+  ctx.fillStyle = '#5c2c1e';
   rr(ctx, x, y + 6, w, h, 32); ctx.fill();
-  ctx.strokeStyle = '#3a1e0e'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = '#3e1d13'; ctx.lineWidth = 4; ctx.stroke();
   const fg = ctx.createLinearGradient(x, y, x, y + h);
-  fg.addColorStop(0, '#a8673d'); fg.addColorStop(0.5, '#8b512c'); fg.addColorStop(1, '#714020');
+  fg.addColorStop(0, '#a86949'); fg.addColorStop(0.5, '#91553b'); fg.addColorStop(1, '#75412b');
   ctx.fillStyle = fg;
   rr(ctx, x, y, w, h, 32); ctx.fill();
   drawWoodTexture(ctx, x, y, w, h, 32);
-  ctx.strokeStyle = 'rgba(255, 224, 178, 0.34)'; ctx.lineWidth = 3;
-  rr(ctx, x + 4, y + 4, w - 8, h - 8, 28); ctx.stroke();
+  // Warm sculpted upper-inner bevel rim + subtle recessed molding groove matching skin_00_warm_wood.jpg
+  ctx.strokeStyle = 'rgba(218, 164, 126, 0.48)'; ctx.lineWidth = 3.2;
+  rr(ctx, x + 4.5, y + 4.5, w - 9, h - 9, 28); ctx.stroke();
+  ctx.strokeStyle = 'rgba(64, 30, 18, 0.28)'; ctx.lineWidth = 1.6;
+  rr(ctx, x + 11, y + 11, w - 22, h - 22, 23); ctx.stroke();
   const pad = 22;
-  ctx.fillStyle = '#60351a';
+  ctx.fillStyle = '#5e2f1d';
   rr(ctx, x + pad - 5, y + pad - 5, w - (pad - 5) * 2, h - (pad - 5) * 2, 20); ctx.fill();
   ctx.fillStyle = innerBg;
   rr(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(42, 26, 12, 0.28)'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.strokeStyle = '#3a1e0e'; ctx.lineWidth = 4;
+  ctx.strokeStyle = '#3e1d13'; ctx.lineWidth = 4;
   rr(ctx, x, y, w, h, 32); ctx.stroke();
   ctx.restore();
 }
@@ -1246,18 +1249,42 @@ async function build() {
     reg(name, ox, oy, ow, oh, cat);
   }
 
-  // === ROW 10–11 (y=1868..2456): 3 Full-Width Themed Scalloped Awnings with Cute Mascots ===
+  // === ROW 10–11 (y=1872..2328): 4 Clean Themed Scalloped Awning Roofs (3 animal-free + humble default warm_wood) ===
   const awnings = [
-    ['skin_awning_sakura_cat', 24, 1872],
-    ['skin_awning_starlight_whale', 744, 1872],
-    ['skin_awning_bamboo_panda', 24, 2176]
+    ['skin_awning_sakura_cat', 'skin_roof_sakura_cat', 24, 1872, 680, 208],
+    ['skin_awning_starlight_whale', 'skin_roof_starlight_whale', 744, 1872, 680, 208],
+    ['skin_awning_bamboo_panda', 'skin_roof_bamboo_panda', 24, 2104, 680, 224],
+    ['skin_awning_warm_wood', 'skin_roof_warm_wood', 744, 2136, 680, 161]
   ];
-  for (const [name, ax, ay] of awnings) {
-    const aiAwn = await loadAi(name);
+  for (const [keyName, fileName, ax, ay, aw, ah] of awnings) {
+    const aiAwn = await loadAi(fileName);
     if (aiAwn) {
-      ctx.drawImage(aiAwn, ax, ay, 680, 280);
+      ctx.drawImage(aiAwn, ax, ay, aw, ah);
     }
-    reg(name, ax, ay, 680, 280, 'skin_awning');
+    reg(keyName, ax, ay, aw, ah, 'skin_awning');
+  }
+
+  // === ROW 12–14 (y=2352..2880): 24 Dynamic Mascot Keyframes (3 skins x 4 poses x 2 cel frames, exact 1:1 160x160) ===
+  const mascotRows = [
+    ['sakura_cat', 2352],
+    ['starlight_whale', 2536],
+    ['bamboo_panda', 2720]
+  ];
+  const mascotPoses = ['idle', 'watch', 'combo', 'pet'];
+  for (const [skinId, rowY] of mascotRows) {
+    let colIdx = 0;
+    for (const pose of mascotPoses) {
+      for (const fIdx of [0, 1]) {
+        const mx = 24 + colIdx * 194;
+        const mName = 'mascot_' + skinId + '_' + pose + '_' + fIdx;
+        const aiMascot = await loadAi(mName);
+        if (aiMascot) {
+          ctx.drawImage(aiMascot, mx, rowY, 160, 160);
+        }
+        reg(mName, mx, rowY, 160, 160, 'skin_mascot');
+        colIdx++;
+      }
+    }
   }
 
   const payload = {
@@ -1351,9 +1378,15 @@ const chrome = execFile('/usr/bin/google-chrome', [
 
 try {
   await Promise.race([done, new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 20000))]);
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'compress-assets.mjs')], { stdio: 'inherit' });
+  fs.copyFileSync(
+    path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png'),
+    path.join(ASSETS_DIR, 'ui_master_spritesheet.png')
+  );
   const atlas = JSON.parse(fs.readFileSync(path.join(ASSETS_DIR, 'ui_master_atlas.json'), 'utf8'));
   const kb = (fs.statSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png')).size / 1024).toFixed(1);
-  console.log(`Built ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}, ${kb} KB) with ${atlas.meta.spriteCount} packed UI sprites (synced to minigame/assets/).`);
+  console.log(`Built & compressed ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}, ${kb} KB) with ${atlas.meta.spriteCount} packed UI sprites (synced to minigame/assets/).`);
 } finally {
   chrome.kill();
   server.close();
