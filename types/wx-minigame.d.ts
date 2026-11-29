@@ -55,6 +55,19 @@ declare namespace WechatMinigame {
     openid?: string;
     KVDataList: KVData[];
   }
+  interface InnerAudioContext {
+    src: string;
+    loop: boolean;
+    volume: number;
+    autoplay?: boolean;
+    obeyMuteSwitch?: boolean;
+    paused?: boolean;
+    play(): void;
+    pause(): void;
+    stop(): void;
+    destroy(): void;
+    onError?(cb: (err: unknown) => void): void;
+  }
   interface Wx {
     createCanvas(): Canvas;
     createImage?(): HTMLImageElement;
@@ -71,6 +84,8 @@ declare namespace WechatMinigame {
     onAudioInterruptionBegin?(cb: () => void): void;
     onAudioInterruptionEnd?(cb: () => void): void;
     createWebAudioContext?(): AudioContext;
+    createInnerAudioContext?(opts?: { useWebAudioImplement?: boolean }): InnerAudioContext;
+    setInnerAudioOption?(opts: { mixWithOther?: boolean; obeyMuteSwitch?: boolean }): void;
     vibrateShort?(opts: { type: 'light' | 'medium' | 'heavy' }): void;
     getFileSystemManager(): FileSystemManager;
     getStorageSync(key: string): string;

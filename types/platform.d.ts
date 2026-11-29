@@ -30,6 +30,13 @@ export interface CloudKVItem {
   value: string;
 }
 
+export interface BgmPlayer {
+  play(): void;
+  pause(): void;
+  setVolume(vol: number): void;
+  destroy(): void;
+}
+
 export interface IPlatformAdapter {
   readonly name: 'wx' | 'web' | 'xhs' | 'tt' | 'desktop';
   createMainCanvas(): CanvasLike;
@@ -43,6 +50,7 @@ export interface IPlatformAdapter {
   onResize(cb: (m: ViewportMetrics) => void): void;
   onLifecycle(cb: (state: 'hide' | 'show') => void): void;
   createAudioContext(): AudioContext | null;
+  createBgmPlayer?(src: string): BgmPlayer | null;
   vibrateShort(type?: 'light' | 'medium' | 'heavy'): void;
   readStorage(key: string): string | null;
   writeStorage(key: string, value: string): void;

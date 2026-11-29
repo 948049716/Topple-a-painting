@@ -282,17 +282,20 @@ test('Leaderboard: buildCloudKVData outputs valid WeChat setUserCloudStorage KVD
   assert.equal(typeof wxPayload.wxgame.update_time, 'number');
 });
 
-test('Settings: toggleMute and toggleHaptics persist cleanly in SaveManager', () => {
+test('Settings: toggleMute, toggleBgm and toggleHaptics persist cleanly in SaveManager', () => {
   const { engine, save, storage } = makeEngine();
   assert.equal(save.data.settings.muted, false);
+  assert.equal(save.data.settings.bgmEnabled, true);
   assert.equal(save.data.settings.haptics, true);
 
   assert.equal(engine.toggleMute(), true);
+  assert.equal(engine.toggleBgm(), false);
   assert.equal(engine.toggleHaptics(), false);
 
   const reloaded = new SaveManager(storage);
   reloaded.load();
   assert.equal(reloaded.data.settings.muted, true);
+  assert.equal(reloaded.data.settings.bgmEnabled, false);
   assert.equal(reloaded.data.settings.haptics, false);
 });
 
@@ -354,6 +357,16 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
   const storage = new Map();
   /** @type {Array<(ts?: number) => void>} */
   const rafQueue = [];
+  /** @type {Array<() => void>} */
+  const hideCbs = [];
+  /** @type {Array<() => void>} */
+  const showCbs = [];
+  /** @type {any[]} */
+  const bgmOptionCalls = [];
+  /** @type {any} */
+  let bgmCtx = null;
+  let bgmPlays = 0;
+  let bgmPauses = 0;
 
   globalThis.requestAnimationFrame = cb => {
     rafQueue.push(cb);
@@ -403,12 +416,29 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     onTouchMove() {},
     onTouchEnd() {},
     onTouchCancel() {},
-    onHide() {},
-    onShow() {},
+    onHide(cb) { hideCbs.push(cb); },
+    onShow(cb) { showCbs.push(cb); },
     showShareMenu() {},
     onShareAppMessage() {},
     onShareTimeline() {},
     vibrateShort() {},
+    setInnerAudioOption(opts) { bgmOptionCalls.push(opts); },
+    createInnerAudioContext() {
+      const ctx = {
+        src: '',
+        loop: false,
+        volume: 1,
+        obeyMuteSwitch: true,
+        paused: true,
+        play() { ctx.paused = false; bgmPlays++; },
+        pause() { ctx.paused = true; bgmPauses++; },
+        stop() { ctx.paused = true; },
+        destroy() { ctx.paused = true; },
+        onError() {}
+      };
+      bgmCtx = ctx;
+      return ctx;
+    },
     createWebAudioContext() {
       const makeNode = () => ({
         connect() { return undefined; }, // Real iOS WeChat returns undefined!
@@ -444,6 +474,20 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
 
+    // Verify WeChat InnerAudioContext BGM booted cleanly, loops, points to real MP3 asset, and handles lifecycle/ducking
+    assert.ok(bgmCtx, 'BGM InnerAudioContext must be created at boot');
+    assert.equal(bgmCtx.loop, true);
+    assert.equal(bgmCtx.src, 'assets/bgm_starry_workshop.mp3');
+    assert.ok(fs.existsSync(path.join(ROOT, 'minigame', bgmCtx.src)), 'BGM MP3 asset must exist in minigame/assets/');
+    assert.ok(bgmPlays >= 1 && !bgmCtx.paused, 'BGM should auto-start when unmuted');
+    assert.ok(bgmOptionCalls.length >= 1, 'wx.setInnerAudioOption should configure iOS audio mixing');
+
+    // Background hide pauses BGM; foreground show resumes BGM
+    hideCbs.forEach(fn => fn());
+    assert.equal(bgmCtx.paused, true, 'BGM must pause on wx.onHide');
+    showCbs.forEach(fn => fn());
+    assert.equal(bgmCtx.paused, false, 'BGM must resume on wx.onShow');
+
     // Simulate iOS rAF passing undefined timestamp across all screens
     const rafCb = rafQueue.shift();
     assert.ok(rafCb);
@@ -455,6 +499,8 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.render(120, 0.016);
     app.renderer.overlay = 'skins';
     app.renderer.render(140, 0.016);
+    app.renderer.overlay = 'info';
+    app.renderer.render(160, 0.016);
 
     // Verify all 20 levels compile with 2x2 HD art and render cleanly across fusion wave, gallery & 20-art collage
     for (const lv of app.engine.levels) {
@@ -466,7 +512,9 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const lv7 = app.engine.currentLevel();
     for (const [y, x, d] of lv7.def.sol) {
       app.engine.pushCell(y * lv7.W + x, d);
+      assert.ok(bgmCtx.volume < 0.3, 'BGM should gently duck during active cascade');
       app.engine.completeCascade();
+      assert.ok(bgmCtx.volume > 0.3, 'BGM should restore volume after cascade');
     }
     app.renderer.screen = 'play';
     app.renderer.winWaveStartMs = 1000;

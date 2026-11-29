@@ -213,6 +213,66 @@ export class WxMiniGameAdapter {
     return wx.createWebAudioContext ? wx.createWebAudioContext() : null;
   }
 
+  /**
+   * Native WeChat Mini-Game looping BGM player backed by hardware InnerAudioContext.
+   * Keeps audio behavior consistent with WebAudio SFX on iOS (obeyMuteSwitch: false, mixWithOther: true).
+   * @param {string} relPath
+   * @returns {import('../../../types/platform.d.ts').BgmPlayer | null}
+   */
+  createBgmPlayer(relPath) {
+    if (!wx.createInnerAudioContext) return null;
+    try {
+      if (wx.setInnerAudioOption) {
+        wx.setInnerAudioOption({ mixWithOther: true, obeyMuteSwitch: false });
+      }
+      const audio = wx.createInnerAudioContext({ useWebAudioImplement: false });
+      audio.loop = true;
+      audio.volume = 0.36;
+      audio.obeyMuteSwitch = false;
+      audio.src = relPath;
+      if (audio.onError) audio.onError(() => {});
+      let playing = false;
+      return {
+        play() {
+          try {
+            if (!playing || audio.paused) {
+              playing = true;
+              audio.play();
+            }
+          } catch {
+            // ignore
+          }
+        },
+        pause() {
+          try {
+            playing = false;
+            audio.pause();
+          } catch {
+            // ignore
+          }
+        },
+        setVolume(vol) {
+          try {
+            audio.volume = Math.max(0, Math.min(1, vol));
+          } catch {
+            // ignore
+          }
+        },
+        destroy() {
+          try {
+            playing = false;
+            audio.stop();
+            audio.destroy();
+          } catch {
+            // ignore
+          }
+        }
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** @param {'light' | 'medium' | 'heavy'} [type='light'] */
   vibrateShort(type = 'light') {
     if (wx.vibrateShort) {

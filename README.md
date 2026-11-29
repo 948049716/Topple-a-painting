@@ -6,7 +6,7 @@
 
 ## 快速运行与验收
 
-* **微信开发者工具**：直接导入 [`minigame/`](minigame/) 目录即可预览、真机调试与上传（纯原生 ES Module + Canvas 2D + 61 部件总精灵图与 AI 童话星夜背景 + 全 20 关 2×2 高清子像素与通关无缝融合显画，含微信开放数据域好友榜，主包约 `525 KB`，远低于 4 MB 上限，零构建依赖）。
+* **微信开发者工具**：直接导入 [`minigame/`](minigame/) 目录即可预览、真机调试与上传（纯原生 ES Module + Canvas 2D + 61 部件总精灵图与 AI 童话星夜背景 + 全 20 关 2×2 高清子像素与通关无缝融合显画 + G 调星夜童话圆舞曲 BGM，含微信开放数据域好友榜，主包约 `917 KB`，远低于 4 MB 上限，零构建依赖）。
 * **本地浏览器预览**（加载同一份 `minigame/src/` 源码）：
   ```bash
   npm run preview
@@ -21,11 +21,11 @@
 ## 工程目录
 
 * `design/`：全套游戏 UI 设计图与切图素材库（[`ui-screens/`](design/ui-screens/) 严格按图 1 星夜暖木风格输出的 10 张全页面设计图、[`ui-assets/`](design/ui-assets/) 61 部件总精灵图 `ui_master_spritesheet.png` + `ui_master_atlas.json` + 自动裁切独立 PNG 切片，详见 [`design/README.md`](design/README.md)）
-* `minigame/`：微信小游戏原生工程（`assets/` 生产版总精灵图/星夜背景/分享封面、`src/core/` 零依赖连锁与排行榜核心、`src/renderer/` `UIAtlas` 九宫格精灵渲染器与全 10 屏 Canvas 2D 渲染器、`src/audio/` 四音色 G 调五声音阶合成器、`src/platform/wx-adapter.js` 微信适配层、`openDataContext/index.js` 微信好友排行榜开放数据域、`levels/levels_001_020.json` 首发 20 关数据）
+* `minigame/`：微信小游戏原生工程（`assets/` 生产版总精灵图/星夜背景/分享封面/星夜圆舞曲 BGM、`src/core/` 零依赖连锁与排行榜核心、`src/renderer/` `UIAtlas` 九宫格精灵渲染器与全 10 屏 Canvas 2D 渲染器、`src/audio/` 四音色 G 调五声音阶合成器与 BGM 混音闪避控制器、`src/platform/wx-adapter.js` 微信适配层、`openDataContext/index.js` 微信好友排行榜开放数据域、`levels/levels_001_020.json` 首发 20 关数据）
 * `preview/`：本地 Web 预览壳（`index.html` + `web-adapter.js` + `serve.mjs`）
 * `types/`：外置 TypeScript 类型契约（`domain.d.ts` / `platform.d.ts` / `wx-minigame.d.ts`）
 * `tests/`：Node 22 原生单测（覆盖 E01～E10 边界、双备份存档、设置持久化、排行榜计分排序与 20 关通关闭环）
-* `tools/`：离线验证与素材导出工具（`verify-levels.mjs`、`verify-minigame.mjs`、`render-ui-design.mjs`、`slice_ui_atlas.py`）
+* `tools/`：离线验证与素材导出工具（`verify-levels.mjs`、`verify-minigame.mjs`、`compose-bgm.cpp`、`render-ui-design.mjs`、`render-wechat-icon.mjs`、`slice_ui_atlas.py`）
 
 ## 文档索引
 

@@ -36,8 +36,10 @@ export async function bootstrap(platform) {
   const engine = new GameEngine(levelDefs, save);
   const sound = new SoundEngine(platform);
   sound.muted = save.data.settings.muted;
+  sound.bgmEnabled = save.data.settings.bgmEnabled;
   sound.haptics = save.data.settings.haptics;
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
+  sound.startBgm('assets/bgm_starry_workshop.mp3');
 
   const renderer = new CanvasRenderer(platform, engine, atlas);
 
@@ -69,12 +71,14 @@ export async function bootstrap(platform) {
     if (ev.type === 'LEVEL_LOADED') {
       pendingSteps = [];
       cascadeEndAtMs = 0;
+      sound.setBgmDucking(false);
       renderer.syncLevelVisuals();
       platform.reportEvent('level_start', {
         level_id: ev.levelId,
         is_replay: Boolean(save.data.clearedLevels[ev.levelId])
       });
     } else if (ev.type === 'CASCADE_STARTED') {
+      sound.setBgmDucking(true);
       // Precompute accelerated layer timestamps (docs/01 §6.1)
       /** @type {number[]} */
       const layerTimes = [0];
@@ -99,6 +103,7 @@ export async function bootstrap(platform) {
         chain_size: ev.events.length
       });
     } else if (ev.type === 'CASCADE_FINISHED') {
+      sound.setBgmDucking(false);
       renderer.onCascadeFinishedVisual(ev.chainSize, now);
     } else if (ev.type === 'TAP_NEED_SWIPE') {
       renderer.triggerWiggle(ev.cellIndex, now);
@@ -223,7 +228,19 @@ export async function bootstrap(platform) {
       sound.playUndo();
     } else if (id === 'toggle_mute') {
       sound.muted = engine.toggleMute();
+      sound.syncBgm();
       if (!sound.muted) sound.playClack(2, 1);
+    } else if (id === 'toggle_bgm') {
+      if (sound.muted) {
+        sound.muted = engine.toggleMute();
+        if (!save.data.settings.bgmEnabled) engine.toggleBgm();
+        sound.bgmEnabled = true;
+      } else {
+        sound.bgmEnabled = engine.toggleBgm();
+      }
+      sound.syncBgm();
+      if (sound.bgmEnabled && !sound.muted) sound.playUndo();
+      renderer.showToast(sound.bgmEnabled ? '已开启星夜背景音乐' : '已关闭背景音乐', currentNowMs);
     } else if (id === 'toggle_haptics') {
       sound.haptics = engine.toggleHaptics();
       if (sound.haptics) platform.vibrateShort('light');

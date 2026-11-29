@@ -16,6 +16,8 @@ export function pentatonicFreq(layer) {
   return 392 * PENTA[n % 5] * Math.pow(2, Math.floor(n / 5));
 }
 
+/** @typedef {import('../../../types/platform.d.ts').BgmPlayer} BgmPlayer */
+
 export class SoundEngine {
   /**
    * @param {IPlatformAdapter} platform
@@ -26,7 +28,15 @@ export class SoundEngine {
     this.ctx = null;
     /** @type {AudioBuffer | null} */
     this.noiseBuf = null;
+    /** @type {BgmPlayer | null} */
+    this.bgm = null;
+    this.bgmSrc = 'assets/bgm_starry_workshop.mp3';
+    this.bgmBaseVolume = 0.36;
+    this.bgmDucked = false;
+    this.bgmRequested = false;
+    this.isHidden = false;
     this.muted = false;
+    this.bgmEnabled = true;
     this.haptics = true;
     /** @type {SkinDef['soundStyle']} */
     this.soundStyle = 'wood';
@@ -34,7 +44,58 @@ export class SoundEngine {
   }
 
   /**
-   * Lazily initialize or resume AudioContext on first user gesture.
+   * Initialize and start looping background music (safe for iOS autoplay & WeChat InnerAudioContext).
+   * @param {string} [src='assets/bgm_starry_workshop.mp3']
+   */
+  startBgm(src = this.bgmSrc) {
+    this.bgmSrc = src;
+    this.bgmRequested = true;
+    try {
+      if (!this.bgm && this.platform.createBgmPlayer) {
+        this.bgm = this.platform.createBgmPlayer(src);
+      }
+      this.syncBgm();
+    } catch {
+      // ignore unsupported BGM devices
+    }
+  }
+
+  /**
+   * Sync BGM play/pause state and ducked volume with current mute, bgmEnabled, and lifecycle state.
+   */
+  syncBgm() {
+    if (!this.bgm) return;
+    try {
+      if (!this.muted && this.bgmEnabled && !this.isHidden && this.bgmRequested) {
+        const vol = this.bgmDucked ? this.bgmBaseVolume * 0.55 : this.bgmBaseVolume;
+        this.bgm.setVolume(vol);
+        this.bgm.play();
+      } else {
+        this.bgm.pause();
+      }
+    } catch {
+      // ignore transient iOS audio state errors
+    }
+  }
+
+  /**
+   * Gently dip BGM volume during big domino cascades or victory fanfare so pentatonic SFX shines cleanly.
+   * @param {boolean} ducked
+   */
+  setBgmDucking(ducked) {
+    if (this.bgmDucked === ducked) return;
+    this.bgmDucked = ducked;
+    if (this.bgm && !this.muted && this.bgmEnabled && !this.isHidden && this.bgmRequested) {
+      try {
+        this.bgm.setVolume(this.bgmDucked ? this.bgmBaseVolume * 0.55 : this.bgmBaseVolume);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  /**
+   * Lazily initialize or resume AudioContext & BGM on first user gesture.
    */
   ensureReady() {
     try {
@@ -56,13 +117,16 @@ export class SoundEngine {
     } catch {
       // ignore unsupported audio devices
     }
+    this.startBgm();
   }
 
   /**
-   * Handle platform hide/show lifecycle safely.
+   * Handle platform hide/show and audio interruption lifecycle safely.
    * @param {'hide' | 'show'} state
    */
   onLifecycle(state) {
+    this.isHidden = state === 'hide';
+    this.syncBgm();
     if (!this.ctx) return;
     try {
       if (state === 'hide' && this.ctx.state === 'running' && this.ctx.suspend) this.ctx.suspend();

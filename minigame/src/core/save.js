@@ -47,7 +47,7 @@ export function createDefaultSave() {
     unlockedSkins: ['warm_wood'],
     equippedSkinId: 'warm_wood',
     skinTrial: null,
-    settings: { muted: false, haptics: true },
+    settings: { muted: false, bgmEnabled: true, haptics: true },
     ftueCompleted: false
   };
 }
@@ -94,6 +94,7 @@ function migrateSave(data) {
       ? data.skinTrial : null,
     settings: {
       muted: Boolean(data.settings?.muted),
+      bgmEnabled: data.settings?.bgmEnabled !== false,
       haptics: data.settings?.haptics !== false
     },
     ftueCompleted: Boolean(data.ftueCompleted)

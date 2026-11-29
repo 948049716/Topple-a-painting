@@ -2541,14 +2541,15 @@ export class CanvasRenderer {
   drawInfoOverlay(ctx, _skin) {
     this.hitBoxes = [];
     const mx = 14;
-    const my = 86;
+    const my = 62;
     const mw = this.logicalW - 28;
-    const mh = Math.min(this.logicalH - 130, 456);
+    const mh = Math.min(this.logicalH - 102, 502);
     this.drawModalBackdrop(ctx, '设置与关于', `${GAME_TITLE} v${GAME_VERSION} · 原创单机休闲益智`, my, mh);
 
     const ix = mx + 16;
     const iw = mw - 32;
     const muted = this.engine.save.data.settings.muted;
+    const bgmEnabled = this.engine.save.data.settings.bgmEnabled;
     const haptics = this.engine.save.data.settings.haptics;
 
     /**
@@ -2559,41 +2560,48 @@ export class CanvasRenderer {
      * @param {string} btnId
      */
     const drawToggleRow = (ry, title, sub, isOn, btnId) => {
-      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, 48, 0.35)) {
+      if (!this.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, 46, 0.35)) {
         ctx.fillStyle = '#f3e4c9';
-        roundRectPath(ctx, ix, ry, iw, 46, 10);
+        roundRectPath(ctx, ix, ry, iw, 44, 10);
         ctx.fill();
       }
       ctx.save();
       ctx.fillStyle = '#422613';
-      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.font = `900 12px ${FONT_STACK}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(title, ix + 11, ry + 16);
+      ctx.fillText(title, ix + 11, ry + 15);
       ctx.fillStyle = '#855c39';
       ctx.font = `bold 9.5px ${FONT_STACK}`;
-      ctx.fillText(sub, ix + 11, ry + 32);
+      ctx.fillText(sub, ix + 11, ry + 31);
       ctx.restore();
 
-      const tw = 48;
-      const th = 26;
+      const tw = 46;
+      const th = 25;
       const tx = ix + iw - tw - 10;
-      const ty = ry + 10;
+      const ty = ry + 9.5;
       const sp = isOn ? 'toggle_on' : 'toggle_off';
       if (!this.atlas.drawSprite(ctx, sp, tx - 2, ty - 2, tw + 4, th + 4)) {
         ctx.fillStyle = isOn ? '#5ab868' : '#a8927a';
         roundRectPath(ctx, tx, ty, tw, th, 13);
         ctx.fill();
       }
-      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: 46 });
+      this.hitBoxes.push({ id: btnId, x: ix, y: ry, w: iw, h: 44 });
     };
 
-    drawToggleRow(my + 84, '骨牌与五声音阶音效', '开启后按连锁节奏奏响 G 调五声音阶', !muted, 'toggle_mute');
-    drawToggleRow(my + 138, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
+    drawToggleRow(
+      my + 78,
+      '星夜童话背景音乐',
+      muted ? '总音效已静音 · 点击可恢复音乐' : 'G 调星夜木琴圆舞曲，与连锁音阶同调',
+      bgmEnabled && !muted,
+      'toggle_bgm'
+    );
+    drawToggleRow(my + 128, '骨牌与五声音阶音效', '开启后按连锁节奏奏响 G 调五声音阶', !muted, 'toggle_mute');
+    drawToggleRow(my + 178, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
 
     // CADPA 8+ & Health Advice card
-    const cy = my + 196;
-    const ch = 184;
+    const cy = my + 230;
+    const ch = 188;
     if (!this.atlas.drawNineSlice(ctx, 'card_parchment_panel', ix - 1, cy - 1, iw + 2, ch + 2, 0.35)) {
       ctx.fillStyle = '#f5e8d0';
       roundRectPath(ctx, ix, cy, iw, ch, 12);
@@ -2635,7 +2643,7 @@ export class CanvasRenderer {
     });
     ctx.restore();
 
-    this.drawWoodBtn(ctx, ix + 56, my + mh - 52, iw - 112, 36, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 13 });
+    this.drawWoodBtn(ctx, ix + 56, my + mh - 50, iw - 112, 36, '我知道了', 'close_overlay', { variant: 'orange', fontSize: 13 });
   }
 
   /**

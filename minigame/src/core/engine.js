@@ -436,6 +436,16 @@ export class GameEngine {
   }
 
   /**
+   * Toggle background music preference and persist.
+   * @returns {boolean} new bgmEnabled flag
+   */
+  toggleBgm() {
+    this.save.data.settings.bgmEnabled = !this.save.data.settings.bgmEnabled;
+    this.save.save();
+    return this.save.data.settings.bgmEnabled;
+  }
+
+  /**
    * Toggle cascade vibration/haptics setting and persist.
    * @returns {boolean} new haptics flag
    */

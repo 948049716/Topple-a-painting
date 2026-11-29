@@ -67,7 +67,7 @@ export interface PlayerSaveV1 {
   unlockedSkins: string[];
   equippedSkinId: string;
   skinTrial: { skinId: string; remainingLevels: number } | null;
-  settings: { muted: boolean; haptics: boolean };
+  settings: { muted: boolean; bgmEnabled: boolean; haptics: boolean };
   ftueCompleted: boolean;
 }
 

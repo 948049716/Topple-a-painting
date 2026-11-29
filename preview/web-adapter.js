@@ -153,6 +153,55 @@ export class WebPreviewAdapter {
     return Ctor ? new Ctor() : null;
   }
 
+  /**
+   * Browser looping BGM player with safe autoplay rejection handling.
+   * @param {string} relPath
+   * @returns {import('../types/platform.d.ts').BgmPlayer | null}
+   */
+  createBgmPlayer(relPath) {
+    try {
+      const audio = new Audio(this.baseUrl + relPath);
+      audio.loop = true;
+      audio.volume = 0.36;
+      return {
+        play() {
+          try {
+            if (audio.paused) {
+              const p = audio.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+          } catch {
+            // ignore autoplay block until user gesture
+          }
+        },
+        pause() {
+          try {
+            audio.pause();
+          } catch {
+            // ignore
+          }
+        },
+        setVolume(vol) {
+          try {
+            audio.volume = Math.max(0, Math.min(1, vol));
+          } catch {
+            // ignore
+          }
+        },
+        destroy() {
+          try {
+            audio.pause();
+            audio.src = '';
+          } catch {
+            // ignore
+          }
+        }
+      };
+    } catch {
+      return null;
+    }
+  }
+
   /** @param {'light' | 'medium' | 'heavy'} [type='light'] */
   vibrateShort(type = 'light') {
     const ms = type === 'heavy' ? 28 : (type === 'medium' ? 18 : 8);
