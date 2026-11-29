@@ -171,11 +171,31 @@ function drawGlowingWindow(ctx, x, y, w, h, arched = true) {
   ctx.restore();
 }
 
+const AI_IMAGES = { bg: null, icon: null, share: null };
+
+function drawImageCover(ctx, img, dx, dy, dw, dh) {
+  const ir = img.width / img.height;
+  const dr = dw / dh;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (ir > dr) {
+    sw = img.height * dr;
+    sx = (img.width - sw) / 2;
+  } else {
+    sh = img.width / dr;
+    sy = (img.height - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
 // =========================================================================
 // 1. STARLIT FAIRYTALE VILLAGE BACKGROUND (Strictly matches IMG_8545.jpeg)
 // =========================================================================
 function drawNightVillageBg(ctx, W = 750, H = 1334) {
-  // Deep twilight sky gradient
+  if (AI_IMAGES.bg) {
+    drawImageCover(ctx, AI_IMAGES.bg, 0, 0, W, H);
+    return;
+  }
+  // Deep twilight sky gradient (fallback)
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#2a2f57');
   sky.addColorStop(0.32, '#3c4375');
@@ -1784,9 +1804,56 @@ function renderAsset_DominoSheet(ctx) {
 }
 
 function renderAsset_AppIcon(ctx) {
+  if (AI_IMAGES.icon) {
+    // Keep the lush AI-painted twilight sky, carved wooden frame & scalloped awning,
+    // and replace the inner green grid cleanly with our game's exact 1x1 square tiles!
+    ctx.drawImage(AI_IMAGES.icon, 0, 0, 512, 512);
+    ctx.save();
+    rr(ctx, 73, 123, 366, 314, 22);
+    ctx.fillStyle = '#b4ba84';
+    ctx.fill();
+    // Subtle top shadow cast from AI scalloped awning
+    const topSh = ctx.createLinearGradient(0, 123, 0, 148);
+    topSh.addColorStop(0, 'rgba(62, 42, 18, 0.28)');
+    topSh.addColorStop(1, 'rgba(62, 42, 18, 0)');
+    ctx.fillStyle = topSh;
+    ctx.fillRect(73, 123, 366, 26);
+    // Clean subtle recessed bottom edge matching AI wood lip
+    ctx.strokeStyle = 'rgba(72, 42, 18, 0.32)';
+    ctx.lineWidth = 2.5;
+    rr(ctx, 73, 123, 366, 314, 22);
+    ctx.stroke();
+    ctx.restore();
+
+    // Recessed 5x6 grid + exact game Level 1 flower (4 fallen rows + 2 standing 1x1 domino rows)
+    const lv1 = DATA.levels[0];
+    const cs = 43, gap = 5;
+    const gx = 73 + (366 - (5 * cs + 4 * gap)) / 2;
+    const gy = 136 + (292 - (6 * cs + 5 * gap)) / 2;
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 5; c++) {
+        const cx = gx + c * (cs + gap);
+        const cy = gy + r * (cs + gap);
+        ctx.fillStyle = '#a2aa76';
+        rr(ctx, cx, cy, cs, cs, 9);
+        ctx.fill();
+      }
+    }
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 5; c++) {
+        const ch = lv1.art[r][c];
+        if (!ch || ch === '.') continue;
+        const cx = gx + c * (cs + gap);
+        const cy = gy + r * (cs + gap);
+        if (r < 4) drawPixelTile3D(ctx, cx, cy, cs, ch);
+        else drawDomino3D(ctx, cx, cy, cs, lv1.types[r][c]);
+      }
+    }
+    return;
+  }
+
   drawNightVillageBg(ctx, 512, 512);
   drawAwningWoodFrame(ctx, 44, 56, 424, 412, '#a7b687', 7);
-  // Show iconic half-revealed flower + glowing standing dominoes with generous padding
   const lv1 = DATA.levels[0];
   const cs = 46, gap = 6;
   const gx = 44 + (424 - (5 * cs + 4 * gap)) / 2;
@@ -1806,15 +1873,33 @@ function renderAsset_AppIcon(ctx) {
 }
 
 function renderAsset_ShareCover(ctx) {
+  if (AI_IMAGES.share) {
+    // Crop 1200x896 horizontally from x=16..1136 (1120x896 = exact 5:4) so both the left
+    // AI-painted hanging wooden sign and the right cascading rainbow board stay 100% intact!
+    ctx.drawImage(AI_IMAGES.share, 16, 0, 1120, 896, 0, 0, 500, 400);
+
+    // Crisp Chinese title directly onto the blank AI-painted hanging wooden signboard
+    ctx.save();
+    ctx.translate(119, 94);
+    ctx.rotate((-3.6 * Math.PI) / 180);
+    ctx.font = '900 30px ' + FONT;
+    strokeTextChunky(ctx, '推倒一幅画', 0, 1, '#fff8eb', '#3b1f0e', 6.5);
+    ctx.restore();
+
+    // Clean subtitle & glossy orange CTA pill in the open left twilight sky
+    ctx.font = '900 18px ' + FONT;
+    strokeTextChunky(ctx, '一推连倒 74 块', 119, 178, '#ffe394', '#23274c', 5);
+    strokeTextChunky(ctx, '你能几推点亮？', 119, 208, '#fff7e8', '#23274c', 5);
+    drawWoodPillBtn(ctx, 30, 242, 178, 56, '立即试玩 →', { variant: 'orange', fontSize: 21 });
+    return;
+  }
+
   drawNightVillageBg(ctx, 500, 400);
-  // Left hanging wooden title sign
   drawHangingSign(ctx, 20, 44, 214, 72, '推倒一幅画', -3.0);
   ctx.font = 'bold 18px ' + FONT;
   strokeTextChunky(ctx, '一推连倒 74 块', 124, 162, '#ffe194', '#26294f', 4.5);
   strokeTextChunky(ctx, '你能几推点亮？', 124, 194, '#fff6e6', '#26294f', 4.5);
   drawWoodPillBtn(ctx, 32, 238, 184, 58, '立即试玩 →', { variant: 'orange', fontSize: 22 });
-
-  // Right miniature awning board showing completed Rainbow Cloud (Lv.15)
   drawAwningWoodFrame(ctx, 242, 42, 236, 318, '#a7b687', 7);
   drawMiniPixelArt(ctx, DATA.levels[14], 266, 108, 188, 174);
   ctx.font = '900 18px ' + FONT;
@@ -1825,6 +1910,15 @@ function renderAsset_ShareCover(ctx) {
 // =========================================================================
 // 6. EXPORT ALL 18 IMAGES TO NODE SERVER
 // =========================================================================
+function loadImgOptional(url) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 async function exportOne(folder, filename, w, h, fn) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -1841,6 +1935,11 @@ async function exportOne(folder, filename, w, h, fn) {
 }
 
 async function runAll() {
+  await document.fonts.ready;
+  AI_IMAGES.bg = await loadImgOptional('/ai-raw/ai_bg_night_village.jpg');
+  AI_IMAGES.icon = await loadImgOptional('/ai-raw/ai_app_icon_raw.jpg');
+  AI_IMAGES.share = await loadImgOptional('/ai-raw/ai_share_cover_raw.jpg');
+
   const jobs = [
     ['screens', '01_splash_health_advice.png', 750, 1334, renderScreen01_Splash],
     ['screens', '02_level_select_initial.png', 750, 1334, ctx => renderScreen_LevelSelect(ctx, 0)],
@@ -1863,7 +1962,6 @@ async function runAll() {
     ['assets', 'share_cover_500x400.png', 500, 400, renderAsset_ShareCover]
   ];
 
-  await document.fonts.ready;
   for (const [folder, file, w, h, fn] of jobs) {
     await exportOne(folder, file, w, h, fn);
   }
@@ -1883,6 +1981,7 @@ let savedCount = 0;
 let finishedResolve;
 let finishedReject;
 const finished = new Promise((res, rej) => { finishedResolve = res; finishedReject = rej; });
+const AI_RAW_DIR = path.join(ASSETS_DIR, 'ai-raw');
 
 const server = http.createServer((req, res) => {
   const u = new URL(req.url || '/', 'http://127.0.0.1');
@@ -1890,6 +1989,15 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(RENDERER_HTML);
     return;
+  }
+  if (req.method === 'GET' && u.pathname.startsWith('/ai-raw/')) {
+    const file = path.basename(u.pathname);
+    const full = path.join(AI_RAW_DIR, file);
+    if (fs.existsSync(full)) {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+      fs.createReadStream(full).pipe(res);
+      return;
+    }
   }
   if (req.method === 'POST' && u.pathname === '/save') {
     const chunks = [];

@@ -28,21 +28,23 @@
 
 | 文件名 | 尺寸与格式 | 用途 |
 | :--- | :--- | :--- |
-| `bg_night_village_750x1334.png` | `750×1334` PNG | 全屏星夜童话木屋夜景底图（无 UI、无字） |
+| `bg_night_village_750x1334.png` | `750×1334` PNG | **AI 生图绘本厚涂版**全屏星夜童话木屋夜景底图（已合入全部 10 张 UI 设计图） |
 | `frame_board_awning.png` | `740×840` RGBA 透明 PNG | 带红白条纹遮阳棚的雕刻木框棋盘容器 |
 | `frame_modal_awning.png` | `740×1140` RGBA 透明 PNG | 带红白遮阳棚的羊皮纸弹窗木框底板 |
 | `sign_hanging_wood.png` | `420×210` RGBA 透明 PNG | 双绳铜环倾斜悬挂木牌（无字模板） |
 | `sprites_buttons_sheet.png` | `1024×700` RGBA 透明 PNG | 圆形木质图标钮、木质/亮橙/绿色胶囊钮、红点角标、金银铜奖牌、「待完成」标签与 `8+` 标切图集 |
 | `sprites_domino_tiles_sheet.png` | `1024×760` RGBA 透明 PNG | 立起普通/四向转向/十字分岔骨牌、推力方块、绿呢凹格与 11 色落定立体像素瓷砖切图集 |
-| `app_icon_512.png` | `512×512` PNG | 微信小游戏商店图标 |
-| `share_cover_500x400.png` | `500×400` PNG (5:4) | 微信转发默认分享封面图 |
+| `app_icon_512.png` | `512×512` PNG | **AI 生图木框遮阳棚 + 实机 1×1 方块骨牌花朵**合成微信小游戏商店图标 |
+| `share_cover_500x400.png` | `500×400` PNG (5:4) | **AI 生图彩虹云倒牌插画 + 高清中文字效**合成微信转发分享封面图 |
+| `ai-raw/` | 3 份高清 JPG | 生图模型直出的原始母版（`ai_bg_night_village.jpg`、`ai_app_icon_raw.jpg`、`ai_share_cover_raw.jpg`） |
 
 ---
 
 ## 三、可复现重新导出
 
-任何时候调整配色、文案或关卡数据后，执行以下命令即可一键重新生成全部 18 张高清 PNG：
+任何时候调整配色、文案、替换 `ai-raw/` 母版或更新关卡数据后，执行以下命令即可一键重新合成全部 18 张高清 PNG：
 
 ```bash
 node tools/render-ui-design.mjs
 ```
+
