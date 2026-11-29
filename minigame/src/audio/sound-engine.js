@@ -4,10 +4,11 @@ import { SAME_LAYER_MAX_VOICES, VIBRATE_THROTTLE_MS } from '../core/constants.js
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 
+// G-major pentatonic (Japanese Yo healing scale: G-A-B-D-E), harmonically locked to "午后画室" BGM
 const PENTA = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];
 
 /**
- * Compute G-major pentatonic frequency starting at G4 (392 Hz), cycling in high register after layer 12.
+ * Compute G-major pentatonic frequency starting at G4 (392 Hz), cycling gently in upper register after layer 12.
  * @param {number} layer
  * @returns {number}
  */
@@ -17,6 +18,48 @@ export function pentatonicFreq(layer) {
 }
 
 /** @typedef {import('../../../types/platform.d.ts').BgmPlayer} BgmPlayer */
+
+/**
+ * Safely schedule a linear ramp (falls back gracefully on minimal mock AudioParams).
+ * @param {AudioParam} param
+ * @param {number} value
+ * @param {number} time
+ */
+function safeLinearRamp(param, value, time) {
+  if (typeof param.linearRampToValueAtTime === 'function') {
+    param.linearRampToValueAtTime(value, time);
+  } else if (typeof param.setValueAtTime === 'function') {
+    param.setValueAtTime(value, time);
+  }
+}
+
+/**
+ * Safely schedule an exponential ramp (falls back gracefully on minimal mock AudioParams).
+ * @param {AudioParam} param
+ * @param {number} value
+ * @param {number} time
+ */
+function safeExpRamp(param, value, time) {
+  if (typeof param.exponentialRampToValueAtTime === 'function') {
+    param.exponentialRampToValueAtTime(Math.max(0.0005, value), time);
+  } else if (typeof param.setValueAtTime === 'function') {
+    param.setValueAtTime(value, time);
+  }
+}
+
+/**
+ * Safely set a timed AudioParam value (falls back to `.value` assignment).
+ * @param {AudioParam} param
+ * @param {number} value
+ * @param {number} time
+ */
+function safeSetAt(param, value, time) {
+  if (typeof param.setValueAtTime === 'function') {
+    param.setValueAtTime(value, time);
+  } else {
+    param.value = value;
+  }
+}
 
 export class SoundEngine {
   /**
@@ -79,7 +122,7 @@ export class SoundEngine {
   }
 
   /**
-   * Gently dip BGM volume during big domino cascades or victory fanfare so pentatonic SFX shines cleanly.
+   * Gently dip BGM volume during big domino cascades or victory fanfare so healing SFX shines cleanly.
    * @param {boolean} ducked
    */
   setBgmDucking(ducked) {
@@ -96,22 +139,26 @@ export class SoundEngine {
 
   /**
    * Lazily initialize or resume AudioContext & BGM on first user gesture.
+   * Pre-builds a velvety felt-mallet / bamboo-leaf impact buffer (zero harsh static).
    */
   ensureReady() {
     try {
       if (!this.ctx) {
         this.ctx = this.platform.createAudioContext();
         if (this.ctx && this.ctx.createBuffer) {
-          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
+          const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.022));
           const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
           const ch = buf.getChannelData(0);
-          let prev = 0;
+          let lp1 = 0;
+          let lp2 = 0;
           for (let i = 0; i < len; i++) {
-            // Soft low-passed wooden tap noise (warm, never harsh static)
+            // Double-smoothed velvety wool mallet / soft bamboo brush transient
             const raw = Math.random() * 2 - 1;
-            prev = prev * 0.62 + raw * 0.38;
-            const env = Math.pow(1 - i / len, 3.6);
-            ch[i] = prev * env;
+            lp1 = lp1 * 0.72 + raw * 0.28;
+            lp2 = lp2 * 0.72 + lp1 * 0.28;
+            const u = i / len;
+            const env = Math.sin(Math.min(1, u * 4.5) * (Math.PI * 0.5)) * Math.pow(1 - u, 3.2);
+            ch[i] = lp2 * env;
           }
           this.noiseBuf = buf;
         }
@@ -142,84 +189,119 @@ export class SoundEngine {
   }
 
   /**
-   * Play warm wooden domino clack + velvety G-major pentatonic note for a given cascade layer.
-   * Caps same-layer voices at 2 and gently attenuates upper octaves to stay warm & ASMR-like.
+   * Play a warm Japanese healing voice (kalimba / celesta / furin wind-chime / bamboo waterdrop)
+   * for a falling domino layer.
+   * Features:
+   * - Velvety felt-mallet wooden touch (never harsh)
+   * - Organic chorused detuned partials (airy storybook warmth)
+   * - Subtle delayed furin wind-chime halo on longer cascades (layer >= 3)
+   * - Strictly unchained .connect() for iOS WeChat WebAudio safety
    * @param {number} layer
    * @param {number} voiceInLayer 1-based count in current layer
    */
   playClack(layer, voiceInLayer) {
     if (voiceInLayer > SAME_LAYER_MAX_VOICES) return;
-    const highSoften = layer >= 8 ? 0.78 : (layer >= 5 ? 0.88 : 1.0);
-    const vol = (voiceInLayer === 1 ? 1.0 : 0.56) * highSoften;
+    // Gently soften upper octave chimes so high chains sparkle like glass wind-chimes without piercing
+    const highSoften = layer >= 9 ? 0.66 : (layer >= 6 ? 0.78 : (layer >= 3 ? 0.90 : 1.0));
+    const vol = (voiceInLayer === 1 ? 1.0 : 0.48) * highSoften;
     if (!this.ctx || this.muted) return;
 
     try {
       const t = this.ctx.currentTime;
       const f = pentatonicFreq(layer);
 
-      // 1) Crisp warm wooden impact transient (filtered tap noise, 24ms)
+      // 1) Velvety felt-mallet / cedar brush touch (soft, cozy, never sharp)
       if (this.noiseBuf) {
         const n = this.ctx.createBufferSource();
         n.buffer = this.noiseBuf;
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
         bp.frequency.value = this.soundStyle === 'bamboo'
-          ? 2100
-          : (this.soundStyle === 'musicbox' ? 3600 : 2550);
-        bp.Q.value = this.soundStyle === 'musicbox' ? 2.4 : 1.5;
+          ? 1650
+          : (this.soundStyle === 'musicbox' ? 2800 : (this.soundStyle === 'marimba' ? 1350 : 1550));
+        bp.Q.value = this.soundStyle === 'musicbox' ? 2.2 : 1.1;
         const g = this.ctx.createGain();
-        const noiseGain = this.soundStyle === 'musicbox' ? 0.22 : 0.42;
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(noiseGain * vol, t + 0.002);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
+        const noiseGain = this.soundStyle === 'musicbox' ? 0.11 : (this.soundStyle === 'bamboo' ? 0.24 : 0.20);
+        safeSetAt(g.gain, 0.0008, t);
+        safeLinearRamp(g.gain, noiseGain * vol, t + 0.003);
+        safeExpRamp(g.gain, 0.0008, t + 0.022);
         n.connect(bp);
         bp.connect(g);
         g.connect(this.ctx.destination);
         n.start(t);
       }
 
-      // 2) Tactile wooden body knock (short pitch-dropping low-mid thump on primary voice)
+      // 2) Tactile Japanese "poko / shishi-odoshi" wooden waterdrop body (primary voice)
       if (voiceInLayer === 1 && this.soundStyle !== 'musicbox') {
         const body = this.ctx.createOscillator();
         body.type = 'sine';
-        const baseKnock = this.soundStyle === 'bamboo' ? 320 : 235;
-        body.frequency.setValueAtTime(baseKnock, t);
-        body.frequency.exponentialRampToValueAtTime(baseKnock * 0.52, t + 0.032);
+        if (this.soundStyle === 'bamboo') {
+          // Hollow courtyard bamboo water-drop resonance (upward water-droplet bloom)
+          safeSetAt(body.frequency, 285, t);
+          safeExpRamp(body.frequency, 410, t + 0.028);
+        } else {
+          // Warm felt-mallet wooden cushion knock
+          const baseKnock = this.soundStyle === 'marimba' ? 225 : 260;
+          safeSetAt(body.frequency, baseKnock, t);
+          safeExpRamp(body.frequency, baseKnock * 0.62, t + 0.026);
+        }
         const gb = this.ctx.createGain();
-        gb.gain.setValueAtTime(0.001, t);
-        gb.gain.linearRampToValueAtTime(0.16 * vol, t + 0.0025);
-        gb.gain.exponentialRampToValueAtTime(0.001, t + 0.038);
+        const bodyAmp = this.soundStyle === 'bamboo' ? 0.105 : 0.085;
+        safeSetAt(gb.gain, 0.0008, t);
+        safeLinearRamp(gb.gain, bodyAmp * vol, t + 0.0035);
+        safeExpRamp(gb.gain, 0.0008, t + 0.042);
         body.connect(gb);
         gb.connect(this.ctx.destination);
         body.start(t);
-        body.stop(t + 0.045);
+        body.stop(t + 0.048);
       }
 
-      // 3) Melodic tone tailored by active sound pack (smooth 2.5ms attack eliminates pops)
-      /** @type {[number, OscillatorType, number, number][]} */
+      // 3) Healing melodic partials tailored per skin pack (kalimba / rosewood / celesta musicbox / bamboo chime)
+      /** @type {[number, OscillatorType, number, number, number][]} */
+      // tuple: [freq, oscType, amp, decaySec, attackSec]
       let partials;
       if (this.soundStyle === 'marimba') {
-        partials = [[f, 'sine', 0.21, 0.28], [f * 2, 'sine', 0.045, 0.14], [f * 3.98, 'sine', 0.035, 0.07]];
+        // 樱花绘本: warm rosewood marimba + airy sakura wind-chime shimmer
+        partials = [
+          [f, 'sine', 0.175, 0.46, 0.005],
+          [f * 1.0018, 'sine', 0.052, 0.38, 0.008],
+          [f * 2.0, 'sine', 0.036, 0.22, 0.004],
+          [f * 3.98, 'sine', 0.018, 0.085, 0.003]
+        ];
       } else if (this.soundStyle === 'musicbox') {
-        partials = [[f * 2, 'sine', 0.13, 0.40], [f * 4.01, 'sine', 0.035, 0.20]];
+        // 星夜八音盒: dreamy Japanese hand-crank celesta music box with warm sub-body
+        partials = [
+          [f * 2, 'sine', 0.105, 0.56, 0.003],
+          [f * 2.0022, 'sine', 0.046, 0.48, 0.006],
+          [f, 'sine', 0.055, 0.34, 0.006],
+          [f * 4.006, 'sine', 0.022, 0.22, 0.0025]
+        ];
       } else if (this.soundStyle === 'bamboo') {
-        partials = [[f, 'triangle', 0.16, 0.19], [f * 2.75, 'sine', 0.04, 0.09]];
+        // 和风竹林: warm courtyard bamboo xylophone + pure crystalline water-bell harmonic
+        partials = [
+          [f, 'sine', 0.165, 0.34, 0.0045],
+          [f * 1.002, 'sine', 0.045, 0.28, 0.007],
+          [f * 2.0, 'sine', 0.042, 0.18, 0.0035],
+          [f * 2.756, 'sine', 0.016, 0.075, 0.0025]
+        ];
       } else {
-        partials = [[f, 'sine', 0.19, 0.22], [f * 2, 'sine', 0.04, 0.12], [f * 3.98, 'sine', 0.025, 0.07]];
+        // 原木暖阳 (默认): Japanese iyashikei Kalimba + Felt Celesta + sunlit furin whisper
+        partials = [
+          [f, 'sine', 0.165, 0.44, 0.0045],
+          [f * 1.0019, 'sine', 0.052, 0.38, 0.0075],
+          [f * 2.0, 'sine', 0.040, 0.19, 0.0035],
+          [f * 3.0, 'sine', 0.013, 0.085, 0.003]
+        ];
       }
 
-      for (const [freq, type, amp, dur] of partials) {
-        const o = this.ctx.createOscillator();
-        o.type = type;
-        o.frequency.value = freq;
-        const g2 = this.ctx.createGain();
-        g2.gain.setValueAtTime(0.0008, t);
-        g2.gain.linearRampToValueAtTime(amp * vol, t + 0.0028);
-        g2.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-        o.connect(g2);
-        g2.connect(this.ctx.destination);
-        o.start(t);
-        o.stop(t + dur + 0.02);
+      for (const [freq, type, amp, dur, atk] of partials) {
+        this.spawnNote(freq, dur, amp * vol, 0, type, atk);
+      }
+
+      // 4) Dreamy sunlit furin wind-chime echo halo on cascading chains (layer >= 3, primary voice)
+      if (voiceInLayer === 1 && layer >= 3) {
+        const echoFreq = layer >= 7 ? f : f * 2;
+        this.spawnNote(echoFreq, 0.34, 0.024 * vol, 0.105, 'sine', 0.012);
       }
     } catch {
       // ignore iOS WebAudio edge errors
@@ -239,47 +321,110 @@ export class SoundEngine {
   }
 
   /**
-   * Warm tactile wooden button/undo pop (G-major harmonic pair, zero sterile beep).
+   * Japanese healing UI tap ("水滴木珠"): feather-light upward water-droplet bead pop.
+   * Inspired by Animal Crossing / Neko Atsume cozy ceramic & dewdrop clicks.
    */
-  playUndo() {
-    this.playTone(587.33, 0.065, 0.075, 0, 'sine');
-    this.playTone(392.0, 0.09, 0.055, 0.028, 'sine');
+  playTap() {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      safeSetAt(o.frequency, 523.25, t);
+      safeExpRamp(o.frequency, 698.46, t + 0.032);
+      const g = this.ctx.createGain();
+      safeSetAt(g.gain, 0.0008, t);
+      safeLinearRamp(g.gain, 0.072, t + 0.004);
+      safeExpRamp(g.gain, 0.0008, t + 0.095);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start(t);
+      o.stop(t + 0.11);
+
+      // Tiny crystalline dewdrop sparkle above the bead
+      this.spawnNote(1396.91, 0.065, 0.018, 0.006, 'sine', 0.004);
+    } catch {
+      // ignore
+    }
     if (this.haptics) this.platform.vibrateShort('light');
   }
 
   /**
-   * Soft warm descending wooden marimba 2-note sigh on fail (gentle, non-jarring).
+   * Gentle Japanese healing undo/rewind ("时光轻退"): warm descending kalimba third (E5 -> B4).
+   */
+  playUndo() {
+    this.spawnNote(659.25, 0.18, 0.072, 0, 'sine', 0.005);
+    this.spawnNote(1318.51, 0.08, 0.016, 0, 'sine', 0.004);
+    this.spawnNote(493.88, 0.26, 0.068, 0.045, 'sine', 0.006);
+    this.spawnNote(494.82, 0.22, 0.022, 0.048, 'sine', 0.008);
+    if (this.haptics) this.platform.vibrateShort('light');
+  }
+
+  /**
+   * Airy Japanese firefly wind-chime ("萤火风铃") when showing a level hint.
+   */
+  playHint() {
+    const notes = [493.88, 587.33, 739.99, 987.77]; // B4 - D5 - F#5 - B5
+    notes.forEach((f, idx) => {
+      const d = idx * 0.052;
+      this.spawnNote(f, 0.38, 0.068, d, 'sine', 0.005);
+      this.spawnNote(f * 1.002, 0.32, 0.024, d + 0.003, 'sine', 0.008);
+      this.spawnNote(f * 2, 0.16, 0.016, d, 'sine', 0.004);
+    });
+    if (this.haptics) this.platform.vibrateShort('light');
+  }
+
+  /**
+   * Comforting Japanese warm-cloud sigh ("暖云轻叹") on out-of-pushes fail — zero jarring buzz.
    */
   playFail() {
-    this.playTone(293.66, 0.22, 0.14, 0, 'sine');
-    this.playTone(246.94, 0.34, 0.15, 0.13, 'sine');
-    this.playTone(493.88, 0.14, 0.03, 0.13, 'sine');
+    // Warm G3 cushion + gentle descending felt-kalimba D5 -> B4 -> A4
+    this.spawnNote(196.0, 0.72, 0.068, 0, 'sine', 0.014);
+    this.spawnNote(587.33, 0.30, 0.088, 0, 'sine', 0.008);
+    this.spawnNote(493.88, 0.36, 0.084, 0.145, 'sine', 0.008);
+    this.spawnNote(440.0, 0.56, 0.088, 0.295, 'sine', 0.010);
+    this.spawnNote(440.9, 0.46, 0.026, 0.300, 'sine', 0.012);
     if (this.haptics) this.platform.vibrateShort('medium');
   }
 
   /**
-   * Warm G-major storybook harp-bell victory bloom (harmonically locked to Moonlight Studio BGM).
+   * Studio Ghibli-inspired harp, celesta & glass furin wind-chime victory bloom ("绘本成画风铃竖琴").
+   * Harmonically locked to Gmaj9 in "午后画室" BGM.
    */
   playWin() {
-    // Warm G3 foundation + ascending G-major pentatonic shimmer (G4-B4-D5-G5-A5-B5-D6)
-    this.playTone(196.0, 0.95, 0.12, 0, 'sine');
-    const notes = [392.0, 493.88, 587.33, 783.99, 880.0, 987.77, 1174.66];
+    // Soft warm G3 + D4 pedal pad
+    this.spawnNote(196.0, 1.35, 0.095, 0, 'sine', 0.018);
+    this.spawnNote(293.66, 1.15, 0.058, 0.02, 'sine', 0.018);
+
+    // Dreamy rising Gmaj9 harp & celesta bloom (G4 - B4 - D5 - F#5 - A5 - B5 - D6 - G6)
+    const notes = [392.0, 493.88, 587.33, 739.99, 880.0, 987.77, 1174.66, 1567.98];
     notes.forEach((f, idx) => {
-      const vol = idx >= 4 ? 0.105 : 0.125;
-      this.playTone(f, 0.62, vol, idx * 0.072, 'sine');
-      this.playTone(f * 2, 0.26, vol * 0.22, idx * 0.072, 'sine');
+      const d = idx * 0.076;
+      const baseVol = idx >= 6 ? 0.072 : (idx >= 4 ? 0.088 : 0.102);
+      const decay = idx >= 6 ? 0.95 : 0.72;
+      // Warm fundamental + chorused celesta twin + airy octave shimmer
+      this.spawnNote(f, decay, baseVol, d, 'sine', 0.006);
+      this.spawnNote(f * 1.002, decay * 0.85, baseVol * 0.34, d + 0.004, 'sine', 0.010);
+      this.spawnNote(f * 2, 0.30, baseVol * 0.18, d, 'sine', 0.004);
     });
+
+    // Final sunlit glass furin wind-chime sparkles hovering at the crest
+    this.spawnNote(1975.53, 0.92, 0.022, 0.68, 'sine', 0.012); // B6
+    this.spawnNote(2349.32, 1.05, 0.018, 0.78, 'sine', 0.014); // D7
+
     if (this.haptics) this.platform.vibrateShort('heavy');
   }
 
   /**
+   * Core velvety tone helper with click-free attack and exponential decay.
    * @param {number} freq
    * @param {number} dur
    * @param {number} vol
    * @param {number} delay
    * @param {OscillatorType} type
+   * @param {number} [attack=0.005]
    */
-  playTone(freq, dur, vol, delay, type) {
+  spawnNote(freq, dur, vol, delay, type, attack = 0.005) {
     if (!this.ctx || this.muted) return;
     try {
       const t = this.ctx.currentTime + delay;
@@ -287,15 +432,27 @@ export class SoundEngine {
       o.type = type;
       o.frequency.value = freq;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0008, t);
-      g.gain.linearRampToValueAtTime(vol, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      safeSetAt(g.gain, 0.0008, t);
+      safeLinearRamp(g.gain, vol, t + attack);
+      safeExpRamp(g.gain, 0.0008, t + dur);
       o.connect(g);
       g.connect(this.ctx.destination);
       o.start(t);
-      o.stop(t + dur + 0.02);
+      o.stop(t + dur + 0.025);
     } catch {
       // ignore iOS WebAudio edge errors
     }
+  }
+
+  /**
+   * Legacy alias preserved for backward compatibility.
+   * @param {number} freq
+   * @param {number} dur
+   * @param {number} vol
+   * @param {number} delay
+   * @param {OscillatorType} type
+   */
+  playTone(freq, dur, vol, delay, type) {
+    this.spawnNote(freq, dur, vol, delay, type, 0.005);
   }
 }

@@ -440,13 +440,19 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
       return ctx;
     },
     createWebAudioContext() {
+      const makeParam = () => ({
+        value: 0,
+        setValueAtTime() {},
+        linearRampToValueAtTime() {},
+        exponentialRampToValueAtTime() {}
+      });
       const makeNode = () => ({
         connect() { return undefined; }, // Real iOS WeChat returns undefined!
         start() {},
         stop() {},
-        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
-        frequency: { value: 0 },
-        Q: { value: 1 },
+        gain: makeParam(),
+        frequency: makeParam(),
+        Q: makeParam(),
         type: 'sine',
         buffer: null
       });
@@ -559,10 +565,17 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.render(2600, 0.016); // HD 20-art graduation collage poster
     app.renderer.renderCollageExportCanvas();
 
-    // Verify iOS WebAudio non-chainable connect() does not throw
+    // Verify iOS WebAudio non-chainable connect() does not throw across all healing SFX & skin sound styles
     app.sound.ensureReady();
-    app.sound.playClack(0, 1);
+    for (const style of ['wood', 'marimba', 'musicbox', 'bamboo']) {
+      app.sound.soundStyle = /** @type {any} */ (style);
+      app.sound.playClack(0, 1);
+      app.sound.playClack(5, 1);
+    }
+    app.sound.playTap();
     app.sound.playUndo();
+    app.sound.playHint();
+    app.sound.playFail();
     app.sound.playWin();
   } finally {
     globalThis.wx = prevWx;

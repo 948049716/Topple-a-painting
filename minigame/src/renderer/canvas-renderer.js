@@ -1026,9 +1026,9 @@ export class CanvasRenderer {
     const cx = this.logicalW / 2;
 
     // Adaptive vertical anchors across both compact (640px) and tall iPhone (780-844px) screens
-    const titleY = Math.max(safeTop + 56, Math.round(this.logicalH * 0.145));
-    const barY = this.logicalH - safeBot - 86;
-    const heroCy = Math.round((titleY + 56 + barY - 22) * 0.5);
+    const titleY = Math.max(safeTop + 52, Math.round(this.logicalH * 0.135));
+    const barY = this.logicalH - safeBot - 102;
+    const heroCy = Math.round((titleY + 52 + barY - 22) * 0.5);
 
     // -----------------------------------------------------------------------
     // 1) HERO CENTER AURA + FLYING-OUT PAINTINGS BURSTING FROM BEHIND "爱心"
@@ -1215,7 +1215,7 @@ export class CanvasRenderer {
     drawOutlinedText(ctx, '单指多米诺 · 连锁像素画', cx, subY + 0.5, '#ffefd0', '#24274c', 2.2);
 
     // -----------------------------------------------------------------------
-    // 4) BOTTOM LOADING BAR + QUIET VERSION CAPTION (NO HEALTH ADVICE CARD)
+    // 4) BOTTOM LOADING BAR + CLEAN 2-LINE HEALTH GAME ADVICE + VERSION CAPTION
     // -----------------------------------------------------------------------
     const barX = 56;
     const barW = this.logicalW - 112;
@@ -1233,12 +1233,36 @@ export class CanvasRenderer {
     }
 
     ctx.font = fontSpec(11, 'bold');
-    drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, cx, barY + 30, '#e8ebff', '#23274a', 2.6);
+    drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, cx, barY + 29, '#e8ebff', '#23274a', 2.6);
 
+    const adviceY1 = this.logicalH - safeBot - 39;
+    const adviceY2 = this.logicalH - safeBot - 26;
     ctx.save();
-    ctx.globalAlpha = 0.76;
-    ctx.font = fontSpec(9.5, 'bold');
-    drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, cx, this.logicalH - safeBot - 12, '#cfd4f2', '#202446', 2.0);
+    ctx.globalAlpha = 0.84;
+    ctx.font = fontSpec(8.8, 'bold');
+    drawOutlinedText(
+      ctx,
+      '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
+      cx,
+      adviceY1,
+      '#dce0f8',
+      '#202446',
+      2.0,
+      'center'
+    );
+    drawOutlinedText(
+      ctx,
+      '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
+      cx,
+      adviceY2,
+      '#dce0f8',
+      '#202446',
+      2.0,
+      'center'
+    );
+    ctx.globalAlpha = 0.68;
+    ctx.font = fontSpec(8.8, 'bold');
+    drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, cx, this.logicalH - safeBot - 10, '#cfd4f2', '#202446', 2.0);
     ctx.restore();
 
     this.hitBoxes.push({ id: 'skip_splash', x: 0, y: 0, w: this.logicalW, h: this.logicalH });
@@ -2392,43 +2416,11 @@ export class CanvasRenderer {
   }
 
   /**
-   * Bottom footer:
-   * - On gallery home ('select'): clean 2-line 32-word Health Game Advice (tappable to open About/Compliance modal).
-   * - In gameplay ('play'): subtle centered version caption only.
+   * Clean bottom version caption across all in-game screens (Health Game Advice lives on Splash & Settings).
    * @param {CanvasRenderingContext2D} ctx
    */
   drawComplianceFooter(ctx) {
     const safeBot = Math.max(6, Math.round(this.vp.safeBottom / this.scale));
-    if (this.screen === 'select') {
-      const y1 = this.logicalH - safeBot - 21;
-      const y2 = this.logicalH - safeBot - 9;
-      ctx.save();
-      ctx.globalAlpha = 0.80;
-      ctx.font = fontSpec(8.5, 'bold');
-      drawOutlinedText(
-        ctx,
-        '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-        this.logicalW / 2,
-        y1,
-        '#d6daf6',
-        '#202446',
-        2.0,
-        'center'
-      );
-      drawOutlinedText(
-        ctx,
-        '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
-        this.logicalW / 2,
-        y2,
-        '#d6daf6',
-        '#202446',
-        2.0,
-        'center'
-      );
-      ctx.restore();
-      this.hitBoxes.push({ id: 'open_info', x: 24, y: y1 - 8, w: this.logicalW - 48, h: 28 });
-      return;
-    }
     const fy = this.logicalH - safeBot - 9;
     ctx.save();
     ctx.globalAlpha = 0.72;
@@ -2604,7 +2596,7 @@ export class CanvasRenderer {
     const gridBoxW = this.logicalW - 24;
     const gridBoxTop = by + bh + 10;
     const bottomBarH = 38;
-    const bottomBarY = this.logicalH - safeBot - 31 - bottomBarH - 5;
+    const bottomBarY = this.logicalH - safeBot - 24 - bottomBarH - 6;
     const availH = Math.max(300, bottomBarY - 8 - gridBoxTop);
 
     const cw = (gridBoxW - padX * 2 - (cols - 1) * gap) / cols;
@@ -3243,7 +3235,7 @@ export class CanvasRenderer {
       bgmEnabled && !muted,
       'toggle_bgm'
     );
-    drawToggleRow(my + 124, '骨牌与五声音阶音效', '开启后按连锁节奏奏响 G 调五声音阶', !muted, 'toggle_mute');
+    drawToggleRow(my + 124, '日系治愈风铃与卡林巴音效', '开启后奏响 G 调治愈木琴、风铃与水滴音效', !muted, 'toggle_mute');
     drawToggleRow(my + 172, '连锁推倒震动反馈', '开启后每次倒牌伴随细腻轻震动', haptics, 'toggle_haptics');
 
     // CADPA 8+ & Health Advice card (compact, leaves generous breathing room for bottom buttons)

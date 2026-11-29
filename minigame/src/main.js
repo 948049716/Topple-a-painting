@@ -118,7 +118,7 @@ export async function bootstrap(platform) {
         hints_left: engine.hintsLeft
       });
     } else if (ev.type === 'HINT_SHOWN') {
-      sound.playUndo();
+      sound.playHint();
       renderer.showToast('💡 照着黄色滑标推这一块', now);
       platform.reportEvent('level_action', {
         level_id: engine.currentLevel().def.levelId,
@@ -220,7 +220,7 @@ export async function bootstrap(platform) {
   function handleUIButton(id, payload) {
     if (id === 'skip_splash') {
       renderer.screen = 'select';
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'close_overlay') {
       renderer.overlay = 'none';
       sound.playUndo();
@@ -231,29 +231,30 @@ export async function bootstrap(platform) {
       sound.playUndo();
     } else if (id === 'open_leaderboard') {
       void openLeaderboardGuarded();
-      sound.playUndo();
+      sound.playTap();
       platform.reportEvent('open_leaderboard', { cleared: save.countCleared() });
     } else if (id === 'switch_rank_tab' && (payload === 'progress' || payload === 'chain' || payload === 'friends')) {
       void openLeaderboardGuarded(payload);
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'open_skins') {
       renderer.overlay = 'skins';
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'open_collage') {
       renderer.overlay = 'collage';
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'open_info') {
       renderer.overlay = 'info';
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'open_feedback') {
       if (!(platform.openFeedback && platform.openFeedback())) {
         renderer.showToast('可点右上角「···」→「反馈与投诉」提交意见', currentNowMs);
       }
+      sound.playTap();
     } else if (id === 'open_privacy') {
       if (!(platform.openPrivacyContract && platform.openPrivacyContract())) {
         renderer.showToast('当前环境暂不支持打开隐私保护指引', currentNowMs);
       }
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'jump_gold') {
       if (engine.busy) return;
       const target = engine.levels.find(lv => {
@@ -268,7 +269,7 @@ export async function bootstrap(platform) {
         engine.loadLevelById(target.def.levelId, false);
         renderer.showToast('补金框：不用提示/撤销/加推力，一次推倒即得金框', currentNowMs);
       }
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'toggle_mute') {
       sound.muted = engine.toggleMute();
       sound.syncBgm();
@@ -282,11 +283,12 @@ export async function bootstrap(platform) {
         sound.bgmEnabled = engine.toggleBgm();
       }
       sound.syncBgm();
-      if (sound.bgmEnabled && !sound.muted) sound.playUndo();
+      if (sound.bgmEnabled && !sound.muted) sound.playTap();
       renderer.showToast(sound.bgmEnabled ? '已开启午后画室背景音乐' : '已关闭背景音乐', currentNowMs);
     } else if (id === 'toggle_haptics') {
       sound.haptics = engine.toggleHaptics();
       if (sound.haptics) platform.vibrateShort('light');
+      sound.playTap();
       renderer.showToast(sound.haptics ? '已开启连锁轻震动' : '已关闭震动反馈', currentNowMs);
     } else if (id === 'undo') {
       engine.undo();
@@ -301,13 +303,13 @@ export async function bootstrap(platform) {
       }
     } else if (id === 'replay') {
       engine.resetLevel();
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'next_level') {
       if (!engine.nextLevel()) {
         renderer.overlay = 'none';
         renderer.screen = 'select';
       }
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'hint') {
       const snap = engine.getSnapshot();
       if (snap.hintsLeft <= 0 && engine.canOfferExtraHints()) {
@@ -329,7 +331,7 @@ export async function bootstrap(platform) {
       renderer.overlay = 'none';
       renderer.screen = 'play';
       engine.loadLevelById(payload, false);
-      sound.playUndo();
+      sound.playTap();
     } else if (id === 'locked_level' && typeof payload === 'number') {
       const needId = Math.max(1, save.data.highestUnlockedLevel);
       renderer.showToast(`推倒第 ${needId} 关后逐步解锁第 ${payload} 关`, currentNowMs);
