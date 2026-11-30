@@ -1262,8 +1262,16 @@ test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, cross
   const skin = getSkinById('sakura_cat');
   const snap = engine.getSnapshot();
 
-  /** @type {string[]} */
+  /** @type {Array<{ name: string; alpha: number }>} */
   const drawnSprites = [];
+  const alphaStack = [];
+  const ctx = /** @type {any} */ ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+    save() { alphaStack.push(this.globalAlpha); },
+    restore() { if (alphaStack.length) this.globalAlpha = alphaStack.pop(); },
+    translate() {}, rotate() {}, scale() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() {}
+  });
   const fakeRenderer = /** @type {any} */ ({
     engine,
     getSkin: () => skin,
@@ -1274,7 +1282,7 @@ test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, cross
     board: { frameX: 6, frameY: 160, frameW: 348, frameH: 360 },
     atlas: {
       has: () => true,
-      drawSprite(_ctx, name) { drawnSprites.push(name); return true; }
+      drawSprite(_ctx, name) { drawnSprites.push({ name, alpha: _ctx.globalAlpha }); return true; }
     },
     mascot: {
       pose: 'idle', poseUntilMs: 0, poseEnteredMs: 0,
@@ -1286,11 +1294,6 @@ test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, cross
       prevSp: null, currSp: null, fadeT: 1, fadeDur: 0.08,
       lastFrameIdx: -1, lastSkinId: '', fx: []
     }
-  });
-  const ctx = /** @type {any} */ ({
-    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
-    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, transform() {},
-    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() {}
   });
 
   // Drag preview activates watch anticipation & leans toward aimed column
@@ -1316,15 +1319,14 @@ test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, cross
   assert.ok(fakeRenderer.mascot.hopVelY < -140);
 
   let sawAirborne = false;
-  let sawCrossfade = false;
   for (let step = 1; step <= 45; step++) {
     const prevCount = drawnSprites.length;
     drawLiveMascot(fakeRenderer, ctx, skin, snap, 600 + step * 16, 0.016);
     if (fakeRenderer.mascot.hopY < -2) sawAirborne = true;
-    if (drawnSprites.length - prevCount >= 2) sawCrossfade = true;
+    assert.equal(drawnSprites.length - prevCount, 1, 'Each frame must draw exactly one solid mascot cel (zero double-draw flicker)');
+    assert.equal(drawnSprites[drawnSprites.length - 1].alpha, 1, 'Mascot cel draw must stay 100% opaque (zero alpha-dip flicker)');
   }
   assert.equal(sawAirborne, true, '2nd-order hop physics should lift mascot cleanly off the awning');
-  assert.equal(sawCrossfade, true, 'Pose/cel changes should smoothly crossfade prevSp -> currSp');
   assert.ok(Number.isFinite(fakeRenderer.mascot.scaleOffY) && Number.isFinite(fakeRenderer.mascot.skewX));
 });
 

@@ -133,10 +133,10 @@ function setMascotPose(r, nextPose, untilMs, nowMs) {
     m.pose = nextPose;
     m.poseEnteredMs = nowMs;
     m.lastFrameIdx = -1;
-    // Gentle anticipation squash-pop so silhouette shifts feel organic & springy
-    m.scaleVelY -= 1.15;
+    // Gentle anticipation squash-pop so silhouette shifts feel organic & springy (zero opacity dip!)
+    m.scaleVelY -= 1.05;
   }
-  m.poseUntilMs = Math.max(m.poseUntilMs, untilMs);
+  m.poseUntilMs = nextPose === 'idle' ? 0 : Math.max(m.poseUntilMs, untilMs);
 }
 
 /**
@@ -491,17 +491,11 @@ export function drawLiveMascot(r, ctx, skin, snap, nowMs, dtSec) {
     }
   }
 
-  // Trigger smooth crossfade whenever active sprite changes (longer on pose change, brisk on cel advance)
+  // Track active sprite name cleanly (100% solid cel rendering — zero alpha-dip flicker!)
   if (activeSp !== m.currSp) {
-    const prevPoseKey = m.currSp ? m.currSp.slice(0, m.currSp.lastIndexOf('_')) : '';
-    const nextPoseKey = activeSp.slice(0, activeSp.lastIndexOf('_'));
     m.prevSp = m.currSp;
     m.currSp = activeSp;
-    m.fadeDur = prevPoseKey && prevPoseKey !== nextPoseKey ? 0.095 : 0.055;
-    m.fadeT = m.prevSp ? 0 : 1;
-  }
-  if (m.fadeT < 1) {
-    m.fadeT = Math.min(1, m.fadeT + dt / Math.max(0.02, m.fadeDur));
+    m.fadeT = 1;
   }
 
   // 2nd-order velocity-based spring physics (squash/stretch, gravity hop, jelly shear, rotation)
@@ -594,19 +588,9 @@ export function drawLiveMascot(r, ctx, skin, snap, nowMs, dtSec) {
   }
   ctx.scale(sx, sy);
 
-  // Smooth crossfade between previous & current sprite (eliminates jarring cel snap)
+  // Solid 100% opaque cel draw (zero Porter-Duff source-over opacity dip or ghosting flicker)
   const drawY = -sz * 0.96875; // exact baseline alignment for 124/128 normalized sprite
-  if (m.prevSp && m.fadeT < 1 && r.atlas.has(m.prevSp)) {
-    const smoothT = m.fadeT * m.fadeT * (3 - 2 * m.fadeT);
-    const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * Math.max(0, 1 - smoothT * 0.85);
-    r.atlas.drawSprite(ctx, m.prevSp, -sz * 0.5, drawY, sz, sz);
-    ctx.globalAlpha = prevAlpha * Math.min(1, 0.22 + smoothT * 0.78);
-    r.atlas.drawSprite(ctx, activeSp, -sz * 0.5, drawY, sz, sz);
-    ctx.globalAlpha = prevAlpha;
-  } else {
-    r.atlas.drawSprite(ctx, activeSp, -sz * 0.5, drawY, sz, sz);
-  }
+  r.atlas.drawSprite(ctx, activeSp, -sz * 0.5, drawY, sz, sz);
   ctx.restore();
 
   updateAndDrawMascotFx(r, ctx, dt);
