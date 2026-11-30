@@ -50,7 +50,7 @@ export const DIR_RAD = {
   '^': -Math.PI / 2
 };
 
-/** 24-color Master Art Palette (original 11 uppercase codes + rich shade/highlight pairs) */
+/** 34-color Master Art Palette (original 11 uppercase codes + rich storybook shade/highlight ramps) */
 /** @type {Record<string, string>} */
 export const ART_PALETTE = {
   // Original 11 core colors (preserved 1:1)
@@ -78,7 +78,18 @@ export const ART_PALETTE = {
   s: '#2b6ec7', // 深海蓝
   b: '#693e22', // 深咖棕
   V: '#9b6be8', // 薰衣草紫
-  N: '#8c96a8'  // 银灰
+  N: '#8c96a8', // 银灰
+  // Extended storybook highlight / shadow / contour ramps (v1.0.0 Scheme C HD art)
+  z: '#fff099', // 晨光浅黄
+  a: '#8fd4ff', // 冰川浅蓝
+  e: '#1f4e94', // 深靛海蓝
+  v: '#c8a6ff', // 浅丁香紫
+  u: '#6d42b8', // 深紫罗兰
+  m: '#47237a', // 暗浆果紫
+  n: '#bcc5d4', // 浅云银灰
+  k: '#5c6373', // 深石板灰
+  f: '#fff4de', // 暖纸奶白
+  t: '#c69760'  // 深麦褐
 };
 
 /** Gameplay feel & rhythm constants (docs/01 §6.4 & docs/02 §7.1) */

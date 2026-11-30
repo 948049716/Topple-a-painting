@@ -20,6 +20,7 @@
  *   limit: number;
  *   seed?: number;
  *   art: string[];
+ *   hdArt?: string[];
  * }[]}
  */
 export const LEVEL_SOURCES = [
@@ -36,6 +37,26 @@ export const LEVEL_SOURCES = [
       'RRRRRRRRRR',
       'RRRRRRRRRR',
       '.RRR..RRR.'
+    ],
+    hdArt: [
+      '.............BllGG..',
+      '............BblGGG..',
+      '...........TBblGGggG',
+      '..........TBb.gGGGg.',
+      '.........TBb..bB....',
+      '........TBb...Bb....',
+      '.......TBb.....Bb...',
+      '......TBb......Bb...',
+      '...hRRc.......hRRc..',
+      '..hRRRRc.....hRRRc..',
+      '.hWWRRRcc...hWWRRRcc',
+      'hWWRRRRRcr.hWWRRRRRc',
+      'hRRRRRRRcrdRRRRRRRRr',
+      'RRRRRRRRcrdRRRRRRRRr',
+      'RRRRRRRccrdRRRRRRRcr',
+      '.cRRRRccrddRRRRRccr.',
+      '..ccRRcr....ccRRcr..',
+      '...rrrr......rrrr...'
     ]
   },
   {
@@ -51,6 +72,28 @@ export const LEVEL_SOURCES = [
       '.CCCCCCCCC',
       '..CCCCC...',
       'NNNNNNNNN.'
+    ],
+    hdArt: [
+      '.........fW.........',
+      '........fW..........',
+      '..........Wf........',
+      '...........Wf.......',
+      '.........Wf.........',
+      '........Wf..........',
+      '...ffffffffffff.....',
+      '..fWWWWWWWWWWWWf....',
+      '..fCbbBBWWBbbBCfTT..',
+      '..fCbBBfWWfBBbCfTTT.',
+      '..fWCCCCCCCCCCCt..Tt',
+      '..fWWCCCCCCCCCCt..Tt',
+      '..fWWCCCCCCCCCCt..Tt',
+      '..fWCCCCCCCCCCCt..Tt',
+      '..fCCCCCCCCCCCCtttt.',
+      '...CCCCCCCCCCCCttt..',
+      '....CCCCCCCCCt......',
+      '.....TTTTTTTTt......',
+      '.nWWWWWWWWWWWWWWn...',
+      '..kNNNNNNNNNNNNk....'
     ]
   },
   {
@@ -65,6 +108,26 @@ export const LEVEL_SOURCES = [
       'WWWOOOOWWW',
       '.WWWKKWWW.',
       '...WWWW...'
+    ],
+    hdArt: [
+      '.b................b.',
+      'bO................Ob',
+      'bOO..............OOb',
+      'OOYO............OYOO',
+      'OOWPO..........OPWOO',
+      'OOWPhO........OhPWOO',
+      'OOOPOOOOYOOOOYOOOPOO',
+      'OOOOOOOYOOOOOOYOOOOO',
+      'OOOOWKOOOOOOOOOWKOOO',
+      'OOOOKKOOOOOOOOOKKOOO',
+      'WWOhPOOOOOOOOOOPhOWW',
+      'fWWOOOOOOOOOOOOOOWWf',
+      'fWWWWWWOOOOOOWWWWWWT',
+      '.fWWWWWWOOOOOWWWWWf.',
+      '..fWWWWWWKKWWWWWWf..',
+      '...CWWWWWKKWWWWWC...',
+      '......CWWkkWWC......',
+      '.......CCCCCC.......'
     ]
   },
   {
@@ -81,6 +144,30 @@ export const LEVEL_SOURCES = [
       '.RRRRRRR.',
       'SSSSSSSSS',
       'SSSSSSSSS'
+    ],
+    hdArt: [
+      '........kk........',
+      '......kkNNkk......',
+      '.....kKKKKKKk.....',
+      '....kKzWWWWzKk....',
+      '..zzkKzWWWWzKkzz..',
+      '..YYkKYzzzzYKkYY..',
+      '....kKKKKKKKKk....',
+      '.....kNNNNNNk.....',
+      '......hRRRRr......',
+      '......RRRRcr......',
+      '......Wffffn......',
+      '......Wfkkfn......',
+      '.....hRRRRRRr.....',
+      '.....RRRRRRcr.....',
+      '.....Wffffffn.....',
+      '.....Wffkkffn.....',
+      '...hRRRRBBcRRRr...',
+      '..hRRRRBBBBcRRRr..',
+      'aWWSSssBBBBssSSWWa',
+      'SSaaSSsSSSSsSSaaSS',
+      'sSSsSSaaSSaaSSsSSs',
+      '.eeesSSSSSSSSseee.'
     ]
   },
   {
@@ -94,6 +181,24 @@ export const LEVEL_SOURCES = [
       '..GWWRRWWG..',
       '...GGWWGG...',
       '.....GG.....'
+    ],
+    hdArt: [
+      '.hhRRRRRRRRRRRRRRRRRRcc.',
+      'hRRRRRRRRRRRRRRRRRRRRRcc',
+      'RRRRKRRRRRRKKRRRRRRKRRRc',
+      'RRRRKKRRRRRRRRRRRRKKRRRc',
+      'GWRRRRRRRRRKKRRRRRRRRRWG',
+      'GgWRRRRRRRRKKRRRRRRRRWgG',
+      '.gWWRRRKRRRRRRRRKRRRWWg.',
+      '.GgWWRRKKRRRRRRKKRRWWgG.',
+      '..gGWWWRRRRRRRRRRWWWGg..',
+      '...lGgWWWRRKKRRWWWGgl...',
+      '....gGGWWWWRRWWWWGGg....',
+      '.....lGgWWWWWWWWgGl.....',
+      '......gGGWWffWWGGg......',
+      '.......gGGGGGGGGg.......',
+      '..........lGgg..........',
+      '..........gGGg..........'
     ]
   },
   // ───────────── 第 6 波（26～30）─────────────
@@ -111,6 +216,30 @@ export const LEVEL_SOURCES = [
       '.OOOOOOO.',
       '.OOOOOOO.',
       '..OOOOO..'
+    ],
+    hdArt: [
+      '.......hPPh.......',
+      '......hPPPPp......',
+      '......hPYYPp......',
+      '.......pPPp.......',
+      '......lGGGgg......',
+      '......lGgGgg......',
+      '.l....lGGzgg....G.',
+      'lG....lGgGgg....Gg',
+      'lGg...lGGGgg...GGg',
+      'lGg...lGgGgg...GGg',
+      'lGGg..lGGGgg..gGGg',
+      '.gGGlllGgGGgggGGg.',
+      '....gGlGGGgGGg....',
+      '......lGgGgg......',
+      '......lGGGgg......',
+      '......gGgGgg......',
+      '..YYOOOOOOOOOOOo..',
+      '..OOOOOOOOOOOOOo..',
+      '...oOOOOOOOOOOo...',
+      '...oOOOOOOOOOOo...',
+      '....oOOOOOOOOo....',
+      '.....bbbbbbbb.....'
     ]
   },
   {
@@ -126,6 +255,28 @@ export const LEVEL_SOURCES = [
       '.....K.....',
       '..K..K.....',
       '..KKKK.....'
+    ],
+    hdArt: [
+      '..........YY..........',
+      '........aaSSaa........',
+      '.....hPPaSSSSaPPh.....',
+      '....hPPPaSSSSaPPPh....',
+      '...hPPPPaWSSSaPPPPp...',
+      '..hWPPPPaSSSSaPPPPp...',
+      '.hWPPPPPpSSSSsPPPPPp..',
+      'hPPPPPPPpSSSSsPPPPPPp.',
+      'hPPPPPPPpSSSSsPPPPPPp.',
+      '.pPPPPPppSSSSssPPPPPp.',
+      '.pPP......kk......PPp.',
+      '..p.......kk.......p..',
+      '..........kk..........',
+      '..........kk..........',
+      '..........kk..........',
+      '..........kk..........',
+      '.....B....TB..........',
+      '....TB....TB..........',
+      '....TB....Bb..........',
+      '.....bbbbbb...........'
     ]
   },
   {
@@ -140,6 +291,26 @@ export const LEVEL_SOURCES = [
       'WWWWKKWWWW',
       '.WWWWWWWW.',
       '..WWWWWW..'
+    ],
+    hdArt: [
+      '.nKK............KKn.',
+      'nKKK............KKKn',
+      'KKKkWWWWWWWWWWWWkKKK',
+      'KKkWWWWWWWWWWWWWWkKK',
+      '..kWWWWWWWWWWWWWWk..',
+      '..WWWWWWWWWWWWWWWW..',
+      '.WWWWkKKWWWWKKkWWWW.',
+      'WWWWkKKKWWWWKKKkWWWW',
+      'WWWkKWWKWWWWKWWKkWWW',
+      'WWWkKKKKWWWWKKKKkWWW',
+      'WWWhPKKKWWWWKKKhPWWW',
+      'WWWhPWWkWKKWkWWhPWWW',
+      'WWWWWWWWKKKKWWWWWWWW',
+      '.WWWWWWWkKKkWWWWWWW.',
+      '..WWWWWWnkknWWWWWW..',
+      '...nWWWWWWWWWWWWn...',
+      '.....nWWWWWWWWn.....',
+      '......nnffffnn......'
     ]
   },
   {
@@ -157,6 +328,32 @@ export const LEVEL_SOURCES = [
       'WW.KKK.WW',
       '...OOO...',
       '....O....'
+    ],
+    hdArt: [
+      '........hR........',
+      '........Rc........',
+      '.......hRRc.......',
+      '......hRRRcr......',
+      '.....hRRRRRcr.....',
+      '.....cRRRRRrr.....',
+      '.....Wfffffnn.....',
+      '....WWfkNNkfnn....',
+      '....WWkWaSSkfn....',
+      '....WWkaSSskfn....',
+      '....WWfkNNkfnn....',
+      '.....Wffffffn.....',
+      '.....hRRRRRcr.....',
+      '.....cRRRRRrr.....',
+      '...hRWWffffWWRr...',
+      '..hRRWWffffWWRRr..',
+      '.hRRcWWffffWWcRRr.',
+      'hRRR.WWnnnnWW.RRRr',
+      'cRR...kKKKKk...RRr',
+      'rr.....kNNk.....rr',
+      '.......zYYz.......',
+      '......OzzzzO......',
+      '........OY........',
+      '........Ro........'
     ]
   },
   {
@@ -173,6 +370,30 @@ export const LEVEL_SOURCES = [
       '.YY.OOO.YY.',
       '.....Y.....',
       '.....Y.....'
+    ],
+    hdArt: [
+      '..........zz..........',
+      '..........zY..........',
+      '..........YY..........',
+      '..........OY..........',
+      '...zY....zYYz....Yz...',
+      '...YY...zYYYYz...YY...',
+      '...zYO.zYYYYYYz.OYz...',
+      '.....OzYYYYYYYYzO.....',
+      '.....zYYWKYYWKYYz.....',
+      '....zYYYKKYYKKYYYz....',
+      'zzY.zYYhPYYYYPhYYz.Yzz',
+      'oOY.OYYYYYooYYYYYO.YOo',
+      '....OYYYYYYYYYYYYO....',
+      '.....OYYYYYYYYYYO.....',
+      '....YO.OOYYYYOO.OY....',
+      '...YY...oOOOOo...YY...',
+      '...oY....oOOo....Yo...',
+      '...oo.....oo.....oo...',
+      '..........YY..........',
+      '..........YO..........',
+      '..........OY..........',
+      '..........oo..........'
     ]
   },
   // ───────────── 第 7 波（31～35）─────────────
@@ -190,6 +411,30 @@ export const LEVEL_SOURCES = [
       '..TYTYTY..',
       '...TTTT...',
       '...TTTT...'
+    ],
+    hdArt: [
+      '.........BlG........',
+      '........hRRc........',
+      '........WRRc........',
+      '........cRRr........',
+      '.....hhPPPPPPpp.....',
+      '....hWPPPPPPPPpp....',
+      '...hWWPPaPPPPYPPp...',
+      '..hPPPPPPPPPPPPPPp..',
+      '.hWPPPlPPPPPPRPPpP..',
+      'hPPPPPPPPpPPPPPpPPp.',
+      'hPPYPPPWPPaPPPPPPpp.',
+      'hPPPPPPPPPPPPPPPPpp.',
+      'fWWWWWWWWWWWWWWWWWWf',
+      '.hPPphPPphPPphPPphP.',
+      '....CTtTCTtTCTtT....',
+      '....CTtTCTtTCTtT....',
+      '....CYtTCYtTCYtT....',
+      '.....TtTCTtTCTt.....',
+      '......CTtTCTtT......',
+      '......CTtTCTtT......',
+      '......CTtTCTtT......',
+      '.......tBtBtB.......'
     ]
   },
   {
@@ -205,6 +450,28 @@ export const LEVEL_SOURCES = [
       'GGGGGGGGG',
       '.GG.G.GG.',
       '....GG...'
+    ],
+    hdArt: [
+      '...llG......llG...',
+      '..lWGG......GGWg..',
+      '.lWGGGGg..lWGGGGg.',
+      'lGGGGGGG..GGGGGGGg',
+      'lGGGlGGGggGGGlGGGg',
+      '.GGGGGGGggGGGGGGg.',
+      '..GGGGGGggGGGGGg..',
+      '...gggGGzzGGggg...',
+      '.....gGGYYGGg.....',
+      '.....gGGyyGGg.....',
+      '...gggGGggGGggg...',
+      '..lWGGGGgglWGGGg..',
+      '.lWGGGGGgglGGGGGg.',
+      'lGGGGGGGggGGGGGGGg',
+      'lGGGGGGgGGgGGGGGGg',
+      '.GGGGGg.Gg.GGGGGg.',
+      '..ggGg..Gg..gGgg..',
+      '........Gg........',
+      '........Gg........',
+      '.........gg.......'
     ]
   },
   {
@@ -219,6 +486,26 @@ export const LEVEL_SOURCES = [
       '.NNNKKKNNN.',
       '..NNNNNNN..',
       '...NWWWN...'
+    ],
+    hdArt: [
+      '...nnn..........nnn...',
+      '..nNNN..........NNNn..',
+      '.nNWWhNn......nNhWWNn.',
+      'nNWWPhNN......NNhPWWNn',
+      'nNWPhNNnnNNNNnnNNhPWNn',
+      '.kNWWNNnNNNNNNnNNWWNk.',
+      '..kkNNnNNNNNNNNnNNkk..',
+      '..kNNNNNNNNNNNNNNNNk..',
+      '..kNNWKNNNNNNNNWKNNk..',
+      '..kNNKKNNNnkNNNKKNNk..',
+      '..kNhPNNNknKKNNNhPNk..',
+      '..kNhPNNNkKKKNNNhPNk..',
+      '...kNNNNNkKKKNNNNNk...',
+      '...kkNNNNNkkNNNNNkk...',
+      '....kkNNNWWWWNNNkk....',
+      '.....kkNNWWWWNNkk.....',
+      '.......kNWWWWWNk......',
+      '........kfffffk.......'
     ]
   },
   {
@@ -236,6 +523,32 @@ export const LEVEL_SOURCES = [
       '...TTBBTT...',
       '..TTTBBTTT..',
       'GGGGGBBGGGGG'
+    ],
+    hdArt: [
+      '..........BWWf..........',
+      '..........BffT..........',
+      '..........BWWf..........',
+      '..........BffT..........',
+      '..........BWWf..........',
+      '..........BffT..........',
+      '..........BWWf..........',
+      '..........BbbT..........',
+      'BBBBBBBBBBhRRcBBBBBBBBBB',
+      'WfWfWfWfWBRYYcBfWfWfWfWf',
+      'fTfTfTfTfBRyycBTfTfTfTfT',
+      '..........bRRb..........',
+      '.........cRRRRc.........',
+      '........cRRRRRRr........',
+      '........CTkWWkTC........',
+      '........CTkaSkTC........',
+      '.......fCTTTTTTCt.......',
+      '.......fCCTTTTCCt.......',
+      '.......fCTbBBbTCt.......',
+      '.......fCTBBBBTCt.......',
+      '.....fCCTTBYYBTTCCt.....',
+      '.....fCCTTBbbBTTCCt.....',
+      'llGPGGllGGBBBBGGllGYGGll',
+      'gGGGGGGGGgbbbbgGGGGGGGGg'
     ]
   },
   {
@@ -252,6 +565,30 @@ export const LEVEL_SOURCES = [
       '..YYY.YYY..',
       '.YYY...YYY.',
       '.YY.....YY.'
+    ],
+    hdArt: [
+      '..........zz..........',
+      '..........zY..........',
+      '.........zYYz.........',
+      '.........zYYy.........',
+      '........zYYYYy........',
+      '........zYYYYy........',
+      '.zzzzzzzzYYYYzzzzzzzz.',
+      'zWWYYYYYYYYYYYYYYYYYYy',
+      '..zYYYYYYYYYYYYYYYYy..',
+      '...zYYYWKYYYYWKYYYYy..',
+      '....zYYKKYYYYKKYYy....',
+      '.....zYhPYYYYPhYYy....',
+      '......YYYYooYYYY......',
+      '......YYYYYYYYYY......',
+      '.....zYYYYYYYYYYYy....',
+      '.....zYYYYYYYYYYOy....',
+      '....zYYYYy..yYYYYO....',
+      '....zYYYY....YYYYO....',
+      '...zYYYy......yYYYO...',
+      '...zYYy........yYYO...',
+      '..zYYy..........yYO...',
+      '..yOy............oo...'
     ]
   },
   // ───────────── 第 8 波（36～40）─────────────
@@ -266,6 +603,24 @@ export const LEVEL_SOURCES = [
       'WWWWKKKWWWW',
       'WWWWKKKWWWW',
       '..WWWWWWW..'
+    ],
+    hdArt: [
+      '.........hOOWOO.......',
+      '........hOOWOOOWO.....',
+      '...hOOWOOOKKKKOOWOO...',
+      '..hOOWOOOWKkkKOOOWOO..',
+      '.hOOWOOOWOKKKKOOOWOOo.',
+      'hOOWOOOWOOKkkKOOOWOOOo',
+      'hOOOOOWOOOKKKKOOOWOOOo',
+      '.oOOOOOOOoKKKKoOOOOOo.',
+      '..fWWWWWWfKKKKfWWWWf..',
+      '..WWWWWWWfKkkKfWWWWf..',
+      '.fWWWWfWWfKKKKfWWfWWWn',
+      '.WWWWWWWWfKkkKfWWWWWWn',
+      '.fWWWWWWWfKKKKfWWWWWWn',
+      '..nWWWWWWnKKKKnWWWWnn.',
+      '....nnWWWWKKKKWWWn....',
+      '.....nnnffKKKKffnn....'
     ]
   },
   {
@@ -281,6 +636,28 @@ export const LEVEL_SOURCES = [
       '.VVYYYYYY.',
       'VVVVVVVVVV',
       '.VVVVVVVV.'
+    ],
+    hdArt: [
+      '.........zzYYYY.....',
+      '........zYYYYy......',
+      '.....zzYYYYyY.......',
+      '....zWYYYYy.........',
+      '...zWYYYYy..........',
+      '..zWYYYYy...........',
+      '..zYYYYy.....W......',
+      '..zYYYY.....zW......',
+      '..zYYYY....WzWWz....',
+      '..zYYYYy....zWz.....',
+      '..zYYYYy.....W......',
+      '...YYYYYy...........',
+      '....YYYYYYzz........',
+      '.....YYYYYYYYYY.....',
+      '...vvVYYYYYYYYYy....',
+      '..vvVVVyyYYYYyyvv...',
+      '.vvWWVVVvvVVVvvWWvv.',
+      'vvVVVVVVVVVVVVVVVVVu',
+      '..VVVVVVVVVVVVVVuu..',
+      '...uuuuuuuuuuuuuum..'
     ]
   },
   {
@@ -296,6 +673,28 @@ export const LEVEL_SOURCES = [
       'PP.PPPP.PP',
       'PP.PP.PPPP',
       'PP......PP'
+    ],
+    hdArt: [
+      '.......hPPPPh.......',
+      '......hWPPPPPP......',
+      '.....hWWPPPPPPp.....',
+      '....hWPPPPPPPPPp....',
+      '...hPPPPPPPPPPPPp...',
+      '..hPPPPPPPPPPPPPPp..',
+      '..hPPWKPPPPPPWKPPp..',
+      '..hPPKKPPPPPPKKPPp..',
+      '..hPRPPPPooPPPPRPp..',
+      '..hPPPPPPppPPPPPPp..',
+      '...PPPPPPPPPPPPPPp..',
+      '...pPPPPPPPPPPPPpp..',
+      '.hPPPpPPPPPPPPpPPPh.',
+      'hPPPhPPpPPPPpPPhPPPp',
+      'hPPp..pPPppPPp..pPPp',
+      'pPh...hPP..PPh...hPp',
+      'pPp...pPp...pPh.hPPp',
+      'pPh...pPh...hPPhPPpp',
+      '.ph..............hp.',
+      '..pp............pp..'
     ]
   },
   {
@@ -313,6 +712,32 @@ export const LEVEL_SOURCES = [
       'OOKKKKOO',
       'OOOWWOOO',
       '.OOOOOO.'
+    ],
+    hdArt: [
+      '.....nkBBkn.....',
+      '....nkBBBBkn....',
+      '......bBBb......',
+      '......kKKk......',
+      '......bnnB......',
+      '......bKKB......',
+      '......bnnB......',
+      '......bKKB......',
+      '......bnnB......',
+      '......bKKB......',
+      '...YOOknnkOOo...',
+      '..YOOOknnkOOOo..',
+      '..YOOOkCCkOOOo..',
+      '...OOOCkkCOOO...',
+      '....OOCkkCOO....',
+      '....OOCkkCOO....',
+      '..YOOCCKKCCOOo..',
+      '.YOOOCfKKfCOOOo.',
+      'YOOOOOKKKKOOOOOo',
+      'YOOOOOKKKKOOOOOo',
+      'YOOOTbbbbbbTOOOo',
+      '.OOOOWWWWWWOoOo.',
+      '..oOOOOOOOOOOo..',
+      '...oooooooooo...'
     ]
   },
   {
@@ -330,6 +755,32 @@ export const LEVEL_SOURCES = [
       '....KKK....',
       '.....K.....',
       '....KKK....'
+    ],
+    hdArt: [
+      '.........hPPh.........',
+      '........hWPPPp........',
+      '...hRR.hWPPPPp..aaS...',
+      '..hRRRrhWPPPPPpaaaSS..',
+      '.hWRRRrhPPPPPPpaWaSSS.',
+      'hWRRRRrhPPPPPPpaWSSSSs',
+      'hRRRRRrhPPPPPPpSSSSSSs',
+      'RRRRRRrhPPPPPPpSSSSSSs',
+      'RRRRRRcrPPPPPPpSSSSSse',
+      'RRRRRccrPPPPPppSSSSsse',
+      '.RRRRccrPPPPPppSSSSse.',
+      '.cRRRccrrPPPpprSSSSse.',
+      '..cRRcr.rrpppr.sSSse..',
+      '...ccr...rrrr...sse...',
+      '.....rr...pp...ss.....',
+      '......k...kk...k......',
+      '.......k..kk..k.......',
+      '........k.kk.k........',
+      '.........kkkk.........',
+      '........zYooYz........',
+      '..........Yo..........',
+      '..........YY..........',
+      '.........zYYz.........',
+      '........yo..oy........'
     ]
   },
   // ───────────── 第 9 波（41～45）─────────────
@@ -346,6 +797,28 @@ export const LEVEL_SOURCES = [
       '...YYRRY...',
       '....YYY....',
       '.....Y.....'
+    ],
+    hdArt: [
+      '...CTTTTTTTTTTTTTTC...',
+      '..COOOOTTTTTTTTOOOOC..',
+      '.CTOOtTTOOOOOOTTOOtTC.',
+      '.tBttttBBBBBBBBttttBt.',
+      '..cYhhRYYYzYYlGgYYzc..',
+      '..cYRcRYYYYYYGggYYyc..',
+      '...YccRYYYzYYhRRcYY...',
+      '...YYYYYYYYYYRcRRyY...',
+      '....zYYYYzYYYccRyy....',
+      '....YYlGYYYYYYYYyy....',
+      '.....YGgYYYYzYYyy.....',
+      '.....YYYYYYhRRYyy.....',
+      '......zYYYYRcRRy......',
+      '......YYYYYccRyy......',
+      '.......zYYYYYYy.......',
+      '.......YYYzYYyy.......',
+      '........YYYYyy........',
+      '.........YYyy.........',
+      '..........Yy..........',
+      '..........oy..........'
     ]
   },
   {
@@ -362,6 +835,30 @@ export const LEVEL_SOURCES = [
       '.GGGGGGG.',
       '..GGGGG..',
       '...GGG...'
+    ],
+    hdArt: [
+      '...hR...hR...Rh...',
+      '..hRRc..RR...cRR..',
+      '..hRRrrRRRRrrRRr..',
+      '..hWRcrhRRRrrcRr..',
+      '..hWRcrhWRRrrRRr..',
+      '..hWRcrhWRRrrRRr..',
+      '..hWRcrhRRRrrRRr..',
+      '..hRRcrRRRRrrRRr..',
+      '..cRRcrRRRRcrRRr..',
+      '...cRccRRRRccRr...',
+      '....ccRRRRRRcr....',
+      '.....drrrrrrd.....',
+      '........Gg........',
+      '........Gg........',
+      '..lG....Gg....Gl..',
+      '..lGG...Gg...GGg..',
+      '..lGGg..Gg..gGGg..',
+      '...lGGggGgggGGg...',
+      '....lGGGGGGGGg....',
+      '.....gGGGGGGg.....',
+      '......gGGGGg......',
+      '.......gggg.......'
     ]
   },
   {
@@ -378,6 +875,30 @@ export const LEVEL_SOURCES = [
       'WWWWWWWWWW',
       '.WWWWWWWW.',
       '..WW..WW..'
+    ],
+    hdArt: [
+      '.....WW......WW.....',
+      '....WWWW....WWWW....',
+      '....WhPW....WPhW....',
+      '....WhPW....WPhW....',
+      '....WhPW....WPhW....',
+      '....WPPW....WPPW....',
+      '....WWWW....WWWW....',
+      '....WWWW....WWWW....',
+      '...WWWWWWWWWWWWWW...',
+      '..WWWWWWWWWWWWWWWW..',
+      '.WWWWWKWWWWWWWKWWWW.',
+      'WWWWWKKWWWWWWWKKWWWW',
+      'WWWWWWWWWWWWWWWWWWWW',
+      'WWWhPWWWWPPWWWWhPWWW',
+      'WWWhPWWWWppWWWWhPWWW',
+      'WWWWWWWWnkknWWWWWWWW',
+      '.fWWWWWWWWWWWWWWWWf.',
+      '..nWWWWWWWWWWWWWWn..',
+      '...nWWWffffffWWWn...',
+      '....nnWWWWWWWWnn....',
+      '.....fWW....WWf.....',
+      '.....nfn....nfn.....'
     ]
   },
   {
@@ -393,6 +914,28 @@ export const LEVEL_SOURCES = [
       'KRRK...KRRK',
       'KKKK...KKKK',
       '.KK.....KK.'
+    ],
+    hdArt: [
+      '.......nNNNNNNn.......',
+      '......kKKKKKKKKk......',
+      '.....kKnnNNNNnnKk.....',
+      '....kKKk......kKKk....',
+      '...kNK..........KNk...',
+      '..kNK............KNk..',
+      '..kNk............kNk..',
+      '..nNn............nNn..',
+      '.kKKk............kKKk.',
+      'kKRRKk..........kKRRKk',
+      'kRWWcKk........kKRWWck',
+      'kRWRcKK........KKRWRck',
+      'kRRRckK........KkRRRck',
+      'kRRcckK........KkRRcck',
+      'kRccrkK........KkRccrk',
+      'kccrrkK........Kkccrrk',
+      'kKrrKkk........kkKrrKk',
+      '.kKKk............kKKk.',
+      '..kKk............kKk..',
+      '...kk............kk...'
     ]
   },
   {
@@ -408,6 +951,28 @@ export const LEVEL_SOURCES = [
       'NNSSNNNNNSNN',
       'GGGGGGGGGGGG',
       'GGGGGGGGGGGG'
+    ],
+    hdArt: [
+      '.........WWa............',
+      '........WWWa............',
+      '.......WWWWaan..........',
+      '......WWWWWaaN..........',
+      '.....WWWWaaWWaNn..Wa....',
+      '.....WWaaNnWWaaN..WW....',
+      '....nWNnNNkNaaNN..WWaa..',
+      '....NNkNNkkNnnNN..WWaa..',
+      '...nNNkNNkkNnnNNkWWaaN..',
+      '..nNNkkNNkNNnnNNkWaNNk..',
+      '..NNkkNNkNNnNNkNNkNNkkNk',
+      '..NkkNNkNNnNNkkNNkNkkNNk',
+      '.nNkkNkNNnNNkkNNkkNkkNNk',
+      'nNkkNkNNnNNkkNkkNNkkNNkk',
+      'NNkNkNNnNNkkNkkNNkkNNkkN',
+      'NkkNkNkkNkkNkkNNkkNNkkNk',
+      'lGllGglGllGglGllGglGllGg',
+      'gGGgGGgGGgGGgGGgGGgGGgGG',
+      'lGGGGllGGGGllGGGGllGGGGg',
+      'gGGGGggGGGGggGGGGggGGGGg'
     ]
   },
   // ───────────── 第 10 波（46～50）─────────────
@@ -424,6 +989,28 @@ export const LEVEL_SOURCES = [
       '.RRRYYRRR.',
       '.RRRYYRRR.',
       '.RRRYYRRR.'
+    ],
+    hdArt: [
+      '...zYYy......yYYz...',
+      '..zWYYYy....yYYYWz..',
+      '.zWY..YYz..zYY..YWz.',
+      '.yYY..oYYzzYYo..YYy.',
+      '..oyYYYooYYooYYYyo..',
+      '...ooooozYYzooooo...',
+      '..hRRRRrzYYzrRRRRc..',
+      '..hWRRRrzYYzrRRRRc..',
+      '..hWRRRrzYYzrRRRRc..',
+      '..drrrrroYYorrrrrd..',
+      '..zYYYYYzYYzYYYYYy..',
+      '..oYYYYyoYYoyYYYYo..',
+      '..hRRRRrzYYzrRRRRc..',
+      '..hRRRRrzYYzrRRRRc..',
+      '..hRRRRrzYYzrRRRRc..',
+      '..RRRRRrzYYzrRRRRr..',
+      '..RRRRRrzYYzrRRRRr..',
+      '..cRRRRrzYYzrRRRrr..',
+      '..cRRRRroYYorRRRrr..',
+      '...rrrrroYYorrrrr...'
     ]
   },
   {
@@ -437,6 +1024,24 @@ export const LEVEL_SOURCES = [
       '.OOOOOOOOOO',
       '...OOOO...O',
       '....OO.....'
+    ],
+    hdArt: [
+      '.........hYO..........',
+      '........hYYO..........',
+      '.......hYYOYYo........',
+      '......hOOOOOOO........',
+      '...hYYOOOOOOOOo.....hY',
+      '..hYOOOYOYYOOYOo....YO',
+      '.hOWKOOOYOYYOOYOO..hYO',
+      'hROKKOOOOYOYYOOYOOhYOO',
+      'hROOOOOOOYOYYOOYOOYO..',
+      '.oOOffOOOYOYYOOYOoYo..',
+      '...oOffffOOOYOOooYYOo.',
+      '....ooOfffOOOOoo..hYOo',
+      '.......hYYOoo.......Yo',
+      '.......oOYOo........oo',
+      '........oOo...........',
+      '.........oo...........'
     ]
   },
   {
@@ -453,6 +1058,30 @@ export const LEVEL_SOURCES = [
       '.....N...',
       '..NNNNNN.',
       '.NNNNNNN.'
+    ],
+    hdArt: [
+      '.......oYYo.......',
+      '......zYYYYy......',
+      '.....zWYYzYYy.....',
+      '....zWWYYzYYOy....',
+      '...zWWzYYzYYyOy...',
+      '..zWWYzYYzYYyOOy..',
+      '.zWWYYzYYzYYyOOOy.',
+      'zWWYYYzYYzYYyOOOOy',
+      'yYYYYYzYYzYYyOOOOo',
+      '.oooooWWWWWWooooo.',
+      '........nN........',
+      '........nN........',
+      '........nN........',
+      '........nN........',
+      '........nNk.......',
+      '........nNk.......',
+      '..........N.......',
+      '..........Nk......',
+      '.....nnNNRRNNk....',
+      '....nNNNNNNNNkk...',
+      '...nNNNNNNNNNNkk..',
+      '...kkkkkkkkkkkkk..'
     ]
   },
   {
@@ -469,6 +1098,30 @@ export const LEVEL_SOURCES = [
       '..YYYYYYYY..',
       'SSYYYYYYYYSS',
       'SSSSSSSSSSSS'
+    ],
+    hdArt: [
+      '.....llG........Gll.....',
+      '....lGGG........GGGl....',
+      '...lGGGGGg....gGGGGGl...',
+      '..lGGGGGGg....gGGGGGGl..',
+      '.lGGGGGGGGglggGGGGGGGGl.',
+      'lGGgGGgGGGgBBgGGGgGGgGGl',
+      'gG....gGGgBBBBgGGg....Gg',
+      'g......ggBbbbbBgg......g',
+      '..........bBBbB.........',
+      '..........TBBb..........',
+      '..........BbbB..........',
+      '..........TBBb..........',
+      '..........BbbB..........',
+      '..........TBBb..........',
+      '.........BbbB...........',
+      '........TBbbBz..........',
+      '.....zzzzYYYYYYyzy......',
+      '....zYYYYYYYYYYYYyy.....',
+      'aSSsYYYYYYYYYYYYYYyysSSa',
+      'SWSSsTTTTTTTTTTTTTtsSSWS',
+      'SSaaSSsSSaaSSaaSSsSSaaSS',
+      '.eeesSSSSSSSSSSSSSSseee.'
     ]
   },
   {
@@ -486,6 +1139,32 @@ export const LEVEL_SOURCES = [
       'BBBBBBBBBBBB',
       'BBTTBBBBTTBB',
       '.BBB....BBB.'
+    ],
+    hdArt: [
+      '...TB..............BT...',
+      '..TBBB............BBBT..',
+      '.TBCTBB..........BBTCBT.',
+      'TBCCTBB..........BBTCCBT',
+      'TBCCTBBTTBBBBBBTTBBTCCBT',
+      '.bBBBBBTTTTTTTTTTBBBBBb.',
+      '..bBBBTBBBBBBBBBBTBBBb..',
+      '..bBBBBBBBBBBBBBBBBBBb..',
+      '..bBBBWKBBBBBBBBWKBBBb..',
+      '..bBBBKKBBBBBBBBKKBBBb..',
+      '..bBBhPBBffCCffBBPhBBb..',
+      '..bBBBBBfCCKKCCfBBBBBb..',
+      '...bBBBBfCCKKCCfBBBBb...',
+      '...bBBBBfCtkktCfBBBBb...',
+      '....bBBBbCCCCCCbBBBb....',
+      '.....bbbBTTTTTTBbbb.....',
+      '...TBBBBRcRYYRcRBBBBT...',
+      '..TBBBBBRRcRRcRRBBBBBT..',
+      '.TBBBBBBbBTTTTBbBBBBBBT.',
+      'TBBBbBBBBTTTTTTBBBBbBBBT',
+      'TBBbBCTBBTTTTTTBBTCBbBBT',
+      '.bb.BCCTBbBBBBbBTCCB.bb.',
+      '..bBBBBB........BBBBBb..',
+      '...bbbbb........bbbbb...'
     ]
   }
 ];

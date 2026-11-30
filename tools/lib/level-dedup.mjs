@@ -2,7 +2,7 @@
 import { DIRS } from '../../minigame/src/core/constants.js';
 
 /**
- * Map expanded 24-color palette shade/highlight codes back to their base color family
+ * Map expanded 34-color palette shade/highlight codes back to their base color family
  * so color-similarity & dominant-tone rotation detect visual color family duplicates.
  * @type {Record<string, string>}
  */
@@ -10,16 +10,16 @@ export const BASE_COLOR_FAMILY = {
   R: 'R', c: 'R', r: 'R', d: 'R',
   P: 'P', h: 'P', p: 'P',
   O: 'O', o: 'O',
-  Y: 'Y', y: 'Y',
+  Y: 'Y', y: 'Y', z: 'Y',
   G: 'G', l: 'G', g: 'G',
-  S: 'S', s: 'S',
-  C: 'C',
-  T: 'T',
+  S: 'S', s: 'S', a: 'S', e: 'S',
+  C: 'C', f: 'C',
+  T: 'T', t: 'T',
   B: 'B', b: 'B',
   K: 'K',
   W: 'W',
-  V: 'V',
-  N: 'N'
+  V: 'V', v: 'V', u: 'V', m: 'V',
+  N: 'N', n: 'N', k: 'N'
 };
 
 /**

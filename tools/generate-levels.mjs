@@ -717,8 +717,54 @@ export function synthesizeHdArt(art) {
 }
 
 /**
+ * Validate and return handcrafted `hdArt` when provided on a source level,
+ * or fall back to procedural `synthesizeHdArt(art)`.
+ * @param {number} levelId
+ * @param {string[]} art
+ * @param {string[] | undefined} handcraftedHdArt
+ * @returns {string[]}
+ */
+function resolveHdArt(levelId, art, handcraftedHdArt) {
+  if (!handcraftedHdArt) return synthesizeHdArt(art);
+  const H = art.length;
+  const W = art[0].length;
+  if (!Array.isArray(handcraftedHdArt) || handcraftedHdArt.length !== H * 2) {
+    throw new Error(`Lv.${levelId} handcrafted hdArt height mismatch: expected ${H * 2}`);
+  }
+  for (let hy = 0; hy < H * 2; hy++) {
+    if (typeof handcraftedHdArt[hy] !== 'string' || handcraftedHdArt[hy].length !== W * 2) {
+      throw new Error(`Lv.${levelId} handcrafted hdArt row ${hy} width mismatch: expected ${W * 2}`);
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const has = art[y][x] !== '.';
+      let filled = 0;
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 2; dx++) {
+          const ch = handcraftedHdArt[y * 2 + dy][x * 2 + dx];
+          if (ch !== '.') {
+            if (!ART_PALETTE[ch]) {
+              throw new Error(`Lv.${levelId} handcrafted hdArt invalid palette color "${ch}"`);
+            }
+            if (!has) {
+              throw new Error(`Lv.${levelId} handcrafted hdArt pixel (${y * 2 + dy},${x * 2 + dx}) outside domino mask`);
+            }
+            filled++;
+          }
+        }
+      }
+      if (has && filled === 0) {
+        throw new Error(`Lv.${levelId} handcrafted hdArt cell (${y},${x}) has 0 filled sub-pixels`);
+      }
+    }
+  }
+  return handcraftedHdArt;
+}
+
+/**
  * Search for the highest-quality verified puzzle for one source artwork.
- * @param {typeof LEVEL_SOURCES_021_050[number]} src
+ * @param {{ levelId: number; tier: '易' | '中' | '难' | '爽'; name: string; theme: string; emoji: string; limit: number; seed?: number; art: string[]; hdArt?: string[] }} src
  * @param {ReturnType<typeof computeLevelFingerprint>[]} corpusFps
  */
 export function generateOneLevel(src, corpusFps) {
@@ -793,7 +839,7 @@ export function generateOneLevel(src, corpusFps) {
     verifiedFound++;
     if (!best || score > best.score) {
       best = {
-        def: { ...def, hdArt: synthesizeHdArt(src.art) },
+        def: { ...def, hdArt: resolveHdArt(src.levelId, src.art, src.hdArt) },
         score,
         seed,
         O,
