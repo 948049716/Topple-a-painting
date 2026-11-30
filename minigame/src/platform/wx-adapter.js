@@ -79,13 +79,13 @@ export class WxMiniGameAdapter {
     try {
       if (wx.onShareAppMessage) {
         wx.onShareAppMessage(() => ({
-          title: '《推倒一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
+          title: '《推出一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
           imageUrl: 'assets/share_cover.jpg'
         }));
       }
       if (wx.onShareTimeline) {
         wx.onShareTimeline(() => ({
-          title: '《推倒一幅画》超解压多米诺连锁像素画',
+          title: '《推出一幅画》超解压多米诺连锁像素画',
           imageUrl: 'assets/share_cover.jpg'
         }));
       }
@@ -217,7 +217,7 @@ export class WxMiniGameAdapter {
       ctx.fillStyle = '#fff5e2';
       ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('《推倒一幅画》启动异常', w / 2, h * 0.42);
+      ctx.fillText('《推出一幅画》启动异常', w / 2, h * 0.42);
       ctx.fillStyle = '#ffd08a';
       ctx.font = '13px sans-serif';
       const msg = err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err);

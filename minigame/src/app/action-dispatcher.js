@@ -120,7 +120,7 @@ export function createActionDispatcher(ctx) {
 
     scroll_to_progress() {
       const targetId = renderer.getCurrentProgressLevelId();
-      renderer.scrollGalleryToProgress();
+      renderer.scrollGalleryToProgress(true);
       sound.playTap();
       renderer.showToast(`已定位到第 ${targetId} 关进度`, getNowMs());
     },
@@ -139,19 +139,20 @@ export function createActionDispatcher(ctx) {
     },
 
     open_skins() {
+      renderer.skinsScroll.jumpTo(0);
       renderer.overlay = 'skins';
       sound.playTap();
       void cloudSync.refreshProfile(true);
     },
 
     open_collage() {
-      renderer.openCollage();
+      renderer.openCollage(undefined, false);
       sound.playTap();
     },
 
     switch_collage_page(payload) {
       if (typeof payload === 'number') {
-        renderer.openCollage(payload);
+        renderer.openCollage(payload, true);
         sound.playTap();
       }
     },
@@ -415,7 +416,7 @@ export function createActionDispatcher(ctx) {
       const cleared = save.countCleared();
       platform.shareMessage({
         title: activeSet
-          ? `我已解锁《推倒一幅画》${activeSet.title}！累计点亮 ${cleared}/${totalLevels} 画，最高连锁 ×${save.data.globalBestChain}！`
+          ? `我已解锁《推出一幅画》${activeSet.title}！累计点亮 ${cleared}/${totalLevels} 画，最高连锁 ×${save.data.globalBestChain}！`
           : `我已推倒 ${cleared}/${totalLevels} 幅像素画！最高连锁 ×${save.data.globalBestChain}，收集 ${gold} 枚完美金框！`
       });
       platform.reportEvent('share_event', { scene: 'collage', level_id: activeSet ? activeSet.endId : totalLevels });
@@ -426,7 +427,7 @@ export function createActionDispatcher(ctx) {
       const cloudProgress = cloudSync.getLeaderboardData('progress');
       const rankInfo = buildLeaderboard(save, 'progress', cloudProgress);
       platform.shareMessage({
-        title: `我在《推倒一幅画》排第 ${rankInfo.myEntry.rank} 名！已点亮 ${save.countCleared()}/${totalLevels} 幅画，最高连 ×${save.data.globalBestChain}！`
+        title: `我在《推出一幅画》排第 ${rankInfo.myEntry.rank} 名！已点亮 ${save.countCleared()}/${totalLevels} 幅画，最高连 ×${save.data.globalBestChain}！`
       });
       platform.reportEvent('share_event', { scene: 'leaderboard', cleared: save.countCleared() });
       renderer.showToast('已呼出战绩分享', getNowMs());

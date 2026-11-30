@@ -150,7 +150,7 @@ export function drawSplashScreen(r, ctx, nowMs) {
   // -----------------------------------------------------------------------
   // 3) TOP FLOATING STORYBOOK GAME TITLE (NO WOODEN PLANK BACKGROUND!)
   // -----------------------------------------------------------------------
-  const titleChars = Array.from(GAME_TITLE); // ['推','倒','一','幅','画']
+  const titleChars = Array.from(GAME_TITLE); // ['推','出','一','幅','画']
   const charStep = 44;
   const totalTitleW = (titleChars.length - 1) * charStep;
   const tilts = [-4.5, 3.0, -2.0, 3.2, -3.5];

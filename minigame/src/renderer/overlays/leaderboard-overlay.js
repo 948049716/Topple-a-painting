@@ -96,7 +96,10 @@ export function openLeaderboard(r, tab) {
   }
   const layout = computeLeaderboardLayout(r);
   r.rankListRect = { x: layout.listX, y: layout.listY, w: layout.listW, h: layout.listH };
+  r.rankScroll.jumpTo(0);
   r.rankScrollY = 0;
+  r.friendsScroll.setBounds(1e6);
+  r.friendsScroll.jumpTo(5e5);
   r.overlay = 'leaderboard';
   if (r.rankTab === 'friends') {
     postOpenDataShowRank(r);
@@ -113,7 +116,9 @@ export function scrollLeaderboard(r, deltaY) {
     r.platform.postOpenDataMessage({ type: 'SCROLL', deltaY });
     return;
   }
-  r.rankScrollY = Math.max(0, Math.min(r.rankMaxScrollY, r.rankScrollY + deltaY));
+  r.rankScroll.setBounds(r.rankMaxScrollY);
+  r.rankScroll.scrollByImmediate(deltaY);
+  r.rankScrollY = r.rankScroll.offset;
 }
 
 /**
@@ -192,6 +197,8 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
   } else if (isLoadingCloud) {
     // Calm cloud-loading state — NEVER flash fake MASTER_BENCHMARKS before CloudBase responds
     r.rankMaxScrollY = 0;
+    r.rankScroll.setBounds(0);
+    r.rankScroll.jumpTo(0);
     r.rankScrollY = 0;
     ctx.save();
     ctx.fillStyle = '#faf0dc';
@@ -211,7 +218,8 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
     const rowGap = 5;
     const totalContentH = rankData.entries.length * rowH + Math.max(0, rankData.entries.length - 1) * rowGap;
     r.rankMaxScrollY = Math.max(0, totalContentH - listH);
-    r.rankScrollY = Math.max(0, Math.min(r.rankMaxScrollY, r.rankScrollY));
+    r.rankScroll.setBounds(r.rankMaxScrollY);
+    r.rankScrollY = r.rankScroll.offset;
 
     ctx.save();
     roundRectPath(ctx, listX, listY, listW, listH, 10);
@@ -277,10 +285,9 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
     }
 
     if (r.rankMaxScrollY > 0) {
-      const thumbH = Math.max(26, (listH / totalContentH) * listH);
-      const thumbY = listY + (r.rankScrollY / r.rankMaxScrollY) * (listH - thumbH);
-      ctx.fillStyle = 'rgba(130, 92, 56, 0.34)';
-      roundRectPath(ctx, listX + listW - 4, thumbY, 3.5, thumbH, 2);
+      const thumb = r.rankScroll.getThumbMetrics(listH, totalContentH, listH);
+      ctx.fillStyle = `rgba(130, 92, 56, ${(0.28 + r.rankScroll.activeAlpha * 0.34).toFixed(3)})`;
+      roundRectPath(ctx, listX + listW - 4, listY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
       ctx.fill();
     }
     ctx.restore();

@@ -33,22 +33,43 @@ export function bindInputController(ctx) {
   // Gesture state machine (docs/04 §3.2)
   /** @type {{ cellIndex: number; x0: number; y0: number; dir: Dir | null } | null} */
   let boardDrag = null;
-  /** @type {{ lastY: number } | null} */
+  /** @type {{ lastY: number; isFriends: boolean } | null} */
   let rankDrag = null;
-  /** @type {{ startY: number; lastY: number; moved: boolean; hit: { id: string; payload?: any } | null } | null} */
+  /** @type {{ startY: number; lastY: number; moved: boolean; wasFlinging: boolean; hit: { id: string; payload?: any } | null } | null} */
   let galleryDrag = null;
+  /** @type {{ startY: number; lastY: number; moved: boolean; wasFlinging: boolean; hit: { id: string; payload?: any } | null } | null} */
+  let skinsDrag = null;
+  /** @type {{ startX: number; startY: number; lastX: number; lastY: number; axis: 'x' | 'y' | null } | null} */
+  let collageDrag = null;
+  let lastCollageWheelFlipMs = 0;
+
+  /**
+   * @param {{ x: number; y: number }} pt
+   * @param {{ x: number; y: number; w: number; h: number }} rect
+   */
+  const inRect = (pt, rect) =>
+    pt.x >= rect.x && pt.x <= rect.x + rect.w && pt.y >= rect.y && pt.y <= rect.y + rect.h;
 
   platform.onPointerDown(p => {
     sound.ensureReady();
+    const now = Date.now();
     const pt = renderer.screenToLogical(p.x, p.y);
     const hit = renderer.hitTestUI(pt.x, pt.y);
 
-    // Inside the vertical-scroll gallery viewport: defer card tap until pointerUp so vertical drags scroll cleanly
+    // Inside the vertical-scroll gallery viewport: defer card tap until pointerUp so vertical drags & fling-stop work cleanly
     if (renderer.screen === 'select' && renderer.overlay === 'none') {
-      const gr = renderer.galleryListRect;
-      const inGallery = pt.x >= gr.x && pt.x <= gr.x + gr.w && pt.y >= gr.y && pt.y <= gr.y + gr.h;
-      if (inGallery && (!hit || hit.id === 'select_level' || hit.id === 'locked_level')) {
-        galleryDrag = { startY: pt.y, lastY: pt.y, moved: false, hit };
+      if (inRect(pt, renderer.galleryListRect) && (!hit || hit.id === 'select_level' || hit.id === 'locked_level')) {
+        const wasFlinging = renderer.galleryScroll.beginDrag(now);
+        galleryDrag = { startY: pt.y, lastY: pt.y, moved: false, wasFlinging, hit };
+        return;
+      }
+    }
+
+    // Inside the skins list viewport: defer card action button until pointerUp so vertical drags work smoothly
+    if (renderer.overlay === 'skins' && inRect(pt, renderer.skinsListRect)) {
+      if (!hit || hit.id === 'equip_skin' || hit.id === 'claim_free_skin' || hit.id === 'checkin_skin' || hit.id === 'goto_skin_level') {
+        const wasFlinging = renderer.skinsScroll.beginDrag(now);
+        skinsDrag = { startY: pt.y, lastY: pt.y, moved: false, wasFlinging, hit };
         return;
       }
     }
@@ -57,10 +78,23 @@ export function bindInputController(ctx) {
       dispatchAction(hit.id, hit.payload);
       return;
     }
+
+    if (renderer.overlay === 'collage') {
+      if (inRect(pt, renderer.collageListRect)) {
+        collageDrag = { startX: pt.x, startY: pt.y, lastX: pt.x, lastY: pt.y, axis: null };
+      }
+      return;
+    }
+
     if (renderer.overlay === 'leaderboard') {
-      const r = renderer.rankListRect;
-      if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
-        rankDrag = { lastY: pt.y };
+      if (inRect(pt, renderer.rankListRect)) {
+        const isFriends = renderer.rankTab === 'friends';
+        if (isFriends) {
+          renderer.friendsScroll.beginDrag(now);
+        } else {
+          renderer.rankScroll.beginDrag(now);
+        }
+        rankDrag = { lastY: pt.y, isFriends };
       }
       return;
     }
@@ -78,22 +112,81 @@ export function bindInputController(ctx) {
   });
 
   platform.onPointerMove(p => {
+    const now = Date.now();
     const pt = renderer.screenToLogical(p.x, p.y);
     if (galleryDrag) {
       const dy = galleryDrag.lastY - pt.y;
       galleryDrag.lastY = pt.y;
-      if (!galleryDrag.moved && Math.abs(pt.y - galleryDrag.startY) >= 8) {
+      if (!galleryDrag.moved && Math.abs(pt.y - galleryDrag.startY) >= 6) {
         galleryDrag.moved = true;
+        renderer.galleryNeedsAutoScroll = false;
+        renderer.galleryScroll.moveDrag(galleryDrag.startY - pt.y, now);
+        renderer.galleryScrollY = renderer.galleryScroll.offset;
+        return;
       }
       if (galleryDrag.moved) {
-        renderer.scrollGallery(dy);
+        renderer.galleryNeedsAutoScroll = false;
+        renderer.galleryScroll.moveDrag(dy, now);
+        renderer.galleryScrollY = renderer.galleryScroll.offset;
+      }
+      return;
+    }
+    if (skinsDrag) {
+      const dy = skinsDrag.lastY - pt.y;
+      skinsDrag.lastY = pt.y;
+      if (!skinsDrag.moved && Math.abs(pt.y - skinsDrag.startY) >= 6) {
+        skinsDrag.moved = true;
+        renderer.skinsScroll.moveDrag(skinsDrag.startY - pt.y, now);
+        return;
+      }
+      if (skinsDrag.moved) {
+        renderer.skinsScroll.moveDrag(dy, now);
+      }
+      return;
+    }
+    if (collageDrag) {
+      const dx = pt.x - collageDrag.lastX;
+      const dy = collageDrag.lastY - pt.y;
+      collageDrag.lastX = pt.x;
+      collageDrag.lastY = pt.y;
+      const pageStride = renderer.collageListRect.w + 12;
+
+      if (!collageDrag.axis) {
+        const totalDx = pt.x - collageDrag.startX;
+        const totalDy = pt.y - collageDrag.startY;
+        if (Math.max(Math.abs(totalDx), Math.abs(totalDy)) < 6) return;
+        const canPageX = renderer.collagePager.pageCount > 1;
+        const canScrollY = renderer.collageScroll.maxScroll > 0;
+        if (canPageX && (!canScrollY || Math.abs(totalDx) >= Math.abs(totalDy))) {
+          collageDrag.axis = 'x';
+          renderer.collagePager.beginDrag(now);
+          renderer.collagePager.moveDrag(totalDx, pageStride, now);
+        } else {
+          collageDrag.axis = 'y';
+          renderer.collageScroll.beginDrag(now);
+          renderer.collageScroll.moveDrag(-totalDy, now);
+        }
+        return;
+      }
+      if (collageDrag.axis === 'x') {
+        renderer.collagePager.moveDrag(dx, pageStride, now);
+      } else {
+        renderer.collageScroll.moveDrag(dy, now);
       }
       return;
     }
     if (rankDrag) {
       const dy = rankDrag.lastY - pt.y;
       rankDrag.lastY = pt.y;
-      renderer.scrollLeaderboard(dy);
+      if (rankDrag.isFriends) {
+        renderer.friendsScroll.moveDrag(dy, now);
+        if (platform.postOpenDataMessage) {
+          platform.postOpenDataMessage({ type: 'SCROLL', deltaY: dy });
+        }
+      } else {
+        renderer.rankScroll.moveDrag(dy, now);
+        renderer.rankScrollY = renderer.rankScroll.offset;
+      }
       return;
     }
     if (!boardDrag) return;
@@ -111,15 +204,59 @@ export function bindInputController(ctx) {
   });
 
   platform.onPointerUp(() => {
+    const now = Date.now();
     if (galleryDrag) {
       const gd = galleryDrag;
       galleryDrag = null;
-      if (!gd.moved && gd.hit) {
-        dispatchAction(gd.hit.id, gd.hit.payload);
+      if (gd.moved) {
+        renderer.galleryScroll.endDrag(now);
+      } else {
+        renderer.galleryScroll.dragging = false;
+        if (!gd.wasFlinging && gd.hit) {
+          dispatchAction(gd.hit.id, gd.hit.payload);
+        }
       }
       return;
     }
-    rankDrag = null;
+    if (skinsDrag) {
+      const sd = skinsDrag;
+      skinsDrag = null;
+      if (sd.moved) {
+        renderer.skinsScroll.endDrag(now);
+      } else {
+        renderer.skinsScroll.dragging = false;
+        if (!sd.wasFlinging && sd.hit) {
+          dispatchAction(sd.hit.id, sd.hit.payload);
+        }
+      }
+      return;
+    }
+    if (collageDrag) {
+      const cd = collageDrag;
+      collageDrag = null;
+      if (cd.axis === 'x') {
+        const prevPage = renderer.collagePager.pageIndex;
+        const nextPage = renderer.collagePager.endDrag(renderer.collageListRect.w + 12, now);
+        renderer.collagePageIndex = nextPage;
+        if (nextPage !== prevPage) {
+          renderer.collageScroll.animateTo(0, 14);
+          sound.playTap();
+        }
+      } else if (cd.axis === 'y') {
+        renderer.collageScroll.endDrag(now);
+      }
+      return;
+    }
+    if (rankDrag) {
+      const rd = rankDrag;
+      rankDrag = null;
+      if (rd.isFriends) {
+        renderer.friendsScroll.endDrag(now);
+      } else {
+        renderer.rankScroll.endDrag(now);
+      }
+      return;
+    }
     if (!boardDrag) return;
     const d = boardDrag;
     boardDrag = null;
@@ -134,9 +271,34 @@ export function bindInputController(ctx) {
   if (platform.onWheel) {
     platform.onWheel(deltaY => {
       if (renderer.overlay === 'leaderboard') {
-        renderer.scrollLeaderboard(deltaY * 0.6);
+        if (renderer.rankTab === 'friends') {
+          renderer.friendsScroll.addWheel(deltaY * 0.85);
+        } else {
+          renderer.rankScroll.addWheel(deltaY * 0.85);
+        }
+      } else if (renderer.overlay === 'collage') {
+        const canScrollY = renderer.collageScroll.maxScroll > 0;
+        const atTop = renderer.collageScroll.offset <= 0.5;
+        const atBot = renderer.collageScroll.offset >= renderer.collageScroll.maxScroll - 0.5;
+        if (canScrollY && ((deltaY > 0 && !atBot) || (deltaY < 0 && !atTop))) {
+          renderer.collageScroll.addWheel(deltaY * 0.85);
+        } else if (renderer.collagePager.pageCount > 1 && Math.abs(deltaY) >= 12) {
+          const now = Date.now();
+          if (now - lastCollageWheelFlipMs >= 240) {
+            const dir = deltaY > 0 ? 1 : -1;
+            const next = Math.max(0, Math.min(renderer.collagePager.pageCount - 1, renderer.collagePager.pageIndex + dir));
+            if (next !== renderer.collagePager.pageIndex) {
+              lastCollageWheelFlipMs = now;
+              renderer.openCollage(next, true);
+              sound.playTap();
+            }
+          }
+        }
+      } else if (renderer.overlay === 'skins') {
+        renderer.skinsScroll.addWheel(deltaY * 0.85);
       } else if (renderer.screen === 'select' && renderer.overlay === 'none') {
-        renderer.scrollGallery(deltaY * 0.6);
+        renderer.galleryNeedsAutoScroll = false;
+        renderer.galleryScroll.addWheel(deltaY * 0.85);
       }
     });
   }
@@ -144,7 +306,24 @@ export function bindInputController(ctx) {
   platform.onResize(vp => renderer.resize(vp));
   platform.onLifecycle(state => {
     sound.onLifecycle(state);
-    if (state === 'show') {
+    if (state === 'hide') {
+      const now = Date.now();
+      if (galleryDrag) { galleryDrag = null; renderer.galleryScroll.endDrag(now); }
+      if (skinsDrag) { skinsDrag = null; renderer.skinsScroll.endDrag(now); }
+      if (collageDrag) {
+        const axis = collageDrag.axis;
+        collageDrag = null;
+        if (axis === 'x') renderer.collagePager.endDrag(renderer.collageListRect.w + 12, now);
+        else if (axis === 'y') renderer.collageScroll.endDrag(now);
+      }
+      if (rankDrag) {
+        const isF = rankDrag.isFriends;
+        rankDrag = null;
+        (isF ? renderer.friendsScroll : renderer.rankScroll).endDrag(now);
+      }
+      boardDrag = null;
+      renderer.dragVisual = null;
+    } else if (state === 'show') {
       void cloudSync.refreshProfile();
     }
   });

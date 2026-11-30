@@ -48,23 +48,33 @@ export function getProgressTargetScrollY(r) {
 }
 
 /**
- * Jump gallery scroll position directly to the player's current uncleared progress.
+ * Jump or smoothly animate gallery scroll position to the player's current uncleared progress.
  * @param {CanvasRenderer} r
+ * @param {boolean} [animated=false]
  */
-export function scrollGalleryToProgress(r) {
-  r.galleryScrollY = getProgressTargetScrollY(r);
+export function scrollGalleryToProgress(r, animated = false) {
+  const target = getProgressTargetScrollY(r);
+  r.galleryScroll.setBounds(r.galleryMaxScrollY);
+  if (animated) {
+    r.galleryScroll.animateTo(target, 11.5);
+  } else {
+    r.galleryScroll.jumpTo(target);
+  }
+  r.galleryScrollY = r.galleryScroll.offset;
   r.galleryNeedsAutoScroll = false;
 }
 
 /**
- * Scroll the vertical level gallery by `deltaY` logical pixels.
+ * Immediately scroll the vertical level gallery by `deltaY` logical pixels (clamped, zero inertia).
  * @param {CanvasRenderer} r
  * @param {number} deltaY
  */
 export function scrollGallery(r, deltaY) {
   if (r.screen !== 'select' || r.overlay !== 'none') return;
   r.galleryNeedsAutoScroll = false;
-  r.galleryScrollY = Math.max(0, Math.min(r.galleryMaxScrollY, r.galleryScrollY + deltaY));
+  r.galleryScroll.setBounds(r.galleryMaxScrollY);
+  r.galleryScroll.scrollByImmediate(deltaY);
+  r.galleryScrollY = r.galleryScroll.offset;
 }
 
 /**
@@ -300,12 +310,13 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   r.galleryRowPitch = ch + gap;
   const totalContentH = innerPadTop + innerPadBot + totalRows * ch + Math.max(0, totalRows - 1) * gap;
   r.galleryMaxScrollY = Math.max(0, totalContentH - viewH);
+  r.galleryScroll.setBounds(r.galleryMaxScrollY);
 
   // Auto-scroll to current uncleared progress on initial entry into the gallery
   if (r.galleryNeedsAutoScroll) {
-    scrollGalleryToProgress(r);
+    scrollGalleryToProgress(r, false);
   } else {
-    r.galleryScrollY = Math.max(0, Math.min(r.galleryMaxScrollY, r.galleryScrollY));
+    r.galleryScrollY = r.galleryScroll.offset;
   }
 
   const scrollBarReserve = r.galleryMaxScrollY > 0 ? 7 : 0;
@@ -475,19 +486,18 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     }
   }
 
-  // Wooden scrollbar thumb along right edge of gallery viewport
+  // Wooden scrollbar thumb along right edge of gallery viewport (rubber-band aware & fade-highlighted)
   if (r.galleryMaxScrollY > 0) {
     const trackX = viewX + viewW - 4.5;
     const trackY = viewY + 4;
     const trackH = Math.max(24, viewH - 8);
-    ctx.fillStyle = 'rgba(72, 48, 24, 0.16)';
+    const thumb = r.galleryScroll.getThumbMetrics(trackH, totalContentH, viewH);
+    ctx.fillStyle = `rgba(72, 48, 24, ${(0.12 + r.galleryScroll.activeAlpha * 0.12).toFixed(3)})`;
     roundRectPath(ctx, trackX, trackY, 3.5, trackH, 2);
     ctx.fill();
 
-    const thumbH = Math.max(28, (viewH / totalContentH) * trackH);
-    const thumbY = trackY + (r.galleryScrollY / r.galleryMaxScrollY) * (trackH - thumbH);
-    ctx.fillStyle = 'rgba(128, 76, 36, 0.58)';
-    roundRectPath(ctx, trackX, thumbY, 3.5, thumbH, 2);
+    ctx.fillStyle = `rgba(128, 76, 36, ${(0.42 + r.galleryScroll.activeAlpha * 0.36).toFixed(3)})`;
+    roundRectPath(ctx, trackX, trackY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
     ctx.fill();
   }
 

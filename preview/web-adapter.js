@@ -76,7 +76,8 @@ export class WebPreviewAdapter {
     this.canvas.addEventListener('pointercancel', end);
     this.canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      for (const cb of this.wheelCbs) cb(e.deltaY);
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      for (const cb of this.wheelCbs) cb(delta);
     }, { passive: false });
 
     window.addEventListener('resize', () => {
@@ -342,7 +343,7 @@ export class WebPreviewAdapter {
       const c = /** @type {HTMLCanvasElement} */ (/** @type {unknown} */ (canvas));
       if (!c.toDataURL) return false;
       const a = document.createElement('a');
-      a.download = '推倒一幅画_20画全家福.png';
+      a.download = '推出一幅画_20画全家福.png';
       a.href = c.toDataURL('image/png');
       a.click();
       return true;

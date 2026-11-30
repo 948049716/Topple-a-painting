@@ -2,7 +2,7 @@
 /** @typedef {import('../../../types/domain.d.ts').Dir} Dir */
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 
-export const GAME_TITLE = '推倒一幅画';
+export const GAME_TITLE = '推出一幅画';
 export const GAME_VERSION = '1.0.0';
 export const SAVE_VERSION = 1;
 export const SAVE_KEY_MAIN = 'tdyfh_save_v1_main';

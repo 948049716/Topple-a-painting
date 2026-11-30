@@ -31,14 +31,25 @@ const FORCE = process.argv.includes('--force');
 
 /** @param {string} cmd */
 function hasCmd(cmd) {
-  const r = spawnSync('which', [cmd], { stdio: 'ignore' });
+  const probe = process.platform === 'win32' ? 'where' : 'which';
+  const r = spawnSync(probe, [cmd], { stdio: 'ignore' });
   return r.status === 0;
+}
+
+/** @returns {string | null} */
+function detectPythonWithPil() {
+  for (const bin of ['python3', 'python']) {
+    const r = spawnSync(bin, ['-c', 'import PIL'], { stdio: 'ignore' });
+    if (r.status === 0) return bin;
+  }
+  return null;
 }
 
 const HAS_OPTIPNG = hasCmd('optipng');
 const HAS_PNGQUANT = hasCmd('pngquant');
 const HAS_JPEGOPTIM = hasCmd('jpegoptim');
-const HAS_PYTHON3 = hasCmd('python3');
+const PYTHON_BIN = detectPythonWithPil();
+const HAS_PYTHON3 = Boolean(PYTHON_BIN);
 
 /** @param {string} filePath */
 function sha256File(filePath) {
@@ -75,7 +86,7 @@ else:
     psnr = 10.0 * math.log10((255.0 ** 2) / mse)
     print(json.dumps({'width': w, 'height': h, 'psnrDb': round(psnr, 2), 'maxErr': max_err}))
 `;
-  const out = execFileSync('python3', ['-c', py, pathA, pathB || ''], { encoding: 'utf8' }).trim();
+  const out = execFileSync(/** @type {string} */ (PYTHON_BIN), ['-c', py, pathA, pathB || ''], { encoding: 'utf8' }).trim();
   const parsed = JSON.parse(out);
   if (parsed.psnrDb === 999) parsed.psnrDb = Infinity;
   return parsed;
@@ -93,7 +104,7 @@ from PIL import Image
 im = Image.open(sys.argv[1])
 im.save(sys.argv[1], 'PNG', optimize=True, compress_level=9)
 `;
-  execFileSync('python3', ['-c', py, filePath], { stdio: 'ignore' });
+  execFileSync(/** @type {string} */ (PYTHON_BIN), ['-c', py, filePath], { stdio: 'ignore' });
 }
 
 /**
@@ -131,7 +142,7 @@ const files = [];
 collectRasters(MG_DIR, files);
 files.sort();
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tdyfh-img-opt-'));
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tcyfh-img-opt-'));
 /** @type {Record<string, any>} */
 const nextAssets = {};
 let totalBefore = 0;

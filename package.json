@@ -1,9 +1,9 @@
 {
-  "name": "tui-dao-yi-fu-hua",
+  "name": "tui-chu-yi-fu-hua",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "《推倒一幅画》微信小游戏原生工程（v1.0.0 全 50 关）",
+  "description": "《推出一幅画》微信小游戏原生工程（v1.0.0 全 50 关）",
   "scripts": {
     "check:types": "tsc -p jsconfig.json --noEmit",
     "test:core": "node --test tests/*.test.mjs",

@@ -1334,6 +1334,89 @@ test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, cross
   assert.ok(Number.isFinite(fakeRenderer.mascot.scaleOffY) && Number.isFinite(fakeRenderer.mascot.skewX));
 });
 
+test('ScrollPhysics: momentum fling, tap-to-stop, pause-cancel, rubber-band bounce-back & smooth wheel', async () => {
+  const { ScrollPhysics } = await import('../minigame/src/renderer/scroll-physics.js');
+  const sp = new ScrollPhysics();
+  sp.setBounds(1200);
+
+  // 1) Fast upward swipe produces smooth momentum glide after release
+  sp.beginDrag(1000);
+  sp.moveDrag(28, 1016);
+  sp.moveDrag(32, 1032);
+  sp.moveDrag(36, 1048);
+  const atRelease = sp.offset;
+  sp.endDrag(1056);
+  assert.ok(sp.velocity > 900, `Expected high fling velocity, got ${sp.velocity}`);
+
+  // Step 10 frames (~160ms): should glide further smoothly and decelerate
+  for (let i = 0; i < 10; i++) sp.step(1 / 60);
+  assert.ok(sp.offset > atRelease + 100, 'Momentum should carry list well past release offset');
+  const midSpeed = sp.velocity;
+  assert.ok(midSpeed > 150, 'Should still be flinging mid-glide');
+
+  // 2) Tapping during a fast fling halts inertia and reports wasFlinging=true (suppresses accidental tap)
+  const wasFlinging = sp.beginDrag(1220);
+  assert.equal(wasFlinging, true);
+  assert.equal(sp.velocity, 0);
+  sp.endDrag(1230);
+
+  // 3) Holding still > 90ms before releasing must NOT launch unexpected fling
+  sp.beginDrag(2000);
+  sp.moveDrag(40, 2016);
+  sp.endDrag(2150);
+  assert.equal(sp.velocity, 0, 'Pausing before release should zero out fling velocity');
+
+  // 4) Pulling past top boundary engages rubber-band resistance & critically damped spring bounce-back
+  sp.jumpTo(0);
+  sp.beginDrag(3000);
+  sp.moveDrag(-120, 3016);
+  assert.ok(sp.offset < 0 && sp.offset > -120, `Rubber-band should resist overscroll: offset=${sp.offset}`);
+  sp.endDrag(3032);
+  for (let i = 0; i < 60; i++) sp.step(1 / 60);
+  assert.equal(sp.offset, 0, 'Critically damped spring should settle cleanly back to 0');
+  assert.equal(sp.velocity, 0);
+
+  // 5) Smooth wheel easing & animated jump
+  sp.addWheel(200);
+  const firstStep = sp.step(1 / 60);
+  assert.ok(firstStep.offset > 0 && firstStep.offset < 200, 'Wheel should ease smoothly rather than snapping');
+  for (let i = 0; i < 60; i++) sp.step(1 / 60);
+  assert.ok(Math.abs(sp.offset - 200) < 0.5, `Wheel should converge to target 200, got ${sp.offset}`);
+
+  sp.animateTo(800);
+  sp.step(1 / 60);
+  assert.ok(sp.offset > 200 && sp.offset < 800, 'animateTo should smoothly interpolate');
+  for (let i = 0; i < 90; i++) sp.step(1 / 60);
+  assert.ok(Math.abs(sp.offset - 800) < 0.5);
+});
+
+test('PagerPhysics: flick-velocity album page flip, rubber-band edge drag & spring settle', async () => {
+  const { PagerPhysics } = await import('../minigame/src/renderer/scroll-physics.js');
+  const pager = new PagerPhysics();
+  pager.setPageCount(5);
+  pager.jumpToPage(0);
+
+  // 1) Quick short left flick (< 24% width, high speed) still flips from page 0 -> page 1
+  pager.beginDrag(1000);
+  pager.moveDrag(-20, 300, 1016);
+  pager.moveDrag(-25, 300, 1032);
+  const next = pager.endDrag(300, 1040);
+  assert.equal(next, 1, 'Fast short flick should advance to next collage set');
+  for (let i = 0; i < 60; i++) pager.step(1 / 60);
+  assert.equal(pager.pos, 1, 'Spring should settle exactly on page 1');
+
+  // 2) Pulling right past page 0 edge applies rubber-band clamp and snaps back to 0
+  pager.jumpToPage(0);
+  pager.beginDrag(2000);
+  pager.moveDrag(180, 300, 2016);
+  assert.ok(pager.pos < 0 && pager.pos >= -0.28, `Edge pull must stay within rubber-band limit, got ${pager.pos}`);
+  const stayed = pager.endDrag(300, 2150);
+  assert.equal(stayed, 0);
+  for (let i = 0; i < 60; i++) pager.step(1 / 60);
+  assert.equal(pager.pos, 0);
+});
+
+
 
 
 

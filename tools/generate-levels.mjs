@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Deterministic offline level generator for 《推倒一幅画》 (Lv.21–50 & future packs).
+ * Deterministic offline level generator for 《推出一幅画》 (Lv.21–50 & future packs).
  *
  * Implements:
  * - docs/02 §2.1 four-tier quantitative difficulty model (L, O, S, P_spec, C_max/C_min, chain depth);

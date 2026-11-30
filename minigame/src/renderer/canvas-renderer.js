@@ -9,6 +9,7 @@ import {
 } from '../core/constants.js';
 import { DominoCache } from './domino-cache.js';
 import { ParticlePool } from './particle-pool.js';
+import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
 import { UIAtlas } from './ui-atlas.js';
 import { drawComplianceFooter } from './ui-widgets.js';
 import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, ensureTableCache } from './board-decor.js';
@@ -174,11 +175,16 @@ export class CanvasRenderer {
 
     /** @type {LeaderboardTab} */
     this.rankTab = 'progress';
+    this.rankScroll = new ScrollPhysics();
+    this.friendsScroll = new ScrollPhysics();
+    this.friendsScroll.setBounds(1e6);
+    this.friendsScroll.jumpTo(5e5);
     this.rankScrollY = 0;
     this.rankMaxScrollY = 0;
     this.rankListRect = { x: 26, y: 174, w: 308, h: 240 };
 
     // Vertical-scroll level gallery state (no pagination/chapters; auto-centers on current progress)
+    this.galleryScroll = new ScrollPhysics();
     this.galleryScrollY = 0;
     this.galleryMaxScrollY = 0;
     this.galleryListRect = { x: 20, y: 180, w: 320, h: 360 };
@@ -188,6 +194,13 @@ export class CanvasRenderer {
 
     /** Selected collage milestone poster page index (0 = Lv.1~20, 1 = Lv.21~40, ...). */
     this.collagePageIndex = 0;
+    this.collagePager = new PagerPhysics();
+    this.collageScroll = new ScrollPhysics();
+    this.collageListRect = { x: 30, y: 170, w: 300, h: 350 };
+
+    /** Skins modal vertical momentum scroll state (active on compact screens or future packs). */
+    this.skinsScroll = new ScrollPhysics();
+    this.skinsListRect = { x: 29, y: 136, w: 302, h: 380 };
 
     /** Dynamic interactive skin mascot state (4-frame cel loops + 2nd-order spring physics + particles). */
     this.mascot = {
@@ -282,8 +295,9 @@ export class CanvasRenderer {
     return getProgressTargetScrollY(this);
   }
 
-  scrollGalleryToProgress() {
-    scrollGalleryToProgress(this);
+  /** @param {boolean} [animated=false] */
+  scrollGalleryToProgress(animated = false) {
+    scrollGalleryToProgress(this, animated);
   }
 
   /** @param {number} deltaY */
@@ -300,9 +314,39 @@ export class CanvasRenderer {
     return getCollageSets(this);
   }
 
-  /** @param {number} [pageIndex] */
-  openCollage(pageIndex) {
-    openCollage(this, pageIndex);
+  /**
+   * @param {number} [pageIndex]
+   * @param {boolean} [animated=false]
+   */
+  openCollage(pageIndex, animated = false) {
+    openCollage(this, pageIndex, animated);
+  }
+
+  /**
+   * Advance active momentum scroll / album pager physics once per frame.
+   * @param {number} dtSec
+   */
+  stepScrollPhysics(dtSec) {
+    if (this.overlay === 'leaderboard') {
+      if (this.rankTab === 'friends') {
+        const res = this.friendsScroll.step(dtSec);
+        if (Math.abs(res.delta) > 0.08 && this.platform.postOpenDataMessage) {
+          this.platform.postOpenDataMessage({ type: 'SCROLL', deltaY: res.delta });
+        }
+      } else {
+        this.rankScroll.step(dtSec);
+        this.rankScrollY = this.rankScroll.offset;
+      }
+    } else if (this.overlay === 'collage') {
+      this.collagePager.step(dtSec);
+      this.collagePageIndex = this.collagePager.pageIndex;
+      this.collageScroll.step(dtSec);
+    } else if (this.overlay === 'skins') {
+      this.skinsScroll.step(dtSec);
+    } else if (this.screen === 'select') {
+      this.galleryScroll.step(dtSec);
+      this.galleryScrollY = this.galleryScroll.offset;
+    }
   }
 
   /** @returns {SkinDef} */
@@ -666,6 +710,7 @@ export class CanvasRenderer {
    */
   render(nowMs, dtSec) {
     this.particles.update(dtSec);
+    this.stepScrollPhysics(dtSec);
     this.hitBoxes = [];
     this.feedbackRect = null;
     this.userInfoRect = null;

@@ -36,18 +36,38 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
   drawModalBackdrop(r, ctx, '骨牌皮肤与音色', `已收集 ${unlockedCount}/${SKINS.length} 套 · 换上喜欢的主题棋盘与治愈音色`, my, mh);
 
   const listX = mx + 15;
+  const listY = my + 78;
   const listW = mw - 30;
+  const listH = Math.max(180, my + mh - 14 - listY);
+  r.skinsListRect = { x: listX, y: listY, w: listW, h: listH };
+
   const cardH = 88;
   const gap = 8;
-  let cy = my + 82;
+  const padTop = 4;
+  const padBot = 6;
+  const totalContentH = padTop + padBot + SKINS.length * cardH + Math.max(0, SKINS.length - 1) * gap;
+  const maxScrollY = Math.max(0, totalContentH - listH);
+  r.skinsScroll.setBounds(maxScrollY);
+  const scrollY = r.skinsScroll.offset;
+  const cardW = listW - (maxScrollY > 0 ? 7 : 0);
+
+  ctx.save();
+  roundRectPath(ctx, listX - 2, listY - 2, listW + 4, listH + 4, 12);
+  ctx.clip();
+
+  let cy = listY + padTop - scrollY;
 
   for (const s of SKINS) {
+    if (cy + cardH < listY - 6 || cy > listY + listH + 6) {
+      cy += cardH + gap;
+      continue;
+    }
     const unlocked = r.engine.save.isSkinUnlocked(s.id);
     const isActive = activeId === s.id;
     const cardSp = isActive ? 'card_rank_row_me' : 'card_rank_row_normal';
-    if (!r.atlas.drawNineSlice(ctx, cardSp, listX - 1, cy - 1, listW + 2, cardH + 2, 0.35)) {
+    if (!r.atlas.drawNineSlice(ctx, cardSp, listX - 1, cy - 1, cardW + 2, cardH + 2, 0.35)) {
       ctx.fillStyle = isActive ? '#fff2d4' : '#f4e6ce';
-      roundRectPath(ctx, listX, cy, listW, cardH, 12);
+      roundRectPath(ctx, listX, cy, cardW, cardH, 12);
       ctx.fill();
     }
 
@@ -172,11 +192,12 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
     }
     ctx.restore();
 
-    // Right action button
+    // Right action button (only register clickable hitBox inside visible list viewport)
     const bw = 74;
     const bh = 32;
-    const bx = listX + listW - bw - 8;
+    const bx = listX + cardW - bw - 8;
     const by = cy + (cardH - bh) / 2;
+    const prevHitCount = r.hitBoxes.length;
     if (unlocked) {
       drawWoodBtn(r, ctx, bx, by, bw, bh, isActive ? '使用中' : '使用', 'equip_skin', {
         variant: isActive ? 'green' : 'orange',
@@ -205,6 +226,25 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         payload: s.unlockTarget
       });
     }
+    if (r.hitBoxes.length > prevHitCount) {
+      const hb = r.hitBoxes[r.hitBoxes.length - 1];
+      const top = Math.max(listY, hb.y);
+      const bot = Math.min(listY + listH, hb.y + hb.h);
+      if (bot <= top + 4) {
+        r.hitBoxes.pop();
+      } else {
+        hb.y = top;
+        hb.h = bot - top;
+      }
+    }
     cy += cardH + gap;
   }
+
+  if (maxScrollY > 0) {
+    const thumb = r.skinsScroll.getThumbMetrics(listH, totalContentH, listH);
+    ctx.fillStyle = `rgba(130, 92, 56, ${(0.28 + r.skinsScroll.activeAlpha * 0.34).toFixed(3)})`;
+    roundRectPath(ctx, listX + listW - 4, listY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Studio-sampled healing acoustic BGM generator for 《推倒一幅画》
+Studio-sampled healing acoustic BGM generator for 《推出一幅画》
 Track: "微风画室 (Breeze in the Atelier)" — 56 bars, 4/4, 72 BPM, G Major (~186.67s / 3m07s seamless loop)
 
 Design principles:

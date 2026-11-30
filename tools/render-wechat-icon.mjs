@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate production WeChat Mini-Game app icons for 《推倒一幅画》
+ * Generate production WeChat Mini-Game app icons for 《推出一幅画》
  * from the approved sunlit frameless bursting-paintings master artwork:
  * - Source master: design/ui-assets/ai-raw/ai_app_icon_raw.jpg (1024x1024)
  * - Bright warm sunlit cream-apricot radial sunburst background (no night sky)
@@ -18,8 +18,9 @@
  * - design/ui-assets/wechat_icon_preview_sheet.png (WeChat circle/squircle/48px QA showcase)
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,7 +102,7 @@ function drawPreviewSheet(pctx, iconCanvas) {
   // Header
   pctx.fillStyle = '#fff5e2';
   pctx.font = '900 32px ' + font;
-  pctx.fillText('《推倒一幅画》微信小游戏图标（暖阳飞画版）· 发布规范验收总览', 48, 60);
+  pctx.fillText('《推出一幅画》微信小游戏图标（暖阳飞画版）· 发布规范验收总览', 48, 60);
   pctx.fillStyle = '#d4c3b2';
   pctx.font = 'bold 16px ' + font;
   pctx.fillText('1024×1024 满铺无白边原图  ·  微信圆形裁切安全区验证  ·  圆角矩形与小尺寸（144 / 64 / 48px）识别度测试', 48, 92);
@@ -168,7 +169,7 @@ function drawPreviewSheet(pctx, iconCanvas) {
   pctx.fillStyle = '#222';
   pctx.font = '13px ' + font;
   pctx.textAlign = 'center';
-  pctx.fillText('推倒一幅画', 1038, 320);
+  pctx.fillText('推出一幅画', 1038, 320);
 
   // Squircle 72px
   pctx.save();
@@ -176,7 +177,7 @@ function drawPreviewSheet(pctx, iconCanvas) {
   pctx.clip();
   pctx.drawImage(iconCanvas, 1134, 230, 72, 72);
   pctx.restore();
-  pctx.fillText('推倒一幅画', 1170, 320);
+  pctx.fillText('推出一幅画', 1170, 320);
 
   // Tiny 48px Circle
   pctx.save();
@@ -200,7 +201,7 @@ function drawPreviewSheet(pctx, iconCanvas) {
   pctx.restore();
   pctx.fillStyle = '#191919';
   pctx.font = 'bold 17px ' + font;
-  pctx.fillText('推倒一幅画', 1050, 404);
+  pctx.fillText('推出一幅画', 1050, 404);
   pctx.fillStyle = '#7f7f7f';
   pctx.font = '13px ' + font;
   pctx.fillText('单指多米诺 · 连锁推倒像素画', 1050, 430);
@@ -292,11 +293,29 @@ function drawPreviewSheet(pctx, iconCanvas) {
 </body>
 </html>`;
 
-const tmpHtml = path.join('/tmp', 'render_wechat_icon.html');
+const tmpHtml = path.join(os.tmpdir(), 'render_wechat_icon.html');
 fs.writeFileSync(tmpHtml, HTML, 'utf8');
 
+function findBrowserBin() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    if (fs.existsSync(bin)) return bin;
+  }
+  throw new Error('No headless Chromium/Chrome/Edge browser found.');
+}
+
 const port = 9344;
-const chrome = spawn('/usr/bin/google-chrome', [
+const chrome = spawn(findBrowserBin(), [
   '--headless=new',
   '--no-sandbox',
   '--disable-gpu',
@@ -358,7 +377,7 @@ try {
   const cdp = new CDP(wsUrl);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
-  await cdp.send('Page.navigate', { url: `file://${tmpHtml}` });
+  await cdp.send('Page.navigate', { url: pathToFileURL(tmpHtml).href });
 
   for (let i = 0; i < 80; i++) {
     await sleep(80);

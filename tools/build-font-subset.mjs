@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Automated UI Font Scanner & Subsetter for 《推倒一幅画》
+ * Automated UI Font Scanner & Subsetter for 《推出一幅画》
  *
  * Uses `tools/lib/font-chars.mjs` to scan every runtime JS & level JSON file in `minigame/`
  * plus cloud-returned toast messages in `cloudfunctions/gameApi/core.js`, then runs `pyftsubset`

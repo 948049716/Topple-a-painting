@@ -23,8 +23,8 @@
       "psnrDb": "lossless"
     },
     "assets/share_cover.jpg": {
-      "sha256": "89394f584d20ec611d547039fc16f6591f5d9d40f0cef87df4ff5e2817ba373b",
-      "bytes": 36266,
+      "sha256": "1f0d359cd3db5636f869fa5f220ef3fa9749147d79e0e9ff5956c02ca5fe095d",
+      "bytes": 40530,
       "width": 500,
       "height": 400,
       "mode": "lossless",

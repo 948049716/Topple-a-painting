@@ -53,23 +53,81 @@ export function getCollageSets(r) {
  * Open the graduation collage poster modal, selecting either the requested page or the latest unlocked set.
  * @param {CanvasRenderer} r
  * @param {number} [pageIndex]
+ * @param {boolean} [animated=false]
  */
-export function openCollage(r, pageIndex) {
+export function openCollage(r, pageIndex, animated = false) {
   const sets = getCollageSets(r);
+  r.collagePager.setPageCount(sets.length);
+  let targetIdx = 0;
   if (typeof pageIndex === 'number' && pageIndex >= 0 && pageIndex < sets.length) {
-    r.collagePageIndex = pageIndex;
+    targetIdx = pageIndex;
   } else {
     let latestUnlocked = 0;
     for (let i = 0; i < sets.length; i++) {
       if (sets[i].unlocked) latestUnlocked = i;
     }
-    r.collagePageIndex = latestUnlocked;
+    targetIdx = latestUnlocked;
   }
+  if (animated && r.overlay === 'collage') {
+    r.collagePager.animateToPage(targetIdx);
+    r.collageScroll.animateTo(0, 14);
+  } else {
+    r.collagePager.jumpToPage(targetIdx);
+    r.collageScroll.jumpTo(0);
+  }
+  r.collagePageIndex = r.collagePager.pageIndex;
   r.overlay = 'collage';
 }
 
 /**
+ * Draw a single collage milestone page inside the clipped album frame.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {ReturnType<typeof getCollageSets>[number]} set
+ * @param {number} pageX
+ * @param {number} fy
+ * @param {number} fw
+ * @param {number} fh
+ * @param {number} scrollY
+ * @param {number} pad
+ * @param {number} gap
+ * @param {number} cw
+ * @param {number} ch
+ * @param {number} topOffset
+ */
+function drawCollagePageCells(r, ctx, set, pageX, fy, fw, fh, scrollY, pad, gap, cw, ch, topOffset) {
+  const clearedMap = r.engine.save.data.clearedLevels;
+  const count = set.levels.length;
+  const cols = count <= 12 ? 2 : 4;
+  for (let i = 0; i < count; i++) {
+    const lv = set.levels[i];
+    const x = pageX + pad + (i % cols) * (cw + gap);
+    const y = fy + topOffset + Math.floor(i / cols) * (ch + gap) - scrollY;
+    if (y + ch < fy - 2 || y > fy + fh + 2) continue;
+    const isCleared = Boolean(clearedMap[lv.def.levelId]);
+    ctx.save();
+    ctx.fillStyle = isCleared ? 'rgba(255, 251, 240, 0.24)' : 'rgba(60, 48, 32, 0.16)';
+    roundRectPath(ctx, x, y, cw, ch, 6);
+    ctx.fill();
+    if (isCleared) {
+      drawMiniArt(r, ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
+      ctx.font = fontSpec(count <= 12 ? 10 : 8.5, 'bold');
+      drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
+    } else {
+      ctx.fillStyle = 'rgba(255, 249, 236, 0.72)';
+      ctx.font = fontSpec(11, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`第${lv.def.levelId}关`, x + cw / 2, y + ch / 2);
+    }
+    ctx.restore();
+  }
+}
+
+/**
  * 09 Milestone Graduation Collage Poster Modal (every 20 paintings per docs/02 §7.2).
+ * Supports continuous horizontal inertia album swiping between milestone sets and
+ * vertical momentum scrolling when compact viewports overflow.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {SkinDef} _skin
@@ -77,7 +135,8 @@ export function openCollage(r, pageIndex) {
 export function drawCollageOverlay(r, ctx, _skin) {
   r.hitBoxes = [];
   const sets = getCollageSets(r);
-  const activeIdx = Math.max(0, Math.min(sets.length - 1, r.collagePageIndex));
+  r.collagePager.setPageCount(sets.length);
+  const activeIdx = Math.max(0, Math.min(sets.length - 1, r.collagePager.pageIndex));
   r.collagePageIndex = activeIdx;
   const set = sets[activeIdx];
   const count = set ? set.levels.length : 0;
@@ -135,48 +194,81 @@ export function drawCollageOverlay(r, ctx, _skin) {
   }
 
   const btnY = my + mh - 54;
-  const fh = Math.max(220, btnY - 12 - fy);
+  const dotsH = sets.length > 1 ? 14 : 0;
+  const fh = Math.max(210, btnY - 10 - dotsH - fy);
+  r.collageListRect = { x: fx, y: fy, w: fw, h: fh };
 
   ctx.save();
   ctx.fillStyle = '#92ab78';
   roundRectPath(ctx, fx, fy, fw, fh, 12);
   ctx.fill();
+
+  if (set) {
+    const cols = count <= 12 ? 2 : 4;
+    const rows = Math.max(1, Math.ceil(count / cols));
+    const pad = 8;
+    const gap = 5;
+    const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
+    const fitCh = (fh - pad * 2 - (rows - 1) * gap) / rows;
+    // Keep square-ish painting proportions: scroll vertically on compact screens, center neatly on tall screens
+    const ch = Math.max(66, Math.min(90, fitCh));
+    const totalContentH = pad * 2 + rows * ch + (rows - 1) * gap;
+    const maxScrollY = Math.max(0, totalContentH - fh);
+    r.collageScroll.setBounds(maxScrollY);
+    const scrollY = r.collageScroll.offset;
+    const topOffset = maxScrollY > 0 ? pad : Math.max(pad, Math.round((fh - (rows * ch + (rows - 1) * gap)) * 0.5));
+
+    ctx.save();
+    roundRectPath(ctx, fx + 1.5, fy + 1.5, fw - 3, fh - 3, 10.5);
+    ctx.clip();
+
+    const pageStride = fw + 12;
+    const pos = r.collagePager.pos;
+    const minP = Math.max(0, Math.floor(pos) - 1);
+    const maxP = Math.min(sets.length - 1, Math.ceil(pos) + 1);
+    for (let p = minP; p <= maxP; p++) {
+      const pageX = fx + (p - pos) * pageStride;
+      const pageSet = sets[p];
+      if (!pageSet) continue;
+      // Only active page uses vertical scrollY; adjacent pages start cleanly at top while swiping in
+      const pageScroll = p === activeIdx ? scrollY : 0;
+      drawCollagePageCells(r, ctx, pageSet, pageX, fy, fw, fh, pageScroll, pad, gap, cw, ch, topOffset);
+    }
+
+    if (maxScrollY > 0) {
+      const trackH = Math.max(24, fh - 16);
+      const thumb = r.collageScroll.getThumbMetrics(trackH, totalContentH, fh);
+      ctx.fillStyle = `rgba(60, 46, 28, ${(0.24 + r.collageScroll.activeAlpha * 0.34).toFixed(3)})`;
+      roundRectPath(ctx, fx + fw - 6.5, fy + 8 + thumb.thumbPos, 3.2, thumb.thumbLen, 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   ctx.strokeStyle = '#e8a81c';
   ctx.lineWidth = 3.5;
   roundRectPath(ctx, fx, fy, fw, fh, 12);
   ctx.stroke();
   ctx.restore();
 
-  if (set) {
-    const clearedMap = r.engine.save.data.clearedLevels;
-    const cols = count <= 12 ? 2 : 4;
-    const rows = Math.max(1, Math.ceil(count / cols));
-    const pad = 8;
-    const gap = 5;
-    const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
-    const ch = (fh - pad * 2 - (rows - 1) * gap) / rows;
-    for (let i = 0; i < count; i++) {
-      const lv = set.levels[i];
-      const x = fx + pad + (i % cols) * (cw + gap);
-      const y = fy + pad + Math.floor(i / cols) * (ch + gap);
-      const isCleared = Boolean(clearedMap[lv.def.levelId]);
-      ctx.save();
-      ctx.fillStyle = isCleared ? 'rgba(255, 251, 240, 0.24)' : 'rgba(60, 48, 32, 0.16)';
-      roundRectPath(ctx, x, y, cw, ch, 6);
+  // Subtle album pager dots below the frame indicating swipeable milestone sets
+  if (sets.length > 1) {
+    const dotY = fy + fh + dotsH * 0.5 + 1;
+    const dotStep = 14;
+    const startX = fx + fw / 2 - ((sets.length - 1) * dotStep) / 2;
+    ctx.save();
+    for (let i = 0; i < sets.length; i++) {
+      const cx = startX + i * dotStep;
+      const dist = Math.min(1, Math.abs(r.collagePager.pos - i));
+      const w = 5.5 + (1 - dist) * 8.5;
+      const h = 5.5;
+      ctx.fillStyle = dist < 0.5
+        ? '#e87c1e'
+        : (sets[i].unlocked ? 'rgba(78, 146, 86, 0.72)' : 'rgba(138, 102, 68, 0.38)');
+      roundRectPath(ctx, cx - w / 2, dotY - h / 2, w, h, 3);
       ctx.fill();
-      if (isCleared) {
-        drawMiniArt(r, ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
-        ctx.font = fontSpec(count <= 12 ? 10 : 8.5, 'bold');
-        drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
-      } else {
-        ctx.fillStyle = 'rgba(255, 249, 236, 0.72)';
-        ctx.font = fontSpec(11, '900');
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(`第${lv.def.levelId}关`, x + cw / 2, y + ch / 2);
-      }
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   const halfW = (fw - 8) / 2;
@@ -216,7 +308,7 @@ export function renderCollageExportCanvas(r) {
   ctx.font = fontSpec(34, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`《推倒一幅画》${set ? set.title : '全家福'}`, W / 2, 134);
+  ctx.fillText(`《推出一幅画》${set ? set.title : '全家福'}`, W / 2, 134);
   drawRichText(
     r,
     ctx,
