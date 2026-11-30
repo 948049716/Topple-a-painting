@@ -134,6 +134,7 @@ export async function bootstrap(platform) {
       renderer.triggerWiggle(ev.cellIndex, now);
     } else if (ev.type === 'UNDO_APPLIED') {
       renderer.triggerUndoVisual(ev.restoredCells, now);
+      renderer.onMascotUndo(now);
       sound.playUndo();
       platform.reportEvent('level_action', {
         level_id: engine.currentLevel().def.levelId,
@@ -142,6 +143,7 @@ export async function bootstrap(platform) {
       });
     } else if (ev.type === 'HINT_SHOWN') {
       sound.playHint();
+      renderer.onMascotHint(ev.x, now);
       renderer.showToast('💡 照着黄色滑标推这一块', now);
       platform.reportEvent('level_action', {
         level_id: engine.currentLevel().def.levelId,
@@ -183,6 +185,7 @@ export async function bootstrap(platform) {
       sound.soundStyle = getSkinById(ev.skinId).soundStyle;
       renderer.recomputeBoardMetrics();
       if (ev.skinId !== 'warm_wood') {
+        renderer.onMascotAppear(now);
         sound.playMascotSound(ev.skinId, 'pet');
       } else {
         sound.playClack(3, 1);

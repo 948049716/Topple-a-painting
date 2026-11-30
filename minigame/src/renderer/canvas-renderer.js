@@ -15,9 +15,12 @@ import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, ensureTableCache } fro
 import {
   drawLiveMascot,
   getMascotAnchor,
+  onMascotAppear,
   onMascotCascadeStep,
   onMascotFail,
+  onMascotHint,
   onMascotPushStart,
+  onMascotUndo,
   onMascotWin,
   triggerMascotPet
 } from './mascot-controller.js';
@@ -186,17 +189,36 @@ export class CanvasRenderer {
     /** Selected collage milestone poster page index (0 = Lv.1~20, 1 = Lv.21~40, ...). */
     this.collagePageIndex = 0;
 
-    /** Dynamic interactive skin mascot state (idle / watch / combo / pet + thematic floating particles). */
+    /** Dynamic interactive skin mascot state (4-frame cel loops + 2nd-order spring physics + particles). */
     this.mascot = {
       /** @type {'idle' | 'watch' | 'combo' | 'pet'} */
       pose: 'idle',
       poseUntilMs: 0,
+      poseEnteredMs: 0,
       springStartMs: -9999,
       springStrength: 0,
       lookTargetX: 0,
       lookCurrentX: 0,
       petCount: 0,
+      petStreak: 0,
+      lastPetMs: -9999,
       lastComboChimeMs: -9999,
+      scaleOffY: 0,
+      scaleVelY: 0,
+      hopY: 0,
+      hopVelY: 0,
+      skewX: 0,
+      skewVelX: 0,
+      rotOff: 0,
+      rotVel: 0,
+      /** @type {string | null} */
+      prevSp: null,
+      /** @type {string | null} */
+      currSp: null,
+      fadeT: 1,
+      fadeDur: 0.08,
+      lastFrameIdx: 0,
+      lastSkinId: '',
       /** @type {{ x: number; y: number; vx: number; vy: number; kind: 'heart' | 'star' | 'note' | 'drop' | 'leaf'; age: number; life: number; size: number; color: string; rot: number }[]} */
       fx: []
     };
@@ -294,10 +316,18 @@ export class CanvasRenderer {
    */
   resize(vp) {
     this.vp = vp;
-    const physW = Math.max(1, Math.floor(vp.width * vp.dpr));
-    const physH = Math.max(1, Math.floor(vp.height * vp.dpr));
+    const physW = Math.max(1, Math.round(vp.width * vp.dpr));
+    const physH = Math.max(1, Math.round(vp.height * vp.dpr));
     this.canvas.width = physW;
     this.canvas.height = physH;
+    this.ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in this.ctx) {
+      try {
+        this.ctx.imageSmoothingQuality = 'high';
+      } catch {
+        // ignore read-only property
+      }
+    }
 
     if (vp.width / vp.height > 0.72) {
       this.logicalH = 680;
@@ -611,6 +641,24 @@ export class CanvasRenderer {
     triggerMascotPet(this, nowMs);
   }
 
+  /** @param {number} nowMs */
+  onMascotUndo(nowMs) {
+    onMascotUndo(this, nowMs);
+  }
+
+  /**
+   * @param {number} col
+   * @param {number} nowMs
+   */
+  onMascotHint(col, nowMs) {
+    onMascotHint(this, col, nowMs);
+  }
+
+  /** @param {number} nowMs */
+  onMascotAppear(nowMs) {
+    onMascotAppear(this, nowMs);
+  }
+
   /**
    * Master per-frame render entry.
    * @param {number} nowMs
@@ -647,6 +695,14 @@ export class CanvasRenderer {
 
     // Physical backdrop
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) {
+      try {
+        ctx.imageSmoothingQuality = 'high';
+      } catch {
+        // ignore read-only property
+      }
+    }
     ctx.fillStyle = '#262b4f';
     ctx.fillRect(0, 0, this.vp.width, this.vp.height);
 
@@ -664,7 +720,8 @@ export class CanvasRenderer {
       drawLevelSelectScreen(this, ctx, skin);
       drawComplianceFooter(this, ctx);
     } else {
-      this.dominoCache.ensure(this.board.cellSize, dpr * this.scale, skin, this.atlas);
+      const pxScale = dpr * this.scale;
+      this.dominoCache.ensure(this.board.cellSize, pxScale, skin, this.atlas);
       ensureTableCache(this, skin);
 
       let shakeX = 0;
@@ -679,12 +736,18 @@ export class CanvasRenderer {
       ctx.save();
       ctx.translate(shakeX, shakeY);
       if (this.tableCache) {
+        const tblW = this.tableCache.width > 0 && pxScale > 0
+          ? this.tableCache.width / pxScale
+          : (this.board.frameW + TABLE_SIDE_OVER * 2);
+        const tblH = this.tableCache.height > 0 && pxScale > 0
+          ? this.tableCache.height / pxScale
+          : (this.board.frameH + TABLE_TOP_OVER + TABLE_BOT_OVER);
         ctx.drawImage(
           /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.tableCache)),
           this.board.frameX - TABLE_SIDE_OVER,
           this.board.frameY - TABLE_TOP_OVER,
-          this.board.frameW + TABLE_SIDE_OVER * 2,
-          this.board.frameH + TABLE_TOP_OVER + TABLE_BOT_OVER
+          tblW,
+          tblH
         );
       }
 
@@ -700,6 +763,8 @@ export class CanvasRenderer {
           const step = cellSize + gap;
           const fw = W * step + pad * 2;
           const fh = H * step + pad * 2;
+          const drawFw = this.fusedCache.width > 0 && pxScale > 0 ? this.fusedCache.width / pxScale : fw;
+          const drawFh = this.fusedCache.height > 0 && pxScale > 0 ? this.fusedCache.height / pxScale : fh;
           const cx = gridX - gap * 0.5 + (W * step) * 0.5;
           const cy = gridY - gap * 0.5 + (H * step) * 0.5 + 5;
           const sc = 0.94;
@@ -707,19 +772,25 @@ export class CanvasRenderer {
             /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.fusedCache)),
             cx - (fw * sc) * 0.5,
             cy - (fh * sc) * 0.5,
-            fw * sc,
-            fh * sc
+            drawFw * sc,
+            drawFh * sc
           );
         }
       } else if (this.settledCache) {
         const { W, H } = snap.level;
         const { gridX, gridY, cellSize, gap } = this.board;
+        const settledW = this.settledCache.width > 0 && pxScale > 0
+          ? this.settledCache.width / pxScale
+          : (W * cellSize + (W - 1) * gap);
+        const settledH = this.settledCache.height > 0 && pxScale > 0
+          ? this.settledCache.height / pxScale
+          : (H * cellSize + (H - 1) * gap);
         ctx.drawImage(
           /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.settledCache)),
           gridX,
           gridY,
-          W * cellSize + (W - 1) * gap,
-          H * cellSize + (H - 1) * gap
+          settledW,
+          settledH
         );
       }
 

@@ -1,6 +1,8 @@
 // @ts-check
 import { SKINS } from '../../core/constants.js';
+import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
+import { selectMascotFrame } from '../mascot-controller.js';
 import { fontSpec } from '../ui-atlas.js';
 import { drawMiniDominoIcon, drawModalBackdrop, drawWoodBtn } from '../ui-widgets.js';
 
@@ -55,24 +57,14 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
     const sh = 58;
     const sy = cy + 20;
     ctx.save();
-    if (!r.atlas.drawNineSlice(ctx, s.frameSprite, sx, sy, sw, sh, 0.16)) {
-      ctx.fillStyle = s.frameOuter;
-      roundRectPath(ctx, sx, sy, sw, sh, 9);
-      ctx.fill();
-      ctx.strokeStyle = '#4a2812';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = s.feltBg;
-      roundRectPath(ctx, sx + 5, sy + 5, sw - 10, sh - 10, 6);
-      ctx.fill();
-    }
+    drawBoardFrame(ctx, s, sx, sy, sw, sh, 0.16);
     // Mini themed awning (exact natural aspect) + 1:1 living mini mascot perched cleanly on top
     if (s.id !== 'warm_wood' && r.atlas.has(s.awningSprite)) {
       const af = r.atlas.frames[s.awningSprite];
       const aw = sw + 4;
       const ah = Math.round(aw * (af.h / af.w));
       r.atlas.drawSprite(ctx, s.awningSprite, sx - 2, sy + 11 - ah, aw, ah);
-      const idleIdx = Math.floor(Math.max(0, nowMs) / 720) % 2;
+      const idleIdx = selectMascotFrame(s.id, 'idle', nowMs);
       const mascotSp = r.atlas.has(`mascot_${s.id}_idle_${idleIdx}`)
         ? `mascot_${s.id}_idle_${idleIdx}`
         : `mascot_${s.id}_idle_0`;
@@ -84,7 +76,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         ctx.save();
         ctx.translate(mCx, mBaseY);
         ctx.scale(1 + breath, 1 - breath);
-        r.atlas.drawSprite(ctx, mascotSp, -msz * 0.5, -msz * 0.9625, msz, msz);
+        r.atlas.drawSprite(ctx, mascotSp, -msz * 0.5, -msz * 0.96875, msz, msz);
         ctx.restore();
       }
     } else if (r.atlas.has(s.awningSprite)) {

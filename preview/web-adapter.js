@@ -113,10 +113,12 @@ export class WebPreviewAdapter {
     const h = window.innerHeight;
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
+    const rawRatio = window.devicePixelRatio || 1;
+    const dpr = Math.min(3, Math.max(2, rawRatio < 2 ? rawRatio * 2 : rawRatio));
     return {
       width: w,
       height: h,
-      dpr: Math.min(3, window.devicePixelRatio || 1),
+      dpr: Math.round(dpr * 100) / 100,
       safeTop: 8,
       safeBottom: 6,
       capsuleRect: null

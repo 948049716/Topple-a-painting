@@ -153,6 +153,14 @@ export function rebuildSettledCache(r) {
   r.settledCtx = r.settledCache.getContext('2d');
   if (!r.settledCtx) return;
   r.settledCtx.save();
+  r.settledCtx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in r.settledCtx) {
+    try {
+      r.settledCtx.imageSmoothingQuality = 'high';
+    } catch {
+      // ignore read-only property
+    }
+  }
   r.settledCtx.scale(dpr, dpr);
   r.settledCtx.clearRect(0, 0, gridW, gridH);
   for (let i = 0; i < W * H; i++) {
@@ -195,7 +203,7 @@ export function ensureFusedCache(r, level) {
   const step = cellSize + gap;
   const subSize = step * 0.5;
   const dpr = r.vp.dpr * r.scale;
-  const key = `${level.def.levelId}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(2)}`;
+  const key = `${level.def.levelId}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
   if (r.fusedCache && r.fusedCacheKey === key) return pad;
   r.fusedCacheKey = key;
 
@@ -209,6 +217,14 @@ export function ensureFusedCache(r, level) {
   if (!fctx) return pad;
 
   fctx.save();
+  fctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in fctx) {
+    try {
+      fctx.imageSmoothingQuality = 'high';
+    } catch {
+      // ignore read-only property
+    }
+  }
   fctx.scale(dpr, dpr);
   fctx.clearRect(0, 0, totalW, totalH);
 

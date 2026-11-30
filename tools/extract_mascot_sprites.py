@@ -13,11 +13,13 @@ Also generates:
 from collections import deque
 import math
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW_SHEET_A = os.path.join(ROOT, 'design', 'ui-assets', 'ai-raw', 'ai_skin_mascots_sheet.jpg')
 RAW_SHEET_B = os.path.join(ROOT, 'design', 'ui-assets', 'ai-raw', 'ai_skin_mascots_sheet_b.jpg')
+RAW_SHEET_C = os.path.join(ROOT, 'design', 'ui-assets', 'ai-raw', 'ai_skin_mascots_sheet_c.jpg')
+RAW_SHEET_D = os.path.join(ROOT, 'design', 'ui-assets', 'ai-raw', 'ai_skin_mascots_sheet_d.jpg')
 SCREENS_DIR = os.path.join(ROOT, 'design', 'ui-screens')
 SPRITES_DIR = os.path.join(ROOT, 'design', 'ui-assets', 'ai-sprites')
 UI_ASSETS_DIR = os.path.join(ROOT, 'design', 'ui-assets')
@@ -159,172 +161,254 @@ def slice_sheet_rows(raw_path: str):
     return per_skin
 
 
-def extract_all_mascots_24():
+def find_main_body_anchor(rgba: Image.Image):
     """
-    Extract all 24 dynamic mascot frames (8 per animal: 4 poses x 2 frames) using ONE shared
-    uniform scale per animal across BOTH Sheet A and Sheet B so alternating f0 <-> f1 stays
-    rock-solid with identical head/body size and bottom baseline!
+    Find the largest connected opaque component (the animal's own body, ignoring floating
+    hearts, sparkles, sleep bubbles, or water droplets) and return its lower-body X centroid
+    and bottom-most Y baseline so all 4 animation frames align with zero drift.
     """
-    sheet_a = slice_sheet_rows(RAW_SHEET_A)
-    sheet_b = slice_sheet_rows(RAW_SHEET_B)
+    w, h = rgba.size
+    px = rgba.load()
+    seen = [[False] * w for _ in range(h)]
+    best = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] > 40 and not seen[y][x]:
+                comp = []
+                q = deque([(x, y)])
+                seen[y][x] = True
+                while q:
+                    cx, cy = q.popleft()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny][nx] and px[nx, ny][3] > 40:
+                            seen[ny][nx] = True
+                            q.append((nx, ny))
+                if len(comp) > len(best):
+                    best = comp
+    if not best:
+        return w / 2.0, h
+    ys = [p[1] for p in best]
+    min_y, max_y = min(ys), max(ys)
+    lower_cut = min_y + (max_y - min_y) * 0.45
+    sum_x = 0.0
+    cnt = 0
+    for bx, by in best:
+        if by >= lower_cut:
+            sum_x += bx
+            cnt += 1
+    body_cx = (sum_x / cnt) if cnt > 0 else (sum(p[0] for p in best) / len(best))
+    return body_cx, max_y + 1
 
-    OUT_SIZE = 160
-    INNER_MAX = 148
-    BASELINE_Y = 154
 
-    # Also build the 3x8 reference contact sheet on midnight blue (#2c325e)
-    ref_sheet = Image.new('RGBA', (160 * 8 + 90, 160 * 3 + 40), (44, 50, 94, 255))
+def extract_all_mascots_48():
+    """
+    Extract all 48 dynamic mascot frames (16 per animal: 4 poses x 4 cel frames from Sheets A/B/C/D)
+    at crisp 128x128 using ONE shared uniform scale per animal across all 4 sheets and main-body
+    centroid/baseline alignment so 4-frame loops play smoothly with zero size jump or drift.
+    """
+    sheets = [
+        slice_sheet_rows(RAW_SHEET_A),
+        slice_sheet_rows(RAW_SHEET_B),
+        slice_sheet_rows(RAW_SHEET_C),
+        slice_sheet_rows(RAW_SHEET_D),
+    ]
+
+    OUT_SIZE = 128
+    INNER_MAX = 120
+    BASELINE_Y = 124
+
+    # Build 3x16 reference contact sheet on midnight blue (#2c325e)
+    ref_sheet = Image.new('RGBA', (OUT_SIZE * 16 + 170, OUT_SIZE * 3 + 40), (44, 50, 94, 255))
 
     for r_idx, (skin_id, poses) in enumerate(ROWS):
         max_w = 1
         max_h = 1
         for pose in poses:
-            for src_map in (sheet_a, sheet_b):
+            for src_map in sheets:
                 tw, th = src_map[skin_id][pose].size
                 max_w = max(max_w, tw)
                 max_h = max(max_h, th)
 
-        # ONE uniform scale across all 8 frames of this animal!
+        # ONE uniform scale across all 16 frames of this animal!
         scale = min(INNER_MAX / max_w, INNER_MAX / max_h)
 
         col_cursor = 0
         for pose in poses:
-            for f_idx, src_map in enumerate((sheet_a, sheet_b)):
+            for f_idx, src_map in enumerate(sheets):
                 trimmed = src_map[skin_id][pose]
                 tw, th = trimmed.size
                 nw = max(1, int(round(tw * scale)))
                 nh = max(1, int(round(th * scale)))
                 resized = trimmed.resize((nw, nh), Image.Resampling.LANCZOS)
 
-                # Center horizontally on lower-body mass centroid (bottom 55%) so floating hearts/stars/bubbles never shift body
-                rpx = resized.load()
-                sum_x = 0.0
-                sum_a = 0.0
-                y_start = int(nh * 0.45)
-                for y in range(y_start, nh):
-                    for x in range(nw):
-                        a = rpx[x, y][3]
-                        if a > 40:
-                            sum_x += x * a
-                            sum_a += a
-                body_cx = (sum_x / sum_a) if sum_a > 0 else (nw / 2.0)
+                body_cx, body_bot = find_main_body_anchor(resized)
 
                 canvas = Image.new('RGBA', (OUT_SIZE, OUT_SIZE), (0, 0, 0, 0))
                 dx = int(round(OUT_SIZE / 2.0 - body_cx))
-                dx = max(2, min(OUT_SIZE - nw - 2, dx))
-                dy = max(2, BASELINE_Y - nh)
+                dx = max(1, min(OUT_SIZE - nw - 1, dx))
+                dy = int(round(BASELINE_Y - body_bot))
+                dy = max(1, min(OUT_SIZE - nh - 1, dy))
                 canvas.alpha_composite(resized, (dx, dy))
 
-                # Save numbered frame (_0 / _1) and also keep alias without suffix for f0 backward compat
                 out_name = f'mascot_{skin_id}_{pose}_{f_idx}.png'
                 canvas.save(os.path.join(SPRITES_DIR, out_name), 'PNG', optimize=True)
-                if f_idx == 0:
-                    canvas.save(os.path.join(SPRITES_DIR, f'mascot_{skin_id}_{pose}.png'), 'PNG', optimize=True)
 
-                ref_sheet.alpha_composite(canvas, (10 + col_cursor * 170, 10 + r_idx * 170))
+                ref_sheet.alpha_composite(canvas, (10 + col_cursor * (OUT_SIZE + 10), 10 + r_idx * (OUT_SIZE + 10)))
                 col_cursor += 1
                 print(f'  Extracted {out_name}: {tw}x{th} -> {nw}x{nh} @ ({dx},{dy})')
 
-    ref_sheet.save(os.path.join(UI_ASSETS_DIR, 'mascots_24frames_sheet.png'), 'PNG', optimize=True)
-    print('  Saved design/ui-assets/mascots_24frames_sheet.png (3x8 = 24 frames)')
+    ref_sheet.save(os.path.join(UI_ASSETS_DIR, 'mascots_48frames_sheet.png'), 'PNG', optimize=True)
+    print('  Saved design/ui-assets/mascots_48frames_sheet.png (3x16 = 48 frames)')
 
 
 def build_clean_roof_warm_wood():
     """
     Extract the humble classic terracotta-red & cream scalloped atelier awning + slim warm-wood
     headboard cleanly from design/ui-screens/skin_00_warm_wood.jpg into skin_roof_warm_wood.png (680x162).
+    Uses a pure awning-fabric mask + smoothed 2D Euclidean distance field for the scalloped skirt
+    so zero dark cast-shadow hairs or bluish night-sky fringes survive beneath the scallops.
     """
     src = Image.open(os.path.join(SCREENS_DIR, 'skin_00_warm_wood.jpg')).convert('RGBA')
-    # Crop generous awning band y=48..236 across full width 896
     crop = src.crop((0, 48, src.size[0], 236))
     w, h = crop.size
-    px = crop.load()
+    src_px = crop.load()
 
-    # 1) Flood-fill midnight-blue village sky from top/left/right borders (blue-dominant dark tones)
+    # 1) Flood-fill midnight-blue village sky from top/left/right borders
     def is_night_sky(r, g, b):
-        # Midnight village sky & window glow near outer margins (B >= R + 12 or dark blue-purple)
-        return (b >= r + 14 and r < 110) or (b >= 78 and r < 72 and g < 72)
+        return (b >= r + 10 and r < 118) or (b >= 70 and r < 74 and g < 74)
 
-    visited = [[False] * w for _ in range(h)]
+    sky_bg = [[False] * w for _ in range(h)]
     q = deque()
     for x in range(w):
-        r, g, b, _ = px[x, 0]
+        r, g, b, _ = src_px[x, 0]
         if is_night_sky(r, g, b):
-            visited[0][x] = True
+            sky_bg[0][x] = True
             q.append((x, 0))
     for y in range(h):
         for x in (0, w - 1):
-            r, g, b, _ = px[x, y]
-            if is_night_sky(r, g, b) and not visited[y][x]:
-                visited[y][x] = True
+            r, g, b, _ = src_px[x, y]
+            if is_night_sky(r, g, b) and not sky_bg[y][x]:
+                sky_bg[y][x] = True
                 q.append((x, y))
-
     while q:
         cx, cy = q.popleft()
         for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-            if 0 <= nx < w and 0 <= ny < h and not visited[ny][nx]:
-                r, g, b, _ = px[nx, ny]
+            if 0 <= nx < w and 0 <= ny < h and not sky_bg[ny][nx]:
+                r, g, b, _ = src_px[nx, ny]
                 if is_night_sky(r, g, b):
-                    visited[ny][nx] = True
+                    sky_bg[ny][nx] = True
                     q.append((nx, ny))
 
-    for y in range(h):
-        for x in range(w):
-            if visited[y][x]:
-                px[x, y] = (0, 0, 0, 0)
+    # 2) Build exact pure awning-fabric mask in the skirt region (y >= 112):
+    #    excludes dark cast-shadow triangles between scallop cusps AND night sky.
+    def is_awning_fabric(r, g, b):
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        # Cream stripe
+        if lum >= 148 and r >= 164 and g >= 128:
+            return True
+        # Terracotta stripe
+        if r >= 126 and (r - g) >= 40 and (r - b) >= 62 and lum >= 68:
+            return True
+        return False
 
-    # 2) Cleanly trim board frame below the scalloped bottom dark-brown outline!
-    # In crop coordinates (offset y0=48):
-    #   - Scallop skirt runs roughly y = 120..178
-    #   - Dark-brown scallop outline sits around y = 160..179 (R < 105, G < 52, B < 38)
-    #   - Directly underneath the outline is lighter medium-brown board wood (R > 108, G > 55) or sky at outer sides.
-    # For each column x, scan UPWARD from bottom y=187 to find the dark-brown scallop outline ridge (y in [150..182])!
-    # First detect raw dark outline y per column inside awning x-span:
-    outline_y = [None] * w
-    for x in range(w):
-        # Find bottom-most non-sky pixel in upper awning body (y <= 155) to verify column is inside awning
-        has_awning = any(px[x, yy][3] > 0 for yy in range(60, 150))
-        if not has_awning:
-            for yy in range(h):
-                px[x, yy] = (0, 0, 0, 0)
-            continue
-        # Scan down from y=148..184 to find the dark brown scallop rim (luminance minimum!)
-        best_y = None
-        best_lum = 999.0
-        for yy in range(148, min(h, 184)):
-            r, g, b, a = px[x, yy]
-            if a == 0:
+    fabric_raw = [[False] * w for _ in range(h)]
+    for y in range(112, h):
+        for x in range(w):
+            if sky_bg[y][x]:
                 continue
-            lum = 0.299 * r + 0.587 * g + 0.114 * b
-            if lum < best_lum:
-                best_lum = lum
-                best_y = yy
-        if best_y is not None and best_lum < 78:
-            outline_y[x] = best_y + 1  # clean bottom contour of dark outline (no board shadow nib)
+            r, g, b, _ = src_px[x, y]
+            if is_awning_fabric(r, g, b):
+                fabric_raw[y][x] = True
 
-    # Interpolate any small gaps in outline_y cleanly
-    valid_xs = [x for x in range(w) if outline_y[x] is not None]
-    if valid_xs:
-        x_min, x_max = valid_xs[0], valid_xs[-1]
+    # Keep ONLY the single connected awning-fabric body rooted across the upper skirt (y=114..124),
+    # guaranteeing zero board-wood pixels underneath scallops can ever leak into the mask.
+    fabric = [[False] * w for _ in range(h)]
+    fq = deque()
+    for y in range(114, 125):
         for x in range(w):
-            if x < x_min or x > x_max:
-                for yy in range(h):
-                    px[x, yy] = (0, 0, 0, 0)
+            if fabric_raw[y][x] and not fabric[y][x]:
+                fabric[y][x] = True
+                fq.append((x, y))
+    while fq:
+        cx, cy = fq.popleft()
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w and 112 <= ny < h and fabric_raw[ny][nx] and not fabric[ny][nx]:
+                fabric[ny][nx] = True
+                fq.append((nx, ny))
+
+    # Fill isolated 1px interior specks inside fabric without bridging across scallop cusps
+    fabric_clean = [row[:] for row in fabric]
+    for y in range(113, h - 1):
+        for x in range(1, w - 1):
+            if not fabric[y][x]:
+                nbrs = (
+                    fabric[y - 1][x]
+                    + fabric[y + 1][x]
+                    + fabric[y][x - 1]
+                    + fabric[y][x + 1]
+                )
+                if nbrs >= 3:
+                    fabric_clean[y][x] = True
+    fabric = fabric_clean
+
+    # 3) Compute exact 2D Euclidean distance field from fabric in skirt (y=116..h-1)
+    #    within search radius 6px, then gently smooth with a 5-tap binomial kernel for
+    #    sub-pixel silk-smooth scallop outlines.
+    y_start = 116
+    rad = 6
+    offsets = []
+    for dy in range(-rad, rad + 1):
+        for dx in range(-rad, rad + 1):
+            d2 = dx * dx + dy * dy
+            if d2 <= rad * rad:
+                offsets.append((dx, dy, math.sqrt(d2)))
+    offsets.sort(key=lambda item: item[2])
+
+    dist_field = [[float(rad + 1)] * w for _ in range(h)]
+    for y in range(y_start, h):
+        for x in range(w):
+            if fabric[y][x]:
+                dist_field[y][x] = 0.0
                 continue
-            if outline_y[x] is None:
-                left = max((vx for vx in valid_xs if vx < x), default=x_min)
-                right = min((vx for vx in valid_xs if vx > x), default=x_max)
-                outline_y[x] = int(round((outline_y[left] + outline_y[right]) / 2))
-            cut_y = outline_y[x]
-            for yy in range(cut_y + 1, h):
-                px[x, yy] = (0, 0, 0, 0)
+            best = float(rad + 1)
+            for dx, dy, d in offsets:
+                nx = x + dx
+                ny = y + dy
+                if 0 <= nx < w and 112 <= ny < h and fabric[ny][nx]:
+                    best = d
+                    break
+            dist_field[y][x] = best
 
-    # Keep ONLY the largest connected opaque component (removes distant village window & stray stars)
-    comp_seen = [[False] * w for _ in range(h)]
-    best_comp = []
-    for y in range(h):
+    # Separable 5-tap Gaussian-like smoothing on distance field (radius ~1px)
+    tmp_dist = [row[:] for row in dist_field]
+    for y in range(y_start, h):
+        row = dist_field[y]
+        out_row = tmp_dist[y]
+        for x in range(2, w - 2):
+            out_row[x] = (row[x - 2] + 4.0 * row[x - 1] + 6.0 * row[x] + 4.0 * row[x + 1] + row[x + 2]) / 16.0
+    smooth_dist = [row[:] for row in tmp_dist]
+    for y in range(y_start + 2, h - 2):
         for x in range(w):
-            if px[x, y][3] > 0 and not comp_seen[y][x]:
+            smooth_dist[y][x] = (
+                tmp_dist[y - 2][x]
+                + 4.0 * tmp_dist[y - 1][x]
+                + 6.0 * tmp_dist[y][x]
+                + 4.0 * tmp_dist[y + 1][x]
+                + tmp_dist[y + 2][x]
+            ) / 16.0
+
+    # 4) Compose clean RGBA output
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    opx = out.load()
+
+    # Keep only the largest non-sky component in upper body (y < 126)
+    upper_keep = [[False] * w for _ in range(126)]
+    comp_seen = [[False] * w for _ in range(126)]
+    best_upper = []
+    for y in range(126):
+        for x in range(w):
+            if not sky_bg[y][x] and not comp_seen[y][x]:
                 comp = []
                 cq = deque([(x, y)])
                 comp_seen[y][x] = True
@@ -332,36 +416,81 @@ def build_clean_roof_warm_wood():
                     cx, cy = cq.popleft()
                     comp.append((cx, cy))
                     for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-                        if 0 <= nx < w and 0 <= ny < h and not comp_seen[ny][nx] and px[nx, ny][3] > 0:
+                        if 0 <= nx < w and 0 <= ny < 126 and not comp_seen[ny][nx] and not sky_bg[ny][nx]:
                             comp_seen[ny][nx] = True
                             cq.append((nx, ny))
-                if len(comp) > len(best_comp):
-                    best_comp = comp
-    keep_mask = set(best_comp)
-    for y in range(h):
+                if len(comp) > len(best_upper):
+                    best_upper = comp
+    for x, y in best_upper:
+        upper_keep[y][x] = True
+
+    ink_r, ink_g, ink_b = 76, 34, 22
+
+    # 4a) Upper headboard + awning slope (y < 122) with de-fringed warm brown edge
+    for y in range(122):
         for x in range(w):
-            if px[x, y][3] > 0 and (x, y) not in keep_mask:
-                px[x, y] = (0, 0, 0, 0)
+            if not upper_keep[y][x]:
+                continue
+            r, g, b, _ = src_px[x, y]
+            touches_sky = any(
+                0 <= nx < w and 0 <= ny < 126 and not upper_keep[ny][nx]
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+            )
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            # Strip purplish-blue sky fringe or pale star-glow specks along outer top/side rim
+            if touches_sky and (b >= r - 8 or (b > g + 2 and r < 118) or lum > 95):
+                continue
+            opx[x, y] = (r, g, b, 255)
 
-    # Anti-alias outer sky fringe along top & slanted left/right edges
-    for _pass in range(2):
-        updates = []
-        for y in range(h):
-            for x in range(w):
-                r, g, b, a = px[x, y]
-                if a == 0:
-                    continue
-                touches_bg = any(
-                    0 <= nx < w and 0 <= ny < h and px[nx, ny][3] == 0
-                    for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
-                )
-                if touches_bg and b > r + 4 and r < 105:
-                    updates.append((x, y, (0, 0, 0, 0)))
-        for x, y, col in updates:
-            px[x, y] = col
+    # 4b) Lower scalloped skirt (y >= 122): exact uniform smooth storybook ink contour + AA
+    stroke_solid = 3.5
+    stroke_end = 4.7
+    for y in range(122, h):
+        for x in range(w):
+            d = smooth_dist[y][x]
+            if d >= stroke_end:
+                continue
+            r, g, b, _ = src_px[x, y]
+            if fabric[y][x] and d <= 0.15:
+                opx[x, y] = (r, g, b, 255)
+                continue
+            if d <= stroke_solid:
+                alpha = 255
+            else:
+                alpha = max(0, min(255, int(round(255.0 * (stroke_end - d) / (stroke_end - stroke_solid)))))
+            if alpha == 0:
+                continue
+            if d <= 1.5 and b <= g + 6:
+                blend = max(0.0, min(1.0, d / 1.5))
+                rr = int(round(r * (1.0 - blend * 0.45) + ink_r * (blend * 0.45)))
+                gg = int(round(g * (1.0 - blend * 0.45) + ink_g * (blend * 0.45)))
+                bb = int(round(b * (1.0 - blend * 0.45) + ink_b * (blend * 0.45)))
+                opx[x, y] = (rr, gg, bb, alpha)
+            else:
+                opx[x, y] = (ink_r, ink_g, ink_b, alpha)
 
-    bbox = crop.getbbox()
-    trimmed = crop.crop(bbox)
+    # 4c) Gentle 1-pass anti-alias feather on outer upper silhouette AFTER lower skirt is filled
+    #     (avoids any notch at y=121..122 and ensures clean warm ink on the top headboard rim)
+    upper_aa = []
+    for y in range(1, 122):
+        for x in range(1, w - 1):
+            r, g, b, a = opx[x, y]
+            if a == 0:
+                continue
+            empty_nbrs = sum(
+                1 for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                if opx[nx, ny][3] == 0
+            )
+            if empty_nbrs > 0:
+                # Guarantee clean warm dark-brown ink along the very outermost 1px top/side edge
+                r, g, b = ink_r, ink_g, ink_b
+                alpha = 200 if empty_nbrs == 1 else (130 if empty_nbrs == 2 else 64)
+                upper_aa.append((x, y, (r, g, b, alpha)))
+    for x, y, col in upper_aa:
+        opx[x, y] = col
+
+    bbox = out.getbbox()
+    trimmed = out.crop(bbox)
     tw, th = trimmed.size
     out_w = 680
     out_h = max(1, int(round(th * (out_w / tw))))
@@ -644,8 +773,8 @@ def build_4in1_design_sheet():
 
 
 if __name__ == '__main__':
-    print('Extracting all 24 dynamic mascot keyframes (3 skins x 4 poses x 2 frames)...')
-    extract_all_mascots_24()
+    print('Extracting all 48 dynamic mascot keyframes (3 skins x 4 poses x 4 frames)...')
+    extract_all_mascots_48()
     print('Generating 4 clean awning roofs (default warm_wood + 3 themed roofs)...')
     build_clean_roof_warm_wood()
     build_clean_roof_sakura_cat()

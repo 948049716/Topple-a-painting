@@ -1,5 +1,6 @@
 // @ts-check
-import { COLLAGE_MILESTONE_STEP } from '../../core/constants.js';
+import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
+import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
 import { drawMiniArt, drawModalBackdrop, drawRichText, drawWoodBtn } from '../ui-widgets.js';
@@ -202,7 +203,7 @@ export function renderCollageExportCanvas(r) {
   const ctx = c.getContext('2d');
   if (!ctx) return c;
   r.atlas.drawBgCover(ctx, W, H);
-  r.atlas.drawNineSlice(ctx, 'frame_modal_wood', 30, 48, W - 60, H - 96, 0.72);
+  drawBoardFrame(ctx, getSkinById('warm_wood'), 30, 48, W - 60, H - 96, 0.72, '#faf0dc');
   r.atlas.drawSprite(ctx, 'awning_strip_red_cream', 54, 34, W - 108, 66);
   ctx.fillStyle = '#4a2b17';
   ctx.font = fontSpec(34, '900');

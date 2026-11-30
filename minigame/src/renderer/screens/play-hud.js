@@ -1,5 +1,6 @@
 // @ts-check
-import { FeatureFlags } from '../../core/constants.js';
+import { FeatureFlags, getSkinById } from '../../core/constants.js';
+import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
 import {
@@ -204,16 +205,7 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     barY = Math.max(cardY + cardH + 10, footerTop - botMargin - bh);
 
     // Carved wooden parchment container
-    if (!r.atlas.drawNineSlice(ctx, 'frame_modal_wood', cardX, cardY, cardW, cardH, 0.28)) {
-      ctx.save();
-      ctx.fillStyle = '#8b512c';
-      roundRectPath(ctx, cardX, cardY, cardW, cardH, 14);
-      ctx.fill();
-      ctx.fillStyle = '#faf0dc';
-      roundRectPath(ctx, cardX + 6, cardY + 6, cardW - 12, cardH - 12, 9);
-      ctx.fill();
-      ctx.restore();
-    }
+    drawBoardFrame(ctx, getSkinById('warm_wood'), cardX, cardY, cardW, cardH, 0.28, '#faf0dc');
 
     const innerX = cardX + 14;
     const innerW = cardW - 28;
@@ -381,14 +373,7 @@ export function drawWinPanel(r, ctx, snap, _skin) {
   const allCleared = r.engine.save.countCleared() >= totalLevels;
   const perfectTag = !snap.usedHelpInRun ? ' · ★ 完美金框' : '';
 
-  if (!r.atlas.drawNineSlice(ctx, 'frame_modal_wood', x, y, w, h, 0.34)) {
-    ctx.fillStyle = '#8b512c';
-    roundRectPath(ctx, x, y, w, h, 16);
-    ctx.fill();
-    ctx.fillStyle = '#fcf2df';
-    roundRectPath(ctx, x + 7, y + 7, w - 14, h - 14, 10);
-    ctx.fill();
-  }
+  drawBoardFrame(ctx, getSkinById('warm_wood'), x, y, w, h, 0.34, '#faf0dc');
 
   // Small share circle button in top-right of win panel
   drawWoodCircleBtn(r, ctx, x + w - 26, y + 28, 14, 'btn_circle_share', 'share_win');
@@ -463,14 +448,7 @@ export function drawFailPanel(r, ctx, snap, _skin) {
   const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
   const canExtra = r.engine.canOfferExtraPush();
 
-  if (!r.atlas.drawNineSlice(ctx, 'frame_modal_wood', x, y, w, h, 0.34)) {
-    ctx.fillStyle = '#8b512c';
-    roundRectPath(ctx, x, y, w, h, 16);
-    ctx.fill();
-    ctx.fillStyle = '#fcf2df';
-    roundRectPath(ctx, x + 7, y + 7, w - 14, h - 14, 10);
-    ctx.fill();
-  }
+  drawBoardFrame(ctx, getSkinById('warm_wood'), x, y, w, h, 0.34, '#faf0dc');
 
   // "发给好友出主意" — top-right share circle with a tiny caption on its left (pure help, no reward)
   const helpCx = x + w - 26;

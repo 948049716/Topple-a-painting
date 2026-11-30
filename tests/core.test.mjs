@@ -653,11 +653,10 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const prompted = await adapter.promptTextInput({ title: '礼包兑换码', placeholder: '请输入兑换码' });
     assert.equal(prompted, 'TESTCODE');
 
-    // Verify AI domino emblems, gallery gold frame, locked-card padlock, all 4 skin awnings, and all 24 dynamic mascot keyframes (8 per animal, 1:1 aspect)
+    // Verify AI domino emblems, gallery gold frame, locked-card padlock, all 4 skin awnings, and all 48 dynamic mascot keyframes (16 per animal, 1:1 aspect)
     const expectedSprites = [
       'domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left', 'domino_emblem_split',
       'card_level_gold', 'card_level_locked', 'icon_lock_wood',
-      'frame_board_sakura_cat', 'frame_board_starlight_whale', 'frame_board_bamboo_panda',
       'skin_awning_warm_wood', 'skin_awning_sakura_cat', 'skin_awning_starlight_whale', 'skin_awning_bamboo_panda',
       'domino_sakura_normal', 'domino_sakura_split',
       'domino_whale_normal', 'domino_whale_split',
@@ -666,7 +665,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     ];
     for (const sk of ['sakura_cat', 'starlight_whale', 'bamboo_panda']) {
       for (const pose of ['idle', 'watch', 'combo', 'pet']) {
-        for (const fIdx of [0, 1]) {
+        for (const fIdx of [0, 1, 2, 3]) {
           expectedSprites.push(`mascot_${sk}_${pose}_${fIdx}`);
         }
       }
@@ -1134,6 +1133,202 @@ test('OpenDataContext friend leaderboard: main domain sizes sharedCanvas & openD
     globalThis.requestAnimationFrame = prevRaf;
   }
 });
+
+test('PC/HiDPI DPR resolution & onWindowResize payload prevent blurry desktop canvas', async () => {
+  const { resolveOptimalDpr, WxMiniGameAdapter } = await import('../minigame/src/platform/wx-adapter.js');
+
+  // Windows / Mac / DevTools: supersample < 2x by exact 2x integer ratio; keep native 2x..3x
+  assert.equal(resolveOptimalDpr(1, 'windows'), 2);
+  assert.equal(resolveOptimalDpr(1.25, 'windows'), 2.5);
+  assert.equal(resolveOptimalDpr(1.5, 'windows'), 3);
+  assert.equal(resolveOptimalDpr(2, 'windows'), 2);
+  assert.equal(resolveOptimalDpr(2, 'mac'), 2);
+  assert.equal(resolveOptimalDpr(1, 'devtools'), 2);
+  // Mobile: preserve native pixelRatio up to 3x
+  assert.equal(resolveOptimalDpr(3, 'ios'), 3);
+  assert.equal(resolveOptimalDpr(2, 'ios'), 2);
+  assert.equal(resolveOptimalDpr(1.5, 'android'), 1.5);
+  assert.equal(resolveOptimalDpr(4, 'android'), 3);
+  // Inferred initial canvas ratio catches under-reported pixelRatio
+  assert.equal(resolveOptimalDpr(1, 'ios', 2), 2);
+
+  // Verify WxMiniGameAdapter reads wx.getDeviceInfo().platform & forwards onWindowResize payload
+  const prevWx = globalThis.wx;
+  /** @type {((res?: any) => void) | null} */
+  let resizeHandler = null;
+  try {
+    globalThis.wx = /** @type {any} */ ({
+      createCanvas: () => ({ width: 486, height: 845, getContext: () => ({ fillStyle: '', fillRect() {} }) }),
+      getWindowInfo: () => ({ windowWidth: 486, windowHeight: 845, pixelRatio: 1 }),
+      getDeviceInfo: () => ({ platform: 'windows' }),
+      onWindowResize: cb => { resizeHandler = cb; },
+      showShareMenu() {}, onShareAppMessage() {}, onShareTimeline() {}
+    });
+    const adapter = new WxMiniGameAdapter();
+    const m0 = adapter.getViewportMetrics();
+    assert.equal(m0.width, 486);
+    assert.equal(m0.height, 845);
+    assert.equal(m0.dpr, 2, 'Windows PC with pixelRatio=1 must upgrade to crisp 2x backing resolution');
+
+    /** @type {any} */
+    let resizedMetrics = null;
+    adapter.onResize(m => { resizedMetrics = m; });
+    assert.ok(resizeHandler, 'onResize must register wx.onWindowResize');
+    resizeHandler({ size: { windowWidth: 520, windowHeight: 900 } });
+    assert.equal(resizedMetrics.width, 520);
+    assert.equal(resizedMetrics.height, 900);
+    assert.equal(resizedMetrics.dpr, 2);
+  } finally {
+    globalThis.wx = prevWx;
+  }
+});
+
+test('iOS fractional scale: drawNineSlice snaps joins to exact physical pixels & drawBoardFrame draws all 4 skins seamlessly', async () => {
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+  const { drawBoardFrame } = await import('../minigame/src/renderer/board-decor.js');
+  const { SKINS } = await import('../minigame/src/core/constants.js');
+
+  // 1) Verify UIAtlas.drawNineSlice snaps every tile boundary to exact integer physical pixels at iOS scale 3.275
+  const atlas = new UIAtlas(/** @type {any} */ ({}));
+  atlas.sheetImage = /** @type {any} */ ({ width: 1600, height: 2904 });
+  atlas.frames = {
+    banner_wood_bar: { x: 10, y: 20, w: 300, h: 100, nineSlice: [32, 32, 32, 32] }
+  };
+  atlas.loaded = true;
+
+  const sc = 3.275; // iPhone 393px * 3x DPR / 360 logicalW
+  /** @type {Array<{ dx: number; dy: number; dw: number; dh: number }>} */
+  const calls = [];
+  const mockCtx = /** @type {any} */ ({
+    getTransform: () => ({ a: sc, b: 0, c: 0, d: sc, e: 0, f: 0 }),
+    drawImage(_img, _sx, _sy, _sw, _sh, dx, dy, dw, dh) {
+      calls.push({ dx, dy, dw, dh });
+    }
+  });
+  assert.equal(atlas.drawNineSlice(mockCtx, 'banner_wood_bar', 12, 106, 336, 46, 0.36), true);
+  assert.equal(calls.length, 9);
+  for (const c of calls) {
+    for (const edge of [c.dx, c.dx + c.dw, c.dy, c.dy + c.dh]) {
+      const phys = edge * sc;
+      assert.ok(
+        Math.abs(phys - Math.round(phys)) < 1e-6,
+        `9-slice boundary ${edge} must land on integer physical pixel (got ${phys})`
+      );
+    }
+  }
+
+  // 2) Verify drawBoardFrame renders all 4 skins + modal override smoothly without 9-slice drawImage calls
+  for (const skin of SKINS) {
+    let fills = 0;
+    let strokes = 0;
+    let images = 0;
+    const vctx = /** @type {any} */ ({
+      fillStyle: '', strokeStyle: '', lineWidth: 1,
+      save() {}, restore() {}, beginPath() {}, closePath() {},
+      moveTo() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+      createLinearGradient: () => ({ addColorStop() {} }),
+      fill() { fills++; },
+      stroke() { strokes++; },
+      drawImage() { images++; }
+    });
+    drawBoardFrame(vctx, skin, 12, 104, 348, 360, 0.36);
+    assert.ok(fills >= 4, `${skin.id} board frame should render continuous filled layers`);
+    assert.ok(strokes >= 3, `${skin.id} board frame should render crisp vector strokes`);
+    assert.equal(images, 0, `${skin.id} board frame must not rely on 9-slice raster tiles`);
+  }
+});
+
+test('Mascot 4-frame animation & 2nd-order spring physics: organic timing, crossfade, drag anticipation, undo/hint & 3-tap streak', async () => {
+  const { selectMascotFrame, drawLiveMascot, triggerMascotPet, onMascotHint, onMascotUndo } = await import(
+    '../minigame/src/renderer/mascot-controller.js'
+  );
+  const { getSkinById } = await import('../minigame/src/core/constants.js');
+
+  // 1) Every animal & pose cycles smoothly through all 4 frames [0, 1, 2, 3]
+  for (const skinId of ['sakura_cat', 'starlight_whale', 'bamboo_panda']) {
+    for (const pose of /** @type {const} */ (['idle', 'watch', 'combo', 'pet'])) {
+      const seen = new Set();
+      for (let t = 0; t < 4000; t += 40) {
+        seen.add(selectMascotFrame(skinId, pose, t));
+      }
+      assert.deepEqual([...seen].sort(), [0, 1, 2, 3], `${skinId}.${pose} must traverse all 4 animation frames`);
+    }
+  }
+
+  // 2) Verify 2nd-order hop gravity + landing squash + crossfade + drag anticipation + 3-tap super-delight
+  const { engine } = makeEngine();
+  engine.save.data.unlockedSkins = ['warm_wood', 'sakura_cat', 'starlight_whale', 'bamboo_panda'];
+  engine.equipSkin('sakura_cat');
+  const skin = getSkinById('sakura_cat');
+  const snap = engine.getSnapshot();
+
+  /** @type {string[]} */
+  const drawnSprites = [];
+  const fakeRenderer = /** @type {any} */ ({
+    engine,
+    getSkin: () => skin,
+    logicalH: 760,
+    overlay: 'none',
+    hitBoxes: [],
+    dragVisual: null,
+    board: { frameX: 6, frameY: 160, frameW: 348, frameH: 360 },
+    atlas: {
+      has: () => true,
+      drawSprite(_ctx, name) { drawnSprites.push(name); return true; }
+    },
+    mascot: {
+      pose: 'idle', poseUntilMs: 0, poseEnteredMs: 0,
+      springStartMs: -9999, springStrength: 0,
+      lookTargetX: 0, lookCurrentX: 0,
+      petCount: 0, petStreak: 0, lastPetMs: -9999, lastComboChimeMs: -9999,
+      scaleOffY: 0, scaleVelY: 0, hopY: 0, hopVelY: 0,
+      skewX: 0, skewVelX: 0, rotOff: 0, rotVel: 0,
+      prevSp: null, currSp: null, fadeT: 1, fadeDur: 0.08,
+      lastFrameIdx: -1, lastSkinId: '', fx: []
+    }
+  });
+  const ctx = /** @type {any} */ ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, transform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() {}
+  });
+
+  // Drag preview activates watch anticipation & leans toward aimed column
+  fakeRenderer.dragVisual = { cellIndex: snap.level.W - 1, dir: '>' };
+  drawLiveMascot(fakeRenderer, ctx, skin, snap, 100, 0.016);
+  assert.equal(fakeRenderer.mascot.pose, 'watch');
+  assert.ok(fakeRenderer.mascot.lookTargetX > 0.8);
+  fakeRenderer.dragVisual = null;
+
+  // Undo & Hint micro-reactions
+  onMascotUndo(fakeRenderer, 200);
+  assert.ok(Math.abs(fakeRenderer.mascot.rotVel) > 0.5);
+  onMascotHint(fakeRenderer, 0, 260);
+  assert.ok(fakeRenderer.mascot.lookTargetX <= -0.9);
+  assert.ok(fakeRenderer.mascot.hopVelY < 0);
+
+  // 3 rapid pets trigger super-delight combo jump & gravity landing cushion
+  triggerMascotPet(fakeRenderer, 300);
+  assert.equal(fakeRenderer.mascot.pose, 'pet');
+  triggerMascotPet(fakeRenderer, 450);
+  triggerMascotPet(fakeRenderer, 600);
+  assert.equal(fakeRenderer.mascot.pose, 'combo', '3 rapid pets should trigger joyful combo super-hop');
+  assert.ok(fakeRenderer.mascot.hopVelY < -140);
+
+  let sawAirborne = false;
+  let sawCrossfade = false;
+  for (let step = 1; step <= 45; step++) {
+    const prevCount = drawnSprites.length;
+    drawLiveMascot(fakeRenderer, ctx, skin, snap, 600 + step * 16, 0.016);
+    if (fakeRenderer.mascot.hopY < -2) sawAirborne = true;
+    if (drawnSprites.length - prevCount >= 2) sawCrossfade = true;
+  }
+  assert.equal(sawAirborne, true, '2nd-order hop physics should lift mascot cleanly off the awning');
+  assert.equal(sawCrossfade, true, 'Pose/cel changes should smoothly crossfade prevSp -> currSp');
+  assert.ok(Number.isFinite(fakeRenderer.mascot.scaleOffY) && Number.isFinite(fakeRenderer.mascot.skewX));
+});
+
+
 
 
 

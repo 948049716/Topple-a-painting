@@ -50,6 +50,7 @@ export class DominoCache {
     this.cellSize = 0;
     this.dpr = 1;
     this.stride = 0;
+    this.slotPhys = 0;
     this.skinId = '';
   }
 
@@ -66,7 +67,7 @@ export class DominoCache {
     const hasArrow = Boolean(atlas && atlas.has('domino_emblem_right'));
     const hasNormal = Boolean(skin.normalEmblem && atlas && atlas.has(skin.normalEmblem));
     const hasSplit = Boolean(atlas && atlas.has(skin.splitEmblem || 'domino_emblem_split'));
-    const cacheKey = `${skin.id}_skinV3_${hasArrow ? 1 : 0}${hasNormal ? 1 : 0}${hasSplit ? 1 : 0}`;
+    const cacheKey = `${skin.id}_skinV4_${hasArrow ? 1 : 0}${hasNormal ? 1 : 0}${hasSplit ? 1 : 0}`;
     if (this.canvas && this.cellSize === cellSize && this.dpr === dpr && this.skinId === cacheKey) {
       return;
     }
@@ -74,22 +75,33 @@ export class DominoCache {
     this.dpr = dpr;
     this.skinId = cacheKey;
     this.stride = cellSize + 10;
+    this.slotPhys = Math.max(1, Math.ceil(this.stride * dpr));
 
     const slots = 6;
-    const physW = Math.ceil(this.stride * slots * dpr);
-    const physH = Math.ceil(this.stride * dpr);
+    const physW = this.slotPhys * slots;
+    const physH = this.slotPhys;
     this.canvas = this.platform.createOffscreenCanvas(physW, physH);
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, this.stride * slots, this.stride);
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) {
+      try {
+        ctx.imageSmoothingQuality = 'high';
+      } catch {
+        // ignore read-only property
+      }
+    }
+    ctx.clearRect(0, 0, physW, physH);
 
     /** @type {('.' | '^' | '>' | 'v' | '<' | '+')[]} */
     const keys = ['.', '^', '>', 'v', '<', '+'];
     for (let idx = 0; idx < keys.length; idx++) {
-      this.bakeSingle(ctx, idx * this.stride, 0, cellSize, keys[idx], skin, atlas);
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, idx * this.slotPhys, 0);
+      this.bakeSingle(ctx, 0, 0, cellSize, keys[idx], skin, atlas);
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -246,9 +258,9 @@ export class DominoCache {
     if (!this.canvas || !tp) return;
     const slot = SLOT_MAP[tp];
     if (slot === undefined) return;
-    const sx = slot * this.stride * this.dpr;
-    const sw = this.stride * this.dpr;
-    const sh = this.stride * this.dpr;
+    const slotPhys = this.slotPhys || Math.max(1, Math.ceil(this.stride * this.dpr));
+    const sx = slot * slotPhys;
+    const drawSz = slotPhys / this.dpr;
     const cx = cellX + this.cellSize / 2 + offsetX;
     const cy = cellY + this.cellSize / 2 + offsetY;
 
@@ -258,8 +270,8 @@ export class DominoCache {
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
     ctx.drawImage(
       /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.canvas)),
-      sx, 0, sw, sh,
-      -this.stride / 2, -this.stride / 2, this.stride, this.stride
+      sx, 0, slotPhys, slotPhys,
+      -this.stride / 2, -this.stride / 2, drawSz, drawSz
     );
     ctx.restore();
   }

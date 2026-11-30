@@ -5,7 +5,19 @@ declare namespace WechatMinigame {
     screenWidth?: number;
     screenHeight?: number;
     pixelRatio: number;
+    platform?: string;
     safeArea?: { top: number; bottom: number; left: number; right: number; width: number; height: number };
+  }
+  interface DeviceInfo {
+    platform?: string;
+    brand?: string;
+    model?: string;
+    system?: string;
+  }
+  interface WindowResizeRes {
+    windowWidth?: number;
+    windowHeight?: number;
+    size?: { windowWidth?: number; windowHeight?: number };
   }
   interface MenuButtonRect {
     left: number;
@@ -152,13 +164,14 @@ declare namespace WechatMinigame {
     createImage?(): HTMLImageElement;
     loadFont?(path: string): string;
     getWindowInfo?(): WindowInfo;
+    getDeviceInfo?(): DeviceInfo;
     getSystemInfoSync(): WindowInfo;
     getMenuButtonBoundingClientRect?(): MenuButtonRect;
     onTouchStart(cb: (e: TouchEvent) => void): void;
     onTouchMove(cb: (e: TouchEvent) => void): void;
     onTouchEnd(cb: (e: TouchEvent) => void): void;
     onTouchCancel(cb: (e: TouchEvent) => void): void;
-    onWindowResize?(cb: () => void): void;
+    onWindowResize?(cb: (res?: WindowResizeRes) => void): void;
     onHide(cb: () => void): void;
     onShow(cb: (res?: ShowResult) => void): void;
     onAudioInterruptionBegin?(cb: () => void): void;

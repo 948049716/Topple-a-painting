@@ -1,7 +1,10 @@
 // @ts-check
-import { ART_PALETTE, GAME_VERSION } from '../core/constants.js';
+import { ART_PALETTE, GAME_VERSION, getSkinById } from '../core/constants.js';
+import { drawBoardFrame, drawFallbackAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
 import { drawOutlinedText, fontSpec } from './ui-atlas.js';
+
+export { drawFallbackAwning };
 
 /** @typedef {import('../../../types/domain.d.ts').CompiledLevel} CompiledLevel */
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
@@ -21,35 +24,6 @@ export function fitSingleLine(ctx, text, maxW) {
     out = out.slice(0, -1);
   }
   return `${out}…`;
-}
-
-/**
- * Procedural fallback awning when spritesheet hasn't loaded yet.
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x
- * @param {number} y
- * @param {number} w
- * @param {number} h
- * @param {number} count
- */
-export function drawFallbackAwning(ctx, x, y, w, h, count) {
-  const sw = w / count;
-  ctx.save();
-  for (let i = 0; i < count; i++) {
-    const sx = x + i * sw;
-    ctx.fillStyle = i % 2 === 0 ? '#c44237' : '#f4dec0';
-    ctx.beginPath();
-    ctx.moveTo(sx, y);
-    ctx.lineTo(sx + sw, y);
-    ctx.lineTo(sx + sw, y + h - sw * 0.4);
-    ctx.arc(sx + sw / 2, y + h - sw * 0.4, sw / 2, 0, Math.PI);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#472414';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 /**
@@ -398,19 +372,11 @@ export function drawModalBackdrop(r, ctx, title, subtitle, my = 58, mh = r.logic
 
   const mx = 14;
   const mw = r.logicalW - 28;
-  if (r.atlas.loaded) {
-    r.atlas.drawNineSlice(ctx, 'frame_modal_wood', mx, my, mw, mh, 0.36);
+  drawBoardFrame(ctx, getSkinById('warm_wood'), mx, my, mw, mh, 0.36, '#faf0dc');
+  if (r.atlas.loaded && r.atlas.has('awning_strip_red_cream')) {
     r.atlas.drawSprite(ctx, 'awning_strip_red_cream', mx + 12, my - 7, mw - 24, 34);
   } else {
-    ctx.save();
-    ctx.fillStyle = '#8b512c';
-    roundRectPath(ctx, mx, my, mw, mh, 18);
-    ctx.fill();
-    ctx.fillStyle = '#faf0dc';
-    roundRectPath(ctx, mx + 8, my + 8, mw - 16, mh - 16, 12);
-    ctx.fill();
     drawFallbackAwning(ctx, mx + 12, my - 5, mw - 24, 28, 11);
-    ctx.restore();
   }
 
   ctx.save();

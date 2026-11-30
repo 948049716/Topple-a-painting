@@ -9,7 +9,7 @@ const ASSETS_DIR = path.join(ROOT, 'design', 'ui-assets');
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const SHEET_W = 1600;
-const SHEET_H = 2904;
+const SHEET_H = 3320;
 
 const HTML = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -931,12 +931,8 @@ async function build() {
   ctx.restore();
   reg('banner_wood_bar', bx - 6, by - 6, bw + 12, bh + 18, 'chrome', [32, 32, 32, 32]);
 
-  // === ROW 2 (y=220..495): Reusable 9-Slice Frames, Cards & Progress Bar ===
-  drawWoodFrame9(ctx, 28, 232, 236, 236, '#a7b687');
-  reg('frame_board_wood', 20, 224, 252, 254, 'frame', [46, 46, 46, 46]);
-
-  drawWoodFrame9(ctx, 304, 232, 236, 236, '#faf0dc');
-  reg('frame_modal_wood', 296, 224, 252, 254, 'frame', [46, 46, 46, 46]);
+  // === ROW 2 (y=220..495): Reusable 9-Slice Cards & Progress Bar ===
+  // (Board & modal wood frames are now drawn directly via seamless vector drawBoardFrame in board-decor.js.)
 
   // Parchment inner card (9-slice)
   ctx.save();
@@ -1173,17 +1169,8 @@ async function build() {
     reg(name, ex, ey, 96, 96, 'skin_domino');
   }
 
-  // === ROW 9 (y=1568..1840): 3 Custom 9-Slice Skin Board Frames + 4 AI Corner Ornaments + Gallery Lock Icon ===
-  const skinFrames = [
-    ['frame_board_sakura_cat', 'sakura_cat', 28],
-    ['frame_board_starlight_whale', 'starlight_whale', 304],
-    ['frame_board_bamboo_panda', 'bamboo_panda', 580]
-  ];
-  for (const [name, style, fx] of skinFrames) {
-    drawThemedBoardFrame9(ctx, fx, 1578, 236, 236, style);
-    reg(name, fx - 8, 1570, 252, 254, 'skin_frame', [46, 46, 46, 46]);
-  }
-
+  // === ROW 9 (y=1568..1840): 4 AI Corner Ornaments + Gallery Lock Icon ===
+  // (All 4 themed board frames are now drawn directly via seamless vector drawBoardFrame in board-decor.js.)
   const ornaments = [
     ['ornament_sakura_flower', 880, 1646, 64, 64, 'skin_ornament'],
     ['ornament_sakura_petal', 980, 1646, 64, 64, 'skin_ornament'],
@@ -1204,7 +1191,7 @@ async function build() {
     ['skin_awning_sakura_cat', 'skin_roof_sakura_cat', 24, 1872, 680, 208],
     ['skin_awning_starlight_whale', 'skin_roof_starlight_whale', 744, 1872, 680, 208],
     ['skin_awning_bamboo_panda', 'skin_roof_bamboo_panda', 24, 2104, 680, 224],
-    ['skin_awning_warm_wood', 'skin_roof_warm_wood', 744, 2136, 680, 161]
+    ['skin_awning_warm_wood', 'skin_roof_warm_wood', 744, 2136, 680, 155]
   ];
   for (const [keyName, fileName, ax, ay, aw, ah] of awnings) {
     const aiAwn = await loadAi(fileName);
@@ -1214,25 +1201,28 @@ async function build() {
     reg(keyName, ax, ay, aw, ah, 'skin_awning');
   }
 
-  // === ROW 12–14 (y=2352..2880): 24 Dynamic Mascot Keyframes (3 skins x 4 poses x 2 cel frames, exact 1:1 160x160) ===
+  // === ROW 12–17 (y=2352..3260): 48 Dynamic Mascot Keyframes (3 skins x 4 poses x 4 cel frames, exact 1:1 128x128) ===
   const mascotRows = [
     ['sakura_cat', 2352],
-    ['starlight_whale', 2536],
-    ['bamboo_panda', 2720]
+    ['starlight_whale', 2652],
+    ['bamboo_panda', 2952]
   ];
   const mascotPoses = ['idle', 'watch', 'combo', 'pet'];
-  for (const [skinId, rowY] of mascotRows) {
-    let colIdx = 0;
+  for (const [skinId, baseY] of mascotRows) {
+    let idx = 0;
     for (const pose of mascotPoses) {
-      for (const fIdx of [0, 1]) {
-        const mx = 24 + colIdx * 194;
+      for (const fIdx of [0, 1, 2, 3]) {
+        const subRow = Math.floor(idx / 8);
+        const subCol = idx % 8;
+        const mx = 24 + subCol * 144;
+        const my = baseY + subRow * 144;
         const mName = 'mascot_' + skinId + '_' + pose + '_' + fIdx;
         const aiMascot = await loadAi(mName);
         if (aiMascot) {
-          ctx.drawImage(aiMascot, mx, rowY, 160, 160);
+          ctx.drawImage(aiMascot, mx, my, 128, 128);
         }
-        reg(mName, mx, rowY, 160, 160, 'skin_mascot');
-        colIdx++;
+        reg(mName, mx, my, 128, 128, 'skin_mascot');
+        idx++;
       }
     }
   }

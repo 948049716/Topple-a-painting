@@ -1,6 +1,7 @@
 // @ts-check
-import { COLLAGE_MILESTONE_STEP } from '../../core/constants.js';
+import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
 import { buildLeaderboard } from '../../core/leaderboard.js';
+import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
 import {
@@ -277,16 +278,10 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const gridBoxY = gridBoxTop;
   const gridBoxH = availH;
 
-  if (r.atlas.loaded) {
-    r.atlas.drawNineSlice(ctx, 'frame_board_wood', gridBoxX, gridBoxY, gridBoxW, gridBoxH, 0.36);
+  drawBoardFrame(ctx, getSkinById('warm_wood'), gridBoxX, gridBoxY, gridBoxW, gridBoxH, 0.36);
+  if (r.atlas.loaded && r.atlas.has('awning_strip_red_cream')) {
     r.atlas.drawSprite(ctx, 'awning_strip_red_cream', gridBoxX + 12, gridBoxY - 7, gridBoxW - 24, 34);
   } else {
-    ctx.fillStyle = skin.frameOuter;
-    roundRectPath(ctx, gridBoxX, gridBoxY, gridBoxW, gridBoxH, 16);
-    ctx.fill();
-    ctx.fillStyle = '#a3b384';
-    roundRectPath(ctx, gridBoxX + 8, gridBoxY + 8, gridBoxW - 16, gridBoxH - 16, 11);
-    ctx.fill();
     drawFallbackAwning(ctx, gridBoxX + 12, gridBoxY - 5, gridBoxW - 24, 28, 11);
   }
 

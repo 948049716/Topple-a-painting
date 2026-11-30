@@ -13,6 +13,28 @@ const AD_UNIT_IDS = {
 };
 
 /**
+ * Compute optimal canvas backing DPR for crisp rendering across PC WeChat, Mac, iOS Retina, and Android.
+ * - On desktop (`windows` / `mac` / `devtools`), PC WeChat frequently reports `pixelRatio = 1` (or 1.25/1.5)
+ *   even on HiDPI / scaled desktop windows, causing soft upscaled graphics. Supersampling `< 2` by 2x
+ *   (1.0->2.0, 1.25->2.5, 1.5->3.0) aligns at an exact integer 2x ratio and eliminates desktop blur.
+ * - On mobile (`ios` / `android`), preserves native pixelRatio up to 3x for razor-sharp Retina visuals.
+ * @param {number} rawPixelRatio
+ * @param {string} [platform='']
+ * @param {number} [initialCanvasRatio=0]
+ * @returns {number}
+ */
+export function resolveOptimalDpr(rawPixelRatio, platform = '', initialCanvasRatio = 0) {
+  const ratio = Math.max(1, Number(rawPixelRatio) || 1, Number(initialCanvasRatio) || 0);
+  const plat = String(platform || '').toLowerCase();
+  const isDesktop = plat === 'windows' || plat === 'mac' || plat === 'devtools';
+  if (isDesktop) {
+    const target = ratio < 2 ? ratio * 2 : ratio;
+    return Math.min(3, Math.max(2, Math.round(target * 100) / 100));
+  }
+  return Math.min(3, Math.max(1, Math.round(ratio * 100) / 100));
+}
+
+/**
  * WeChat Mini-Game native IPlatformAdapter implementation (zero DOM/window references).
  * @implements {IPlatformAdapter}
  */
@@ -35,6 +57,8 @@ export class WxMiniGameAdapter {
     // The VERY FIRST wx.createCanvas() call MUST happen synchronously at boot and be cached
     // as the sole on-screen canvas. Every subsequent wx.createCanvas() call returns an offscreen canvas.
     this.mainCanvas = wx.createCanvas();
+    this.initialCanvasW = Number(this.mainCanvas.width) || 0;
+    this.initialCanvasConsumed = false;
     try {
       const ctx = this.mainCanvas.getContext('2d');
       if (ctx) {
@@ -89,9 +113,26 @@ export class WxMiniGameAdapter {
     return c;
   }
 
-  /** @returns {ViewportMetrics} */
-  getViewportMetrics() {
+  /**
+   * @param {WechatMinigame.WindowResizeRes} [overrideSize]
+   * @returns {ViewportMetrics}
+   */
+  getViewportMetrics(overrideSize) {
     const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    let platform = '';
+    try {
+      if (wx.getDeviceInfo) {
+        const dev = wx.getDeviceInfo();
+        if (dev && typeof dev.platform === 'string') platform = dev.platform;
+      } else if (typeof info.platform === 'string') {
+        platform = info.platform;
+      } else if (wx.getSystemInfoSync) {
+        const sys = wx.getSystemInfoSync();
+        if (sys && typeof sys.platform === 'string') platform = sys.platform;
+      }
+    } catch {
+      platform = '';
+    }
     /** @type {WechatMinigame.MenuButtonRect | null} */
     let capsule = null;
     try {
@@ -104,14 +145,23 @@ export class WxMiniGameAdapter {
     } catch {
       capsule = null;
     }
-    const width = info.windowWidth || info.screenWidth || 375;
-    const height = info.windowHeight || info.screenHeight || 667;
+    const ovW = Number(overrideSize?.size?.windowWidth ?? overrideSize?.windowWidth) || 0;
+    const ovH = Number(overrideSize?.size?.windowHeight ?? overrideSize?.windowHeight) || 0;
+    const width = ovW > 0 ? ovW : (info.windowWidth || info.screenWidth || 375);
+    const height = ovH > 0 ? ovH : (info.windowHeight || info.screenHeight || 667);
     const safeTop = capsule ? capsule.top : (info.safeArea ? info.safeArea.top : 20);
     const safeBottom = info.safeArea ? Math.max(0, height - info.safeArea.bottom) : 0;
+
+    let initialRatio = 0;
+    if (!this.initialCanvasConsumed && this.initialCanvasW > width && width > 0) {
+      initialRatio = Math.min(3, this.initialCanvasW / width);
+    }
+    this.initialCanvasConsumed = true;
+
     return {
       width,
       height,
-      dpr: Math.min(2, info.pixelRatio || 2),
+      dpr: resolveOptimalDpr(info.pixelRatio || 1, platform, initialRatio),
       safeTop,
       safeBottom,
       capsuleRect: capsule
@@ -207,7 +257,7 @@ export class WxMiniGameAdapter {
   /** @param {(m: ViewportMetrics) => void} cb */
   onResize(cb) {
     if (wx.onWindowResize) {
-      wx.onWindowResize(() => cb(this.getViewportMetrics()));
+      wx.onWindowResize(res => cb(this.getViewportMetrics(res)));
     }
   }
 

@@ -1,6 +1,5 @@
 // @ts-check
 import { roundRectPath } from './domino-cache.js';
-import { drawFallbackAwning } from './ui-widgets.js';
 
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('./canvas-renderer.js').CanvasRenderer} CanvasRenderer */
@@ -8,6 +7,35 @@ import { drawFallbackAwning } from './ui-widgets.js';
 export const TABLE_TOP_OVER = 104;
 export const TABLE_BOT_OVER = 14;
 export const TABLE_SIDE_OVER = 12;
+
+/**
+ * Procedural fallback awning when spritesheet hasn't loaded yet.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} count
+ */
+export function drawFallbackAwning(ctx, x, y, w, h, count) {
+  const sw = w / count;
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const sx = x + i * sw;
+    ctx.fillStyle = i % 2 === 0 ? '#c44237' : '#f4dec0';
+    ctx.beginPath();
+    ctx.moveTo(sx, y);
+    ctx.lineTo(sx + sw, y);
+    ctx.lineTo(sx + sw, y + h - sw * 0.4);
+    ctx.arc(sx + sw / 2, y + h - sw * 0.4, sw / 2, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#472414';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 /**
  * Subtle embossed watermark inside empty recessed board slots matching the 4 skin designs.
@@ -317,7 +345,257 @@ export function drawSkinAwning(r, ctx, skin, frameX, frameY, frameW) {
 }
 
 /**
- * Layer 0 offscreen cache: themed board frame + recessed grid wells + embossed motifs + corner decor + awning.
+ * Subtle continuous storybook wood-grain strokes clipped smoothly inside a frame rail.
+ * Guarded for headless/mock contexts without bezierCurveTo.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} r
+ * @param {number} k
+ */
+function drawWoodGrain(ctx, x, y, w, h, r, k) {
+  if (typeof ctx.bezierCurveTo !== 'function') return;
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(58, 28, 12, 0.11)';
+  ctx.lineWidth = Math.max(0.7, 1.8 * k);
+  // Subtle natural vertical wood grain along left & right frame stiles (zero horizontal cross-marks)
+  const offsets = [7.5 * k, 14 * k];
+  for (const off of offsets) {
+    const lx = x + off;
+    ctx.beginPath();
+    ctx.moveTo(lx, y - 6 * k);
+    ctx.bezierCurveTo(lx - 1.6 * k, y + h * 0.32, lx + 1.6 * k, y + h * 0.68, lx, y + h + 6 * k);
+    ctx.stroke();
+
+    const rx = x + w - off;
+    ctx.beginPath();
+    ctx.moveTo(rx, y - 6 * k);
+    ctx.bezierCurveTo(rx + 1.6 * k, y + h * 0.32, rx - 1.6 * k, y + h * 0.68, rx, y + h + 6 * k);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw a 100% seamless single-path vector board/modal frame for any of the 4 skins.
+ * Reproduces the exact storybook palette, bevels, wood grain, gold inlay, bamboo molding,
+ * and felt gradient at native DPR without any 9-slice seams on iOS CoreGraphics.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} ox
+ * @param {number} oy
+ * @param {number} fw
+ * @param {number} fh
+ * @param {number} [frameScale=0.36]
+ * @param {string | null} [innerBgOverride=null]
+ */
+export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, innerBgOverride = null) {
+  const k = frameScale;
+  const x = ox + 8 * k;
+  const y = oy + 8 * k;
+  const w = Math.max(12, fw - 16 * k);
+  const h = Math.max(12, fh - 18 * k);
+  const strokeW = Math.max(1.0, 4 * k);
+
+  ctx.save();
+  // Grounded ambient drop shadow
+  ctx.fillStyle = 'rgba(14, 16, 38, 0.36)';
+  roundRectPath(ctx, x + 2 * k, y + 9 * k, w, h, 34 * k);
+  ctx.fill();
+
+  const style = innerBgOverride ? 'warm_wood' : skin.id;
+  if (style === 'sakura_cat') {
+    const pad = 24 * k;
+    ctx.fillStyle = '#995e25';
+    roundRectPath(ctx, x, y + 6 * k, w, h, 32 * k);
+    ctx.fill();
+    ctx.strokeStyle = '#472410';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#f4ca84');
+    fg.addColorStop(0.45, '#dea358');
+    fg.addColorStop(1.0, '#be7e39');
+    ctx.fillStyle = fg;
+    roundRectPath(ctx, x, y, w, h, 32 * k);
+    ctx.fill();
+    drawWoodGrain(ctx, x, y, w, h, 32 * k, k);
+
+    ctx.strokeStyle = 'rgba(255, 244, 212, 0.56)';
+    ctx.lineWidth = Math.max(0.8, 3 * k);
+    roundRectPath(ctx, x + 4.5 * k, y + 4.5 * k, w - 9 * k, h - 9 * k, 28 * k);
+    ctx.stroke();
+
+    ctx.fillStyle = '#965b28';
+    roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 20 * k);
+    ctx.fill();
+
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, skin.feltBg || '#ba8f96');
+    bg.addColorStop(1, skin.feltBgBot || '#a37881');
+    ctx.fillStyle = bg;
+    roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16 * k);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(72, 34, 46, 0.32)';
+    ctx.lineWidth = Math.max(0.8, 2.6 * k);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#472410';
+    ctx.lineWidth = strokeW;
+    roundRectPath(ctx, x, y, w, h, 32 * k);
+    ctx.stroke();
+  } else if (style === 'starlight_whale') {
+    const pad = 24 * k;
+    ctx.fillStyle = '#152245';
+    roundRectPath(ctx, x, y + 6 * k, w, h, 30 * k);
+    ctx.fill();
+    ctx.strokeStyle = '#0e1730';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#3e5a96');
+    fg.addColorStop(0.5, '#273f73');
+    fg.addColorStop(1.0, '#1b2d57');
+    ctx.fillStyle = fg;
+    roundRectPath(ctx, x, y, w, h, 30 * k);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(176, 204, 255, 0.32)';
+    ctx.lineWidth = Math.max(0.8, 2.6 * k);
+    roundRectPath(ctx, x + 4 * k, y + 4 * k, w - 8 * k, h - 8 * k, 26 * k);
+    ctx.stroke();
+
+    const goldG = ctx.createLinearGradient(x, y, x + w, y + h);
+    goldG.addColorStop(0.0, '#f5d98e');
+    goldG.addColorStop(0.5, '#d4a652');
+    goldG.addColorStop(1.0, '#b58435');
+    ctx.fillStyle = goldG;
+    roundRectPath(ctx, x + pad - 7 * k, y + pad - 7 * k, w - (pad - 7 * k) * 2, h - (pad - 7 * k) * 2, 21 * k);
+    ctx.fill();
+    ctx.strokeStyle = '#1b274a';
+    ctx.lineWidth = Math.max(0.7, 2 * k);
+    ctx.stroke();
+
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, skin.feltBg || '#7080b0');
+    bg.addColorStop(1, skin.feltBgBot || '#5b6a99');
+    ctx.fillStyle = bg;
+    roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 15 * k);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(18, 26, 62, 0.36)';
+    ctx.lineWidth = Math.max(0.8, 2.6 * k);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#0e1730';
+    ctx.lineWidth = strokeW;
+    roundRectPath(ctx, x, y, w, h, 30 * k);
+    ctx.stroke();
+  } else if (style === 'bamboo_panda') {
+    const pad = 24 * k;
+    ctx.fillStyle = '#3f6b24';
+    roundRectPath(ctx, x, y + 6 * k, w, h, 28 * k);
+    ctx.fill();
+    ctx.strokeStyle = '#2d4217';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#a6db74');
+    fg.addColorStop(0.45, '#78b84c');
+    fg.addColorStop(1.0, '#558c34');
+    ctx.fillStyle = fg;
+    roundRectPath(ctx, x, y, w, h, 28 * k);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(232, 255, 194, 0.50)';
+    ctx.lineWidth = Math.max(0.8, 3.2 * k);
+    roundRectPath(ctx, x + 5 * k, y + 5 * k, w - 10 * k, h - 10 * k, 24 * k);
+    ctx.stroke();
+
+    ctx.fillStyle = '#47732b';
+    roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 18 * k);
+    ctx.fill();
+
+    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+    bg.addColorStop(0, skin.feltBg || '#89b3a7');
+    bg.addColorStop(1, skin.feltBgBot || '#749e92');
+    ctx.fillStyle = bg;
+    roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 14 * k);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(26, 58, 50, 0.30)';
+    ctx.lineWidth = Math.max(0.8, 2.6 * k);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#2d4217';
+    ctx.lineWidth = strokeW;
+    roundRectPath(ctx, x, y, w, h, 28 * k);
+    ctx.stroke();
+  } else {
+    // Classic humble warm chestnut wood frame (board + gallery + modal backdrop)
+    const pad = 22 * k;
+    ctx.fillStyle = '#5c2c1e';
+    roundRectPath(ctx, x, y + 6 * k, w, h, 32 * k);
+    ctx.fill();
+    ctx.strokeStyle = '#3e1d13';
+    ctx.lineWidth = strokeW;
+    ctx.stroke();
+
+    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    fg.addColorStop(0.0, '#a86949');
+    fg.addColorStop(0.5, '#91553b');
+    fg.addColorStop(1.0, '#75412b');
+    ctx.fillStyle = fg;
+    roundRectPath(ctx, x, y, w, h, 32 * k);
+    ctx.fill();
+    drawWoodGrain(ctx, x, y, w, h, 32 * k, k);
+
+    ctx.strokeStyle = 'rgba(218, 164, 126, 0.48)';
+    ctx.lineWidth = Math.max(0.8, 3.2 * k);
+    roundRectPath(ctx, x + 4.5 * k, y + 4.5 * k, w - 9 * k, h - 9 * k, 28 * k);
+    ctx.stroke();
+
+    if (k >= 0.25) {
+      ctx.strokeStyle = 'rgba(64, 30, 18, 0.28)';
+      ctx.lineWidth = Math.max(0.6, 1.6 * k);
+      roundRectPath(ctx, x + 11 * k, y + 11 * k, w - 22 * k, h - 22 * k, 23 * k);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#5e2f1d';
+    roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 20 * k);
+    ctx.fill();
+
+    if (innerBgOverride) {
+      ctx.fillStyle = innerBgOverride;
+    } else {
+      const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+      bg.addColorStop(0, skin.feltBg || '#a6b788');
+      bg.addColorStop(1, skin.feltBgBot || skin.feltBg || '#8ea370');
+      ctx.fillStyle = bg;
+    }
+    roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16 * k);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(42, 26, 12, 0.28)';
+    ctx.lineWidth = Math.max(0.8, 2.5 * k);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#3e1d13';
+    ctx.lineWidth = strokeW;
+    roundRectPath(ctx, x, y, w, h, 32 * k);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Layer 0 offscreen cache: seamless vector themed board frame + recessed grid wells + embossed motifs + corner decor + awning.
  * @param {CanvasRenderer} r
  * @param {SkinDef} skin
  */
@@ -325,46 +603,34 @@ export function ensureTableCache(r, skin) {
   const { W, H } = r.engine.currentLevel();
   const { frameX, frameY, frameW, frameH, gridX, gridY, cellSize, gap } = r.board;
   const dpr = r.vp.dpr * r.scale;
-  const key = `${skin.id}_v5_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${r.atlas.loaded ? 1 : 0}`;
+  const key = `${skin.id}_v6_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(3)}_${r.atlas.loaded ? 1 : 0}`;
   if (r.tableCache && r.tableCacheKey === key) return;
   r.tableCacheKey = key;
 
   const ox = TABLE_SIDE_OVER;
   const oy = TABLE_TOP_OVER;
-  r.tableCache = r.platform.createOffscreenCanvas(
-    Math.max(1, Math.ceil((frameW + TABLE_SIDE_OVER * 2) * dpr)),
-    Math.max(1, Math.ceil((frameH + TABLE_TOP_OVER + TABLE_BOT_OVER) * dpr))
-  );
+  const physW = Math.max(1, Math.ceil((frameW + TABLE_SIDE_OVER * 2) * dpr));
+  const physH = Math.max(1, Math.ceil((frameH + TABLE_TOP_OVER + TABLE_BOT_OVER) * dpr));
+  r.tableCache = r.platform.createOffscreenCanvas(physW, physH);
   const tctx = r.tableCache.getContext('2d');
   if (!tctx) return;
 
   tctx.save();
+  tctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in tctx) {
+    try {
+      tctx.imageSmoothingQuality = 'high';
+    } catch {
+      // ignore on runtimes with read-only property
+    }
+  }
   tctx.scale(dpr, dpr);
 
   if (skin.id === 'bamboo_panda') {
     drawBambooCornerStubs(tctx, ox, oy, frameW, frameH);
   }
 
-  if (r.atlas.loaded && r.atlas.has(skin.frameSprite)) {
-    r.atlas.drawNineSlice(tctx, skin.frameSprite, ox, oy, frameW, frameH, 0.36);
-  } else {
-    tctx.fillStyle = skin.frameShadow;
-    roundRectPath(tctx, ox, oy + 4, frameW, frameH, 18);
-    tctx.fill();
-    tctx.fillStyle = skin.frameOuter;
-    roundRectPath(tctx, ox, oy, frameW, frameH, 18);
-    tctx.fill();
-    tctx.strokeStyle = '#3a1e0e';
-    tctx.lineWidth = 2;
-    tctx.stroke();
-    const b = 9;
-    const feltG = tctx.createLinearGradient(ox, oy + b, ox, oy + frameH - b);
-    feltG.addColorStop(0, skin.feltBg);
-    feltG.addColorStop(1, skin.feltBgBot || skin.feltBg);
-    tctx.fillStyle = feltG;
-    roundRectPath(tctx, ox + b, oy + b, frameW - b * 2, frameH - b * 2, 12);
-    tctx.fill();
-  }
+  drawBoardFrame(tctx, skin, ox, oy, frameW, frameH, 0.36);
 
   const localGx = gridX - frameX + ox;
   const localGy = gridY - frameY + oy;
