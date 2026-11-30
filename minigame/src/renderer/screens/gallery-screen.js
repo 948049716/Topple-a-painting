@@ -347,9 +347,10 @@ export function drawLevelSelectScreen(r, ctx, skin) {
 
     // Helper: dainty round corner coin badge for level number (zero artwork occlusion)
     const drawNumCoin = (bgTop, bgBot, borderCol, textCol) => {
-      const cx = x + 7.5;
-      const cy = y + 7.5;
-      const cr = 8.2;
+      const isThreeDigit = def.levelId >= 100;
+      const cx = x + (isThreeDigit ? 8 : 7.5);
+      const cy = y + (isThreeDigit ? 8 : 7.5);
+      const cr = isThreeDigit ? 8.8 : 8.2;
       ctx.save();
       const cg = ctx.createLinearGradient(cx, cy - cr, cx, cy + cr);
       cg.addColorStop(0, bgTop);
@@ -362,7 +363,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.fillStyle = textCol;
-      ctx.font = fontSpec(8.5, '900');
+      ctx.font = fontSpec(isThreeDigit ? 7.2 : 8.5, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(def.levelId), cx, cy + 0.5);

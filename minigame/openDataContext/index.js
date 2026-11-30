@@ -51,7 +51,7 @@ let scrollOffset = 0;
 let viewW = 300;
 let viewH = 380;
 let viewDpr = 2;
-let totalLevels = 50;
+let totalLevels = 100;
 
 /**
  * @typedef {{ nickname: string; avatarUrl: string; clearedCount: number; goldFrames: number; bestChain: number }} FriendRow

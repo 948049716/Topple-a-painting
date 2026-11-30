@@ -11,8 +11,9 @@
  * - 2x2 HD sub-pixel art upscaling with convex corner beveling & directional shading.
  *
  * Usage:
- *   node tools/generate-levels.mjs           # Generate minigame/levels/levels_021_050.json
- *   node tools/generate-levels.mjs --report  # Also print full difficulty metrics (O, S, chain depth)
+ *   node tools/generate-levels.mjs                 # Generate levels_021_050.json & levels_051_100.json
+ *   node tools/generate-levels.mjs --pack=051_100  # Generate only levels_051_100.json (using Lv.1-50 corpus)
+ *   node tools/generate-levels.mjs --report        # Also print full difficulty metrics (O, S, chain depth)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,13 +29,28 @@ import {
   turnLeft,
   turnRight
 } from '../minigame/src/core/simulator.js';
-import { LEVEL_SOURCES } from '../design/levels/levels_021_050.src.mjs';
+import { LEVEL_SOURCES as LEVEL_SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
+import { LEVEL_SOURCES as LEVEL_SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
 import { checkCandidateAgainstCorpus, computeLevelFingerprint } from './lib/level-dedup.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE_PACK_FILE = path.join(ROOT, 'minigame/levels/levels_001_020.json');
-const OUT_PACK_FILE = path.join(ROOT, 'minigame/levels/levels_021_050.json');
+const GENERATED_PACKS = [
+  {
+    key: '021_050',
+    label: 'Lv.21-50',
+    sources: LEVEL_SOURCES_021_050,
+    outFile: path.join(ROOT, 'minigame/levels/levels_021_050.json')
+  },
+  {
+    key: '051_100',
+    label: 'Lv.51-100',
+    sources: LEVEL_SOURCES_051_100,
+    outFile: path.join(ROOT, 'minigame/levels/levels_051_100.json')
+  }
+];
 const REPORT_MODE = process.argv.includes('--report');
+const PACK_ARG = (process.argv.find(a => a.startsWith('--pack=')) || '').slice('--pack='.length);
 
 /**
  * Deterministic Mulberry32 PRNG.
@@ -702,10 +718,10 @@ export function synthesizeHdArt(art) {
 
 /**
  * Search for the highest-quality verified puzzle for one source artwork.
- * @param {typeof LEVEL_SOURCES[number]} src
+ * @param {typeof LEVEL_SOURCES_021_050[number]} src
  * @param {ReturnType<typeof computeLevelFingerprint>[]} corpusFps
  */
-function generateOneLevel(src, corpusFps) {
+export function generateOneLevel(src, corpusFps) {
   const profile = getTierProfile(src.tier, src.limit);
   const maxAttempts = src.limit >= 4 ? 140000 : 80000;
   const seedBase = src.seed ?? (src.levelId * 100003 + 7919);
@@ -802,43 +818,53 @@ function generateOneLevel(src, corpusFps) {
 function main() {
   const baseLevels = JSON.parse(fs.readFileSync(BASE_PACK_FILE, 'utf8'));
   const corpusFps = baseLevels.map(computeLevelFingerprint);
-  const generated = [];
 
-  const t0 = Date.now();
-  for (const src of LEVEL_SOURCES) {
-    const tLv = Date.now();
-    const res = generateOneLevel(src, corpusFps);
-    corpusFps.push(computeLevelFingerprint(res.def));
-    generated.push(res.def);
-
-    const ms = Date.now() - tLv;
-    const sStr = res.S >= 0 ? `${(res.S * 100).toFixed(1)}%` : 'n/a';
-    const line = `  GEN Lv.${String(src.levelId).padStart(2, '0')} [${src.tier}] ${src.name.padEnd(4, '　')} ` +
-      `(${src.art[0].length}x${src.art.length}, n=${res.sizes.reduce((a, b) => a + b, 0)}, L=${src.limit}, ` +
-      `T${res.turns}/S${res.splits}, ${res.sizes.join('+')}, depth=${res.maxLayer}, ` +
-      `O=${(res.O * 100).toFixed(0)}%, S=${sStr}, seed=${res.seed}, ${ms}ms)`;
-    console.log(line);
-  }
-
-  // Write compact one-level-per-line JSON matching levels_001_020.json style
-  const jsonText = '[\n' + generated.map(d => '  ' + JSON.stringify(d)).join(',\n') + '\n]\n';
-  fs.writeFileSync(OUT_PACK_FILE, jsonText, 'utf8');
-  console.log(`\nWrote ${generated.length} levels to ${path.relative(ROOT, OUT_PACK_FILE)} (${(jsonText.length / 1024).toFixed(1)} KB) in ${((Date.now() - t0) / 1000).toFixed(2)}s`);
-
-  if (REPORT_MODE) {
-    const totalDominoes = generated.reduce((acc, d) => acc + d.art.join('').replace(/\./g, '').length, 0);
-    const maxSingle = Math.max(...generated.map(d => {
-      const lv = compileLevel(d);
-      let f = new Uint8Array(lv.W * lv.H);
-      let m = 0;
-      for (const [y, x, dir] of d.sol) {
-        const r = simulatePush(lv.H, lv.W, lv.present, lv.types, f, y, x, dir);
-        f = r.nextFallen;
-        if (r.events.length > m) m = r.events.length;
+  for (const pack of GENERATED_PACKS) {
+    if (PACK_ARG && pack.key !== PACK_ARG) {
+      if (fs.existsSync(pack.outFile)) {
+        const existing = JSON.parse(fs.readFileSync(pack.outFile, 'utf8'));
+        for (const d of existing) corpusFps.push(computeLevelFingerprint(d));
       }
-      return m;
-    }));
-    console.log(`Report: Lv.21-50 total dominoes=${totalDominoes}, max single-push chain=${maxSingle}`);
+      continue;
+    }
+
+    const generated = [];
+    const t0 = Date.now();
+    for (const src of pack.sources) {
+      const tLv = Date.now();
+      const res = generateOneLevel(src, corpusFps);
+      corpusFps.push(computeLevelFingerprint(res.def));
+      generated.push(res.def);
+
+      const ms = Date.now() - tLv;
+      const sStr = res.S >= 0 ? `${(res.S * 100).toFixed(1)}%` : 'n/a';
+      const line = `  GEN Lv.${String(src.levelId).padStart(3, '0')} [${src.tier}] ${src.name.padEnd(4, '　')} ` +
+        `(${src.art[0].length}x${src.art.length}, n=${res.sizes.reduce((a, b) => a + b, 0)}, L=${src.limit}, ` +
+        `T${res.turns}/S${res.splits}, ${res.sizes.join('+')}, depth=${res.maxLayer}, ` +
+        `O=${(res.O * 100).toFixed(0)}%, S=${sStr}, seed=${res.seed}, ${ms}ms)`;
+      console.log(line);
+    }
+
+    // Write compact one-level-per-line JSON matching levels_001_020.json style
+    const jsonText = '[\n' + generated.map(d => '  ' + JSON.stringify(d)).join(',\n') + '\n]\n';
+    fs.writeFileSync(pack.outFile, jsonText, 'utf8');
+    console.log(`\nWrote ${generated.length} levels to ${path.relative(ROOT, pack.outFile)} (${(jsonText.length / 1024).toFixed(1)} KB) in ${((Date.now() - t0) / 1000).toFixed(2)}s`);
+
+    if (REPORT_MODE) {
+      const totalDominoes = generated.reduce((acc, d) => acc + d.art.join('').replace(/\./g, '').length, 0);
+      const maxSingle = Math.max(...generated.map(d => {
+        const lv = compileLevel(d);
+        let f = new Uint8Array(lv.W * lv.H);
+        let m = 0;
+        for (const [y, x, dir] of d.sol) {
+          const r = simulatePush(lv.H, lv.W, lv.present, lv.types, f, y, x, dir);
+          f = r.nextFallen;
+          if (r.events.length > m) m = r.events.length;
+        }
+        return m;
+      }));
+      console.log(`Report: ${pack.label} total dominoes=${totalDominoes}, max single-push chain=${maxSingle}`);
+    }
   }
 }
 

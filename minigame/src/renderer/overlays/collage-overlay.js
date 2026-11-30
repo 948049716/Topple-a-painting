@@ -91,7 +91,9 @@ export function drawCollageOverlay(r, ctx, _skin) {
     ctx,
     set ? set.title : '画作全家福',
     set
-      ? `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set.goldCount}/${count} 完美金框`
+      ? (set.unlocked
+        ? `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set.goldCount}/${count} 完美金框`
+        : `已点亮 ${set.clearedCount}/${count} 幅 · ★ ${set.goldCount}/${count} 完美金框`)
       : '',
     my,
     mh
@@ -101,13 +103,18 @@ export function drawCollageOverlay(r, ctx, _skin) {
   const fw = mw - 32;
   let fy = my + 78;
 
-  // Set selector pills when multiple collage milestone sets exist (e.g. 1~20 / 21~40 / 41~50)
+  // Set selector pills when multiple collage milestone sets exist (e.g. 5 sets for 100 levels)
   if (sets.length > 1) {
+    const compactTabs = sets.length > 3;
     const tabH = 26;
-    const tabGap = 6;
+    const tabGap = compactTabs ? 5 : 6;
     const tabW = (fw - (sets.length - 1) * tabGap) / sets.length;
     sets.forEach((s, i) => {
       const tx = fx + i * (tabW + tabGap);
+      const tabText = compactTabs
+        ? `${s.startId}~${s.endId}`
+        : (s.unlocked ? s.label : `${s.label}(${s.clearedCount}/${s.levels.length})`);
+      const tabVariant = i === activeIdx ? 'orange' : (s.unlocked ? 'green' : 'wood');
       drawWoodBtn(
         r,
         ctx,
@@ -115,11 +122,11 @@ export function drawCollageOverlay(r, ctx, _skin) {
         fy,
         tabW,
         tabH,
-        s.unlocked ? s.label : `${s.label}(${s.clearedCount}/${s.levels.length})`,
+        tabText,
         'switch_collage_page',
         {
-          variant: i === activeIdx ? 'orange' : 'wood',
-          fontSize: s.unlocked ? 10.5 : 9,
+          variant: tabVariant,
+          fontSize: compactTabs ? 9.5 : (s.unlocked ? 10.5 : 9),
           payload: i
         }
       );

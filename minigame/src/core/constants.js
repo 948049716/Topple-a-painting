@@ -11,7 +11,8 @@ export const SAVE_KEY_BAK = 'tdyfh_save_v1_bak';
 /** Ordered level pack JSON files loaded sequentially at boot. */
 export const LEVEL_PACK_FILES = [
   'levels/levels_001_020.json',
-  'levels/levels_021_050.json'
+  'levels/levels_021_050.json',
+  'levels/levels_051_100.json'
 ];
 
 /** Paintings per graduation collage milestone poster (docs/02 §7.2: every 20 levels). */

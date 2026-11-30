@@ -402,7 +402,7 @@ test('Cloud C07: server-only check-in rejects offline/forged dates, clamps leade
   assert.equal(sm.getCheckInCount(), 0);
   assert.equal(sm.isSkinUnlocked('sakura_cat'), false);
 
-  // 3) Forged check-in dates, out-of-range level IDs (>50), and absurd chains (>112) are rejected/clamped
+  // 3) Forged check-in dates, out-of-range level IDs (>100), and absurd chains (>112) are rejected/clamped
   const forged = await handleGameApi(db.makeStore('cheater_99', now), {
     action: 'login',
     localSave: {
@@ -411,14 +411,14 @@ test('Cloud C07: server-only check-in rejects offline/forged dates, clamps leade
       globalBestChain: 999999,
       clearedLevels: {
         1: { bestChain: 5000, perfect: true, bestPushes: 1 },
-        51: { bestChain: 50, perfect: true, bestPushes: 1 },
+        101: { bestChain: 50, perfect: true, bestPushes: 1 },
         180: { bestChain: 80, perfect: true, bestPushes: 1 }
       }
     }
   });
   assert.deepEqual(forged.user.skinCheckInDates, [], 'Server must ignore client-supplied skinCheckInDates');
   assert.equal(forged.user.unlockedSkins.includes('sakura_cat'), false);
-  assert.equal(forged.user.clearedCount, 1, 'Levels beyond MAX_LEVEL_ID (50) must be dropped');
+  assert.equal(forged.user.clearedCount, 1, 'Levels beyond MAX_LEVEL_ID (100) must be dropped');
   assert.equal(forged.user.clearedLevels[1].bestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
   assert.equal(forged.user.globalBestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
   assert.equal(forged.user.highestUnlockedLevel, 2);

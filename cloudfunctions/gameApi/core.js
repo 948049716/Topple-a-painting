@@ -10,8 +10,8 @@ const CHECKIN_TARGET = 3;
 const LEVEL_CLEAR_SKIN_ID = 'bamboo_panda';
 const LEVEL_CLEAR_TARGET = 30;
 const FREE_GIFT_SKIN_ID = 'starlight_whale';
-/** Authoritative level & chain bounds for v1.0.0 (50 levels, max 112 dominoes in Lv.50). */
-const MAX_LEVEL_ID = 50;
+/** Authoritative level & chain bounds for v1.0.0 (100 levels, max 112 dominoes in Lv.50). */
+const MAX_LEVEL_ID = 100;
 const MAX_SINGLE_PUSH_CHAIN = 112;
 const MAX_PUSHES_RECORD = 10;
 

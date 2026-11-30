@@ -18,8 +18,8 @@ for (const rel of LEVEL_PACK_FILES) {
   levels.push(...pack);
 }
 
-if (levels.length !== 50) {
-  throw new Error(`Expected 50 levels across ${LEVEL_PACK_FILES.length} packs, found ${levels.length}`);
+if (levels.length !== 100) {
+  throw new Error(`Expected 100 levels across ${LEVEL_PACK_FILES.length} packs, found ${levels.length}`);
 }
 
 for (let idx = 0; idx < levels.length; idx++) {
@@ -171,6 +171,6 @@ console.log(
   `DEDUP GATE PASSED: ${dedup.stats.totalChecked} levels unique ` +
   `(maxSil=${(dedup.stats.maxSilPair.sil * 100).toFixed(1)}% Lv.${dedup.stats.maxSilPair.a}/Lv.${dedup.stats.maxSilPair.b}, ` +
   `maxCol=${(dedup.stats.maxColPair.col * 100).toFixed(1)}% Lv.${dedup.stats.maxColPair.a}/Lv.${dedup.stats.maxColPair.b}, ` +
-  `Lv.21-50 rotation 100% clean)`
+  `Lv.21-${levels.length} rotation 100% clean)`
 );
 console.log(`ALL ${levels.length} LEVELS VERIFIED (L3 GATE PASSED)`);

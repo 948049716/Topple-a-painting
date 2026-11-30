@@ -344,10 +344,10 @@ export class SaveManager {
    * check-in dates / redeemed codes.
    * @param {CloudUserRecord | null | undefined} cloudUser
    * @param {string} [openId]
-   * @param {number} [maxLevelCount=50]
+   * @param {number} [maxLevelCount=100]
    * @returns {{ newlyUnlocked: string[]; changed: boolean }}
    */
-  mergeCloudUser(cloudUser, openId, maxLevelCount = 50) {
+  mergeCloudUser(cloudUser, openId, maxLevelCount = 100) {
     const prevSnapshot = JSON.stringify(this.data);
     const prevUnlocked = new Set(this.data.unlockedSkins);
     const validSkinIds = new Set(SKINS.map(s => s.id));

@@ -203,9 +203,9 @@ test('SaveManager: dual-backup CRC32 recovers seamlessly when main save is corru
   assert.ok(st.readStorage(SAVE_KEY_BAK));
 });
 
-test('Full 50-level playthrough earns 50 gold frames, triggers collage flag, respects ad protection, and only auto-unlocks the Lv.30 level-clear skin', () => {
+test('Full 100-level playthrough earns 100 gold frames, triggers collage flag, respects ad protection, and only auto-unlocks the Lv.30 level-clear skin', () => {
   const { engine, save } = makeEngine();
-  assert.equal(LEVELS.length, 50);
+  assert.equal(LEVELS.length, 100);
   // Ad rescue strictly blocked on Lv.1-3
   assert.equal(engine.canOfferExtraPush(), false);
 
@@ -224,8 +224,8 @@ test('Full 50-level playthrough earns 50 gold frames, triggers collage flag, res
     assert.equal(countStanding(lv.present, engine.fallen), 0);
   }
 
-  assert.equal(save.countCleared(), 50);
-  assert.equal(save.countGoldFrames(), 50);
+  assert.equal(save.countCleared(), 100);
+  assert.equal(save.countGoldFrames(), 100);
   // Only 翠竹熊猫院 (level_clear @ Lv.30) unlocks via progress; free-gift & check-in skins stay locked until claimed
   assert.deepEqual(save.data.unlockedSkins, ['warm_wood', 'bamboo_panda']);
   assert.equal(allClearedFired, true);
@@ -329,7 +329,7 @@ test('Leaderboard: climbs rank live on level clears and sorts both progress and 
   assert.equal(afterLv1Chain.myEntry.bestChain, 22);
   assert.equal(afterLv1Chain.myEntry.rank, 10);
 
-  // Clear all 50 levels perfectly -> reaches #1 on both tabs
+  // Clear all 100 levels perfectly -> reaches #1 on both tabs
   for (let id = 2; id <= LEVELS.length; id++) {
     engine.loadLevelById(id);
     const lv = engine.currentLevel();
@@ -344,7 +344,7 @@ test('Leaderboard: climbs rank live on level clears and sorts both progress and 
 
   const topChain = buildLeaderboard(save, 'chain');
   assert.equal(topChain.myEntry.rank, 1);
-  assert.equal(topChain.myEntry.bestChain, 95);
+  assert.equal(topChain.myEntry.bestChain, 104);
 });
 
 test('Leaderboard: buildCloudKVData outputs valid WeChat setUserCloudStorage KVDataList', () => {
@@ -788,7 +788,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
   }
 });
 
-test('Hint: turn domino hint direction always matches the arrow tile direction across all 50 levels and mismatched sol entries', () => {
+test('Hint: turn domino hint direction always matches the arrow tile direction across all 100 levels and mismatched sol entries', () => {
   const { engine } = makeEngine();
 
   // 1) Every level's sol & live hint must match turn domino fixed arrow directions
@@ -836,23 +836,25 @@ test('Hint: turn domino hint direction always matches the arrow tile direction a
   assert.deepEqual(hint, { ok: true, y: 1, x: 1, dir: '^' });
 });
 
-test('Upgrade save reconciliation: clearing Lv.20 in v1.0 automatically unlocks Lv.21 on 50-level boot', () => {
-  const st = memStorage();
-  const sm = new SaveManager(st);
-  sm.load();
-  for (let id = 1; id <= 20; id++) {
-    sm.data.clearedLevels[id] = { bestChain: 20, perfect: true, bestPushes: 2 };
-  }
-  sm.data.highestUnlockedLevel = 20;
-  sm.data.currentLevelId = 20;
-  sm.save();
+test('Upgrade save reconciliation: clearing Lv.20 or Lv.50 automatically unlocks next level on 100-level boot', () => {
+  for (const prevMax of [20, 50]) {
+    const st = memStorage();
+    const sm = new SaveManager(st);
+    sm.load();
+    for (let id = 1; id <= prevMax; id++) {
+      sm.data.clearedLevels[id] = { bestChain: 20, perfect: true, bestPushes: 2 };
+    }
+    sm.data.highestUnlockedLevel = prevMax;
+    sm.data.currentLevelId = prevMax;
+    sm.save();
 
-  const smReload = new SaveManager(st);
-  smReload.load();
-  const engine = new GameEngine(LEVELS, smReload);
-  assert.equal(engine.save.data.highestUnlockedLevel, 21);
-  assert.equal(engine.isLevelUnlocked(21), true);
-  assert.equal(engine.isLevelUnlocked(22), false);
+    const smReload = new SaveManager(st);
+    smReload.load();
+    const engine = new GameEngine(LEVELS, smReload);
+    assert.equal(engine.save.data.highestUnlockedLevel, prevMax + 1);
+    assert.equal(engine.isLevelUnlocked(prevMax + 1), true);
+    assert.equal(engine.isLevelUnlocked(prevMax + 2), false);
+  }
 });
 
 test('Gallery vertical scroll: auto-scrolls to current uncleared progress and 回到进度 snaps back after scrolling away', async () => {
@@ -906,12 +908,12 @@ test('Gallery vertical scroll: auto-scrolls to current uncleared progress and �
     const { bootstrap } = await import('../minigame/src/main.js');
     const app = await bootstrap(new WxMiniGameAdapter());
 
-    assert.equal(app.engine.levels.length, 50);
+    assert.equal(app.engine.levels.length, 100);
     app.renderer.screen = 'select';
     app.renderer.render(100, 0.016);
 
     // Must auto-scroll down to Lv.35 progress and expose 回到进度 button
-    assert.ok(app.renderer.galleryMaxScrollY > 200, '50-level gallery must be vertically scrollable');
+    assert.ok(app.renderer.galleryMaxScrollY > 200, '100-level gallery must be vertically scrollable');
     assert.ok(app.renderer.galleryScrollY > 100, 'Gallery must auto-scroll to Lv.35 progress on boot');
     assert.equal(app.renderer.isGalleryProgressVisible(), true);
     const backBtn = app.renderer.hitBoxes.find(b => b.id === 'scroll_to_progress');
@@ -926,12 +928,14 @@ test('Gallery vertical scroll: auto-scrolls to current uncleared progress and �
     assert.equal(app.renderer.isGalleryProgressVisible(), true);
     assert.ok(app.renderer.galleryScrollY > 100);
 
-    // Verify 3 collage sets (1~20 unlocked, 21~40 & 41~50 locked at Lv.35)
+    // Verify 5 collage sets (1~20 unlocked, 21~40..81~100 locked at Lv.35)
     const sets = app.renderer.getCollageSets();
-    assert.equal(sets.length, 3);
+    assert.equal(sets.length, 5);
     assert.equal(sets[0].unlocked, true);
     assert.equal(sets[1].unlocked, false);
     assert.equal(sets[2].unlocked, false);
+    assert.equal(sets[3].unlocked, false);
+    assert.equal(sets[4].unlocked, false);
     app.renderer.openCollage();
     assert.equal(app.renderer.collagePageIndex, 0);
     app.renderer.render(200, 0.016);
@@ -943,7 +947,7 @@ test('Gallery vertical scroll: auto-scrolls to current uncleared progress and �
 });
 
 test('Level deduplication & rotation gate catches name, D4 art/layout/sol duplicates, fuzzy similarity, and theme/color repeats', () => {
-  // 1) All 50 production levels pass cleanly
+  // 1) All 100 production levels pass cleanly
   const prod = auditLevelPackDedup(LEVELS, { rotationEnforceFromId: 21 });
   assert.equal(prod.ok, true, `Production pack failed dedup: ${prod.errors.join('; ')}`);
 
@@ -1127,7 +1131,7 @@ test('OpenDataContext friend leaderboard: main domain sizes sharedCanvas & openD
 
     // 4) Both friend nickname AND right-side score metrics must be drawn cleanly inside [0..listW]
     assert.ok(sharedDraws.some(d => d.kind === 'text' && d.txt.includes('迅萌龙')));
-    assert.ok(sharedDraws.some(d => d.kind === 'text' && d.txt.includes('20/50 画') && d.x <= layout.listW));
+    assert.ok(sharedDraws.some(d => d.kind === 'text' && d.txt.includes('20/100 画') && d.x <= layout.listW));
   } finally {
     globalThis.wx = prevWx;
     globalThis.requestAnimationFrame = prevRaf;
