@@ -64,7 +64,6 @@ export interface IPlatformAdapter {
   loadImage?(relPath: string): Promise<CanvasImageSource | null>;
   /** Load a bundled TrueType/OpenType subset font and return the registered Canvas font-family name. */
   loadFont?(relPath: string): Promise<string | null>;
-  getLaunchLevelId?(): number | null;
   saveCanvasToAlbum?(canvas: CanvasLike): Promise<boolean>;
   /** Ensure the user agreed to the privacy guide before calling privacy-sensitive APIs. Resolves false on refusal. */
   requestPrivacy?(): Promise<boolean>;
@@ -77,8 +76,6 @@ export interface IPlatformAdapter {
   syncFeedbackButton?(rect: { left: number; top: number; width: number; height: number } | null): void;
   /** Fallback when the drawn feedback row is tapped. Returns true if the platform handled it natively. */
   openFeedback?(): boolean;
-  /** Hot-start share-card query: fires when the game returns to foreground with a new `level` query. */
-  onLaunchQuery?(cb: (levelId: number) => void): void;
   /** Initialize WeChat CloudBase (`wx.cloud.init`). Returns true if CloudBase is available. */
   initCloud?(envId?: string): boolean;
   /** Call a deployed WeChat Cloud Function (`wx.cloud.callFunction`). Returns null when offline/unavailable. */

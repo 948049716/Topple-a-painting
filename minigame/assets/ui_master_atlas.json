@@ -1,598 +1,28 @@
 {
   "meta": {
     "image": "ui_master_spritesheet.png",
-    "width": 1600,
-    "height": 2904,
-    "spriteCount": 109,
+    "width": 1400,
+    "height": 1968,
+    "spriteCount": 95,
     "styleReference": "design/ui-screens/00_style_reference.jpeg"
   },
   "frames": {
-    "sign_hanging_wood": {
-      "x": 24,
-      "y": 16,
-      "w": 330,
-      "h": 174,
-      "category": "chrome"
-    },
-    "awning_strip_red_cream": {
-      "x": 384,
-      "y": 38,
-      "w": 676,
-      "h": 86,
-      "category": "chrome"
-    },
-    "banner_wood_bar": {
-      "x": 1088,
-      "y": 32,
-      "w": 482,
-      "h": 122,
-      "category": "chrome",
-      "nineSlice": [
-        32,
-        32,
-        32,
-        32
-      ]
-    },
-    "frame_board_wood": {
-      "x": 20,
-      "y": 224,
+    "frame_board_bamboo_panda": {
+      "x": 4,
+      "y": 4,
       "w": 252,
       "h": 254,
-      "category": "frame",
+      "category": "skin_frame",
       "nineSlice": [
         46,
         46,
         46,
         46
       ]
-    },
-    "frame_modal_wood": {
-      "x": 296,
-      "y": 224,
-      "w": 252,
-      "h": 254,
-      "category": "frame",
-      "nineSlice": [
-        46,
-        46,
-        46,
-        46
-      ]
-    },
-    "card_parchment_panel": {
-      "x": 580,
-      "y": 238,
-      "w": 232,
-      "h": 192,
-      "category": "frame",
-      "nineSlice": [
-        28,
-        28,
-        28,
-        28
-      ]
-    },
-    "card_rank_row_normal": {
-      "x": 838,
-      "y": 234,
-      "w": 352,
-      "h": 88,
-      "category": "frame",
-      "nineSlice": [
-        20,
-        20,
-        20,
-        20
-      ]
-    },
-    "card_rank_row_me": {
-      "x": 838,
-      "y": 338,
-      "w": 352,
-      "h": 88,
-      "category": "frame",
-      "nineSlice": [
-        20,
-        20,
-        20,
-        20
-      ]
-    },
-    "progress_bar_track": {
-      "x": 1216,
-      "y": 244,
-      "w": 352,
-      "h": 50,
-      "category": "bar",
-      "nineSlice": [
-        22,
-        22,
-        22,
-        22
-      ]
-    },
-    "progress_bar_fill": {
-      "x": 1220,
-      "y": 320,
-      "w": 342,
-      "h": 40,
-      "category": "bar",
-      "nineSlice": [
-        16,
-        16,
-        16,
-        16
-      ]
-    },
-    "btn_circle_base": {
-      "x": 32,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_help": {
-      "x": 188,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_sound": {
-      "x": 344,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_mute": {
-      "x": 500,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_gear": {
-      "x": 656,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_trophy": {
-      "x": 812,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_palette": {
-      "x": 968,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_back": {
-      "x": 1124,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_close": {
-      "x": 1280,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_circle_share": {
-      "x": 1436,
-      "y": 520,
-      "w": 100,
-      "h": 106,
-      "category": "button"
-    },
-    "btn_pill_wood": {
-      "x": 26,
-      "y": 668,
-      "w": 248,
-      "h": 100,
-      "category": "button",
-      "nineSlice": [
-        44,
-        44,
-        44,
-        44
-      ]
-    },
-    "btn_pill_orange": {
-      "x": 294,
-      "y": 668,
-      "w": 248,
-      "h": 100,
-      "category": "button",
-      "nineSlice": [
-        44,
-        44,
-        44,
-        44
-      ]
-    },
-    "btn_pill_green": {
-      "x": 562,
-      "y": 668,
-      "w": 248,
-      "h": 100,
-      "category": "button",
-      "nineSlice": [
-        44,
-        44,
-        44,
-        44
-      ]
-    },
-    "btn_pill_disabled": {
-      "x": 830,
-      "y": 668,
-      "w": 248,
-      "h": 100,
-      "category": "button",
-      "nineSlice": [
-        44,
-        44,
-        44,
-        44
-      ]
-    },
-    "icon_undo": {
-      "x": 1116,
-      "y": 684,
-      "w": 64,
-      "h": 64,
-      "category": "icon"
-    },
-    "icon_bulb": {
-      "x": 1210,
-      "y": 684,
-      "w": 64,
-      "h": 64,
-      "category": "icon"
-    },
-    "icon_reset": {
-      "x": 1304,
-      "y": 684,
-      "w": 64,
-      "h": 64,
-      "category": "icon"
-    },
-    "icon_play": {
-      "x": 1398,
-      "y": 684,
-      "w": 64,
-      "h": 64,
-      "category": "icon"
-    },
-    "icon_star_gold": {
-      "x": 1492,
-      "y": 684,
-      "w": 64,
-      "h": 64,
-      "category": "icon"
-    },
-    "badge_red_dot": {
-      "x": 34,
-      "y": 848,
-      "w": 40,
-      "h": 40,
-      "category": "badge"
-    },
-    "medal_rank_1": {
-      "x": 104,
-      "y": 830,
-      "w": 76,
-      "h": 76,
-      "category": "badge"
-    },
-    "medal_rank_2": {
-      "x": 200,
-      "y": 830,
-      "w": 76,
-      "h": 76,
-      "category": "badge"
-    },
-    "medal_rank_3": {
-      "x": 296,
-      "y": 830,
-      "w": 76,
-      "h": 76,
-      "category": "badge"
-    },
-    "toggle_on": {
-      "x": 410,
-      "y": 838,
-      "w": 108,
-      "h": 60,
-      "category": "control"
-    },
-    "toggle_off": {
-      "x": 542,
-      "y": 838,
-      "w": 108,
-      "h": 60,
-      "category": "control"
-    },
-    "badge_cadpa_8plus": {
-      "x": 680,
-      "y": 836,
-      "w": 94,
-      "h": 60,
-      "category": "badge"
-    },
-    "tag_pending_orange": {
-      "x": 790,
-      "y": 840,
-      "w": 130,
-      "h": 54,
-      "category": "badge"
-    },
-    "tag_pending_muted": {
-      "x": 936,
-      "y": 840,
-      "w": 130,
-      "h": 54,
-      "category": "badge"
-    },
-    "card_level_cleared": {
-      "x": 1089,
-      "y": 807,
-      "w": 152,
-      "h": 166,
-      "category": "card"
-    },
-    "card_level_next": {
-      "x": 1255,
-      "y": 807,
-      "w": 152,
-      "h": 166,
-      "category": "card"
-    },
-    "card_level_locked": {
-      "x": 1421,
-      "y": 807,
-      "w": 152,
-      "h": 166,
-      "category": "card"
-    },
-    "domino_normal": {
-      "x": 30,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "domino_turn_up": {
-      "x": 188,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "domino_turn_right": {
-      "x": 346,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "domino_turn_down": {
-      "x": 504,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "domino_turn_left": {
-      "x": 662,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "domino_split": {
-      "x": 820,
-      "y": 1016,
-      "w": 128,
-      "h": 132,
-      "category": "domino"
-    },
-    "token_push_ready": {
-      "x": 998,
-      "y": 1048,
-      "w": 60,
-      "h": 64,
-      "category": "domino"
-    },
-    "token_push_spent": {
-      "x": 1084,
-      "y": 1048,
-      "w": 60,
-      "h": 64,
-      "category": "domino"
-    },
-    "cell_recessed_slot": {
-      "x": 1194,
-      "y": 1016,
-      "w": 128,
-      "h": 128,
-      "category": "domino"
-    },
-    "tile_R": {
-      "x": 28,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_O": {
-      "x": 169,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_Y": {
-      "x": 310,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_G": {
-      "x": 451,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_S": {
-      "x": 592,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_P": {
-      "x": 733,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_C": {
-      "x": 874,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_T": {
-      "x": 1015,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_B": {
-      "x": 1156,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_K": {
-      "x": 1297,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "tile_W": {
-      "x": 1438,
-      "y": 1196,
-      "w": 122,
-      "h": 126,
-      "category": "tile"
-    },
-    "domino_emblem_up": {
-      "x": 36,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "domino"
-    },
-    "domino_emblem_right": {
-      "x": 160,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "domino"
-    },
-    "domino_emblem_down": {
-      "x": 284,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "domino"
-    },
-    "domino_emblem_left": {
-      "x": 408,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "domino"
-    },
-    "domino_emblem_split": {
-      "x": 532,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "domino"
-    },
-    "card_level_gold": {
-      "x": 719,
-      "y": 1363,
-      "w": 152,
-      "h": 166,
-      "category": "card"
-    },
-    "domino_sakura_normal": {
-      "x": 906,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
-    },
-    "domino_sakura_split": {
-      "x": 1018,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
-    },
-    "domino_whale_normal": {
-      "x": 1130,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
-    },
-    "domino_whale_split": {
-      "x": 1242,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
-    },
-    "domino_panda_normal": {
-      "x": 1354,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
-    },
-    "domino_panda_split": {
-      "x": 1466,
-      "y": 1394,
-      "w": 96,
-      "h": 96,
-      "category": "skin_domino"
     },
     "frame_board_sakura_cat": {
-      "x": 20,
-      "y": 1570,
+      "x": 260,
+      "y": 4,
       "w": 252,
       "h": 254,
       "category": "skin_frame",
@@ -604,8 +34,8 @@
       ]
     },
     "frame_board_starlight_whale": {
-      "x": 296,
-      "y": 1570,
+      "x": 516,
+      "y": 4,
       "w": 252,
       "h": 254,
       "category": "skin_frame",
@@ -616,12 +46,12 @@
         46
       ]
     },
-    "frame_board_bamboo_panda": {
-      "x": 572,
-      "y": 1570,
+    "frame_board_wood": {
+      "x": 772,
+      "y": 4,
       "w": 252,
       "h": 254,
-      "category": "skin_frame",
+      "category": "frame",
       "nineSlice": [
         46,
         46,
@@ -629,236 +59,684 @@
         46
       ]
     },
-    "ornament_sakura_flower": {
-      "x": 880,
-      "y": 1646,
-      "w": 64,
-      "h": 64,
-      "category": "skin_ornament"
+    "frame_modal_wood": {
+      "x": 1028,
+      "y": 4,
+      "w": 252,
+      "h": 254,
+      "category": "frame",
+      "nineSlice": [
+        46,
+        46,
+        46,
+        46
+      ]
     },
-    "ornament_sakura_petal": {
-      "x": 980,
-      "y": 1646,
-      "w": 64,
-      "h": 64,
-      "category": "skin_ornament"
-    },
-    "ornament_whale_corner": {
-      "x": 1084,
-      "y": 1636,
-      "w": 84,
-      "h": 84,
-      "category": "skin_ornament"
-    },
-    "ornament_panda_knot": {
-      "x": 1208,
-      "y": 1642,
-      "w": 72,
-      "h": 72,
-      "category": "skin_ornament"
-    },
-    "icon_lock_wood": {
-      "x": 1316,
-      "y": 1642,
-      "w": 72,
-      "h": 72,
-      "category": "icon"
+    "skin_awning_bamboo_panda": {
+      "x": 4,
+      "y": 262,
+      "w": 680,
+      "h": 224,
+      "category": "skin_awning"
     },
     "skin_awning_sakura_cat": {
-      "x": 24,
-      "y": 1872,
+      "x": 688,
+      "y": 262,
       "w": 680,
       "h": 208,
       "category": "skin_awning"
     },
     "skin_awning_starlight_whale": {
-      "x": 744,
-      "y": 1872,
+      "x": 4,
+      "y": 490,
       "w": 680,
       "h": 208,
       "category": "skin_awning"
     },
-    "skin_awning_bamboo_panda": {
-      "x": 24,
-      "y": 2104,
-      "w": 680,
-      "h": 224,
-      "category": "skin_awning"
+    "card_parchment_panel": {
+      "x": 688,
+      "y": 490,
+      "w": 232,
+      "h": 192,
+      "category": "frame",
+      "nineSlice": [
+        28,
+        28,
+        28,
+        28
+      ]
+    },
+    "sign_hanging_wood": {
+      "x": 924,
+      "y": 490,
+      "w": 330,
+      "h": 174,
+      "category": "chrome"
+    },
+    "card_level_cleared": {
+      "x": 4,
+      "y": 702,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "card_level_gold": {
+      "x": 160,
+      "y": 702,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "card_level_locked": {
+      "x": 316,
+      "y": 702,
+      "w": 152,
+      "h": 166,
+      "category": "card"
+    },
+    "card_level_next": {
+      "x": 472,
+      "y": 702,
+      "w": 152,
+      "h": 166,
+      "category": "card"
     },
     "skin_awning_warm_wood": {
-      "x": 744,
-      "y": 2136,
+      "x": 628,
+      "y": 702,
       "w": 680,
       "h": 161,
       "category": "skin_awning"
     },
-    "mascot_sakura_cat_idle_0": {
-      "x": 24,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_idle_1": {
-      "x": 218,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_watch_0": {
-      "x": 412,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_watch_1": {
-      "x": 606,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_combo_0": {
-      "x": 800,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_combo_1": {
-      "x": 994,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_pet_0": {
-      "x": 1188,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_sakura_cat_pet_1": {
-      "x": 1382,
-      "y": 2352,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_idle_0": {
-      "x": 24,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_idle_1": {
-      "x": 218,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_watch_0": {
-      "x": 412,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_watch_1": {
-      "x": 606,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_combo_0": {
-      "x": 800,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_combo_1": {
-      "x": 994,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_pet_0": {
-      "x": 1188,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_starlight_whale_pet_1": {
-      "x": 1382,
-      "y": 2536,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_bamboo_panda_idle_0": {
-      "x": 24,
-      "y": 2720,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_bamboo_panda_idle_1": {
-      "x": 218,
-      "y": 2720,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_bamboo_panda_watch_0": {
-      "x": 412,
-      "y": 2720,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
-    "mascot_bamboo_panda_watch_1": {
-      "x": 606,
-      "y": 2720,
-      "w": 160,
-      "h": 160,
-      "category": "skin_mascot"
-    },
     "mascot_bamboo_panda_combo_0": {
-      "x": 800,
-      "y": 2720,
+      "x": 4,
+      "y": 872,
       "w": 160,
       "h": 160,
       "category": "skin_mascot"
     },
     "mascot_bamboo_panda_combo_1": {
-      "x": 994,
-      "y": 2720,
+      "x": 168,
+      "y": 872,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_idle_0": {
+      "x": 332,
+      "y": 872,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_idle_1": {
+      "x": 496,
+      "y": 872,
       "w": 160,
       "h": 160,
       "category": "skin_mascot"
     },
     "mascot_bamboo_panda_pet_0": {
-      "x": 1188,
-      "y": 2720,
+      "x": 660,
+      "y": 872,
       "w": 160,
       "h": 160,
       "category": "skin_mascot"
     },
     "mascot_bamboo_panda_pet_1": {
-      "x": 1382,
-      "y": 2720,
+      "x": 824,
+      "y": 872,
       "w": 160,
       "h": 160,
       "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_watch_0": {
+      "x": 988,
+      "y": 872,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_bamboo_panda_watch_1": {
+      "x": 1152,
+      "y": 872,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_combo_0": {
+      "x": 4,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_combo_1": {
+      "x": 168,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_idle_0": {
+      "x": 332,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_idle_1": {
+      "x": 496,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_pet_0": {
+      "x": 660,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_pet_1": {
+      "x": 824,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_watch_0": {
+      "x": 988,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_sakura_cat_watch_1": {
+      "x": 1152,
+      "y": 1036,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_combo_0": {
+      "x": 4,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_combo_1": {
+      "x": 168,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_idle_0": {
+      "x": 332,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_idle_1": {
+      "x": 496,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_pet_0": {
+      "x": 660,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_pet_1": {
+      "x": 824,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_watch_0": {
+      "x": 988,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "mascot_starlight_whale_watch_1": {
+      "x": 1152,
+      "y": 1200,
+      "w": 160,
+      "h": 160,
+      "category": "skin_mascot"
+    },
+    "tile_B": {
+      "x": 4,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_C": {
+      "x": 130,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_G": {
+      "x": 256,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_K": {
+      "x": 382,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_O": {
+      "x": 508,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_P": {
+      "x": 634,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_R": {
+      "x": 760,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_S": {
+      "x": 886,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_T": {
+      "x": 1012,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_W": {
+      "x": 1138,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "tile_Y": {
+      "x": 1264,
+      "y": 1364,
+      "w": 122,
+      "h": 126,
+      "category": "tile"
+    },
+    "banner_wood_bar": {
+      "x": 4,
+      "y": 1494,
+      "w": 482,
+      "h": 122,
+      "category": "chrome",
+      "nineSlice": [
+        32,
+        32,
+        32,
+        32
+      ]
+    },
+    "btn_circle_back": {
+      "x": 490,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_close": {
+      "x": 594,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_gear": {
+      "x": 698,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_mute": {
+      "x": 802,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_palette": {
+      "x": 906,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_share": {
+      "x": 1010,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_sound": {
+      "x": 1114,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "btn_circle_trophy": {
+      "x": 1218,
+      "y": 1494,
+      "w": 100,
+      "h": 106,
+      "category": "button"
+    },
+    "domino_emblem_down": {
+      "x": 4,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_left": {
+      "x": 104,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_right": {
+      "x": 204,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_split": {
+      "x": 304,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_emblem_up": {
+      "x": 404,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "domino"
+    },
+    "domino_panda_normal": {
+      "x": 504,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_panda_split": {
+      "x": 604,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_sakura_normal": {
+      "x": 704,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_sakura_split": {
+      "x": 804,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_whale_normal": {
+      "x": 904,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "domino_whale_split": {
+      "x": 1004,
+      "y": 1620,
+      "w": 96,
+      "h": 96,
+      "category": "skin_domino"
+    },
+    "card_rank_row_me": {
+      "x": 4,
+      "y": 1720,
+      "w": 352,
+      "h": 88,
+      "category": "frame",
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "card_rank_row_normal": {
+      "x": 360,
+      "y": 1720,
+      "w": 352,
+      "h": 88,
+      "category": "frame",
+      "nineSlice": [
+        20,
+        20,
+        20,
+        20
+      ]
+    },
+    "awning_strip_red_cream": {
+      "x": 716,
+      "y": 1720,
+      "w": 676,
+      "h": 86,
+      "category": "chrome"
+    },
+    "ornament_whale_corner": {
+      "x": 4,
+      "y": 1812,
+      "w": 84,
+      "h": 84,
+      "category": "skin_ornament"
+    },
+    "medal_rank_1": {
+      "x": 92,
+      "y": 1812,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "medal_rank_2": {
+      "x": 172,
+      "y": 1812,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "medal_rank_3": {
+      "x": 252,
+      "y": 1812,
+      "w": 76,
+      "h": 76,
+      "category": "badge"
+    },
+    "icon_lock_wood": {
+      "x": 332,
+      "y": 1812,
+      "w": 72,
+      "h": 72,
+      "category": "icon"
+    },
+    "ornament_panda_knot": {
+      "x": 408,
+      "y": 1812,
+      "w": 72,
+      "h": 72,
+      "category": "skin_ornament"
+    },
+    "icon_bulb": {
+      "x": 484,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_play": {
+      "x": 552,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_reset": {
+      "x": 620,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_star_gold": {
+      "x": 688,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "icon_undo": {
+      "x": 756,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "icon"
+    },
+    "ornament_sakura_flower": {
+      "x": 824,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "skin_ornament"
+    },
+    "ornament_sakura_petal": {
+      "x": 892,
+      "y": 1812,
+      "w": 64,
+      "h": 64,
+      "category": "skin_ornament"
+    },
+    "token_push_ready": {
+      "x": 960,
+      "y": 1812,
+      "w": 60,
+      "h": 64,
+      "category": "domino"
+    },
+    "token_push_spent": {
+      "x": 1024,
+      "y": 1812,
+      "w": 60,
+      "h": 64,
+      "category": "domino"
+    },
+    "toggle_off": {
+      "x": 1088,
+      "y": 1812,
+      "w": 108,
+      "h": 60,
+      "category": "control"
+    },
+    "toggle_on": {
+      "x": 1200,
+      "y": 1812,
+      "w": 108,
+      "h": 60,
+      "category": "control"
+    },
+    "badge_cadpa_8plus": {
+      "x": 4,
+      "y": 1900,
+      "w": 94,
+      "h": 60,
+      "category": "badge"
+    },
+    "tag_pending_orange": {
+      "x": 102,
+      "y": 1900,
+      "w": 130,
+      "h": 54,
+      "category": "badge"
+    },
+    "progress_bar_track": {
+      "x": 236,
+      "y": 1900,
+      "w": 352,
+      "h": 50,
+      "category": "bar",
+      "nineSlice": [
+        22,
+        22,
+        22,
+        22
+      ]
+    },
+    "progress_bar_fill": {
+      "x": 592,
+      "y": 1900,
+      "w": 342,
+      "h": 40,
+      "category": "bar",
+      "nineSlice": [
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    "badge_red_dot": {
+      "x": 938,
+      "y": 1900,
+      "w": 40,
+      "h": 40,
+      "category": "badge"
     }
   }
 }

@@ -5,14 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-import { CloudSyncService } from '../minigame/src/core/cloud-sync.js';
+import { CloudSyncService } from '../minigame/src/services/cloud-sync.js';
 import { LEVEL_PACK_FILES, SKINS } from '../minigame/src/core/constants.js';
 import { GameEngine } from '../minigame/src/core/engine.js';
 import { buildLeaderboard } from '../minigame/src/core/leaderboard.js';
 import { SaveManager } from '../minigame/src/core/save.js';
 
 const require = createRequire(import.meta.url);
-const { handleGameApi, getBeijingDateKey } = require('../cloudfunctions/gameApi/core.js');
+const gameApiCore = require('../cloudfunctions/gameApi/core.js');
+const { handleGameApi, getBeijingDateKey } = gameApiCore;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEVELS = LEVEL_PACK_FILES.flatMap(rel =>
@@ -54,6 +55,24 @@ function createMemoryCloudDB() {
           return (b.globalBestChain || 0) - (a.globalBestChain || 0);
         });
         return all.slice(0, limit);
+      },
+      async countBetterUsers(tab, me) {
+        let count = 0;
+        for (const u of users.values()) {
+          const uc = u.clearedCount || 0;
+          const ug = u.goldFrames || 0;
+          const ub = u.globalBestChain || 0;
+          if (tab === 'chain') {
+            if (ub > me.globalBestChain || (ub === me.globalBestChain && (uc > me.clearedCount || (uc === me.clearedCount && ug > me.goldFrames)))) {
+              count++;
+            }
+          } else {
+            if (uc > me.clearedCount || (uc === me.clearedCount && (ug > me.goldFrames || (ug === me.goldFrames && ub > me.globalBestChain)))) {
+              count++;
+            }
+          }
+        }
+        return count;
       },
       async getDynamicCode(code) {
         return dynamicCodes.get(code) || null;
@@ -285,6 +304,12 @@ test('Cloud C05: global cloud leaderboard sorts real players with avatars & nick
   assert.equal(progCloud.entries[0].avatarUrl, 'https://thirdwx.qlogo.cn/cat.png');
   assert.equal(progCloud.entries[1].name, '竹林大侠');
   assert.equal(progCloud.entries[1].isMe, true);
+  // Privacy: raw WeChat OPENIDs must NEVER appear in public leaderboard entries
+  for (const e of progCloud.entries) {
+    assert.notEqual(e.id, 'player_1');
+    assert.notEqual(e.id, 'player_2');
+    assert.match(e.id, /^p_[0-9a-f]{12}$/);
+  }
 
   const builtProg = buildLeaderboard(p2.save, 'progress', progCloud);
   assert.equal(builtProg.isCloud, true);
@@ -339,5 +364,83 @@ test('Cloud C06: leaderboard loading state suppresses fake benchmark flash befor
   const offCloud = new CloudSyncService(/** @type {any} */ (offPlatform), eng, sm);
   await offCloud.initAndLogin();
   assert.equal(offCloud.isLeaderboardLoading('progress'), false);
+});
+
+test('Cloud C07: server-only check-in rejects offline/forged dates, clamps leaderboard anti-cheat bounds, computes exact rank > 50, and matches client constants', async () => {
+  const db = createMemoryCloudDB();
+  const now = Date.UTC(2026, 10, 29, 16, 0, 0);
+
+  // 1) Client <-> Server constants strictly match
+  assert.deepEqual(gameApiCore.ALL_SKIN_IDS, SKINS.map(s => s.id));
+  const checkinSkin = SKINS.find(s => s.unlockType === 'checkin');
+  const levelSkin = SKINS.find(s => s.unlockType === 'level_clear');
+  const freeSkin = SKINS.find(s => s.unlockType === 'free_gift');
+  assert.equal(gameApiCore.CHECKIN_SKIN_ID, checkinSkin?.id);
+  assert.equal(gameApiCore.CHECKIN_TARGET, checkinSkin?.unlockTarget);
+  assert.equal(gameApiCore.LEVEL_CLEAR_SKIN_ID, levelSkin?.id);
+  assert.equal(gameApiCore.LEVEL_CLEAR_TARGET, levelSkin?.unlockTarget);
+  assert.equal(gameApiCore.FREE_GIFT_SKIN_ID, freeSkin?.id);
+  assert.equal(gameApiCore.MAX_LEVEL_ID, LEVELS.length);
+  const maxTiles = Math.max(...LEVELS.map(lv => lv.art.join('').replace(/\./g, '').length));
+  assert.equal(gameApiCore.MAX_SINGLE_PUSH_CHAIN, maxTiles);
+
+  // 2) Offline check-in is refused and GameEngine exposes no local check-in method
+  const offStorage = new Map();
+  const offPlatform = {
+    name: /** @type {const} */ ('web'),
+    readStorage(k) { return offStorage.has(k) ? offStorage.get(k) : null; },
+    writeStorage(k, v) { offStorage.set(k, v); }
+  };
+  const sm = new SaveManager(offPlatform);
+  sm.load();
+  const eng = new GameEngine(LEVELS, sm);
+  assert.equal(typeof (/** @type {any} */ (eng)).checkInForSkin, 'undefined', 'Offline check-in method must not exist');
+  const offCloud = new CloudSyncService(/** @type {any} */ (offPlatform), eng, sm);
+  const offCheck = await offCloud.checkIn();
+  assert.equal(offCheck.ok, false);
+  assert.equal(offCheck.reason, 'OFFLINE');
+  assert.equal(sm.getCheckInCount(), 0);
+  assert.equal(sm.isSkinUnlocked('sakura_cat'), false);
+
+  // 3) Forged check-in dates, out-of-range level IDs (>50), and absurd chains (>112) are rejected/clamped
+  const forged = await handleGameApi(db.makeStore('cheater_99', now), {
+    action: 'login',
+    localSave: {
+      skinCheckInDates: ['2026-11-27', '2026-11-28', '2026-11-29'],
+      highestUnlockedLevel: 199,
+      globalBestChain: 999999,
+      clearedLevels: {
+        1: { bestChain: 5000, perfect: true, bestPushes: 1 },
+        51: { bestChain: 50, perfect: true, bestPushes: 1 },
+        180: { bestChain: 80, perfect: true, bestPushes: 1 }
+      }
+    }
+  });
+  assert.deepEqual(forged.user.skinCheckInDates, [], 'Server must ignore client-supplied skinCheckInDates');
+  assert.equal(forged.user.unlockedSkins.includes('sakura_cat'), false);
+  assert.equal(forged.user.clearedCount, 1, 'Levels beyond MAX_LEVEL_ID (50) must be dropped');
+  assert.equal(forged.user.clearedLevels[1].bestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
+  assert.equal(forged.user.globalBestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
+  assert.equal(forged.user.highestUnlockedLevel, 2);
+
+  // 4) Exact rank outside Top 50 (e.g. 15 better users when querying limit=10)
+  for (let i = 1; i <= 15; i++) {
+    await handleGameApi(db.makeStore(`top_user_${i}`, now + i), {
+      action: 'syncSave',
+      save: {
+        clearedLevels: {
+          1: { bestChain: 22, perfect: true, bestPushes: 1 },
+          2: { bestChain: 27, perfect: true, bestPushes: 2 }
+        },
+        globalBestChain: 27
+      }
+    });
+  }
+  await handleGameApi(db.makeStore('rookie_user', now + 100), { action: 'login' });
+  const lb = await handleGameApi(db.makeStore('rookie_user', now + 101), { action: 'getLeaderboard', tab: 'progress', limit: 10 });
+  assert.equal(lb.entries.length, 10);
+  assert.equal(lb.myEntry.isMe, true);
+  assert.equal(lb.myEntry.rank, 17, 'Exact rank must count all better users (15 + cheater_99 + 1 = 17), not entries.length + 1');
+  assert.notEqual(lb.myEntry.id, 'rookie_user');
 });
 

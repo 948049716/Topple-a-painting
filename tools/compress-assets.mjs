@@ -4,7 +4,7 @@
  *
  * Policy (AGENTS.md):
  * - Every raster image (.png / .jpg / .jpeg / .webp) placed under `minigame/` MUST be compressed
- *   through this tool and registered in `minigame/assets/asset_compression_manifest.json` before
+ *   through this tool and registered in `design/asset_compression_manifest.json` before
  *   entering the repo (enforced automatically by `tools/verify-minigame.mjs` in `npm run verify:all`).
  * - Distortion guard:
  *   * PNG: Runs 100% lossless `optipng -o2 -strip all` first. Optionally evaluates high-fidelity
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MG_DIR = path.join(ROOT, 'minigame');
-const MANIFEST_PATH = path.join(MG_DIR, 'assets', 'asset_compression_manifest.json');
+const MANIFEST_PATH = path.join(ROOT, 'design', 'asset_compression_manifest.json');
 const RASTER_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const FORCE = process.argv.includes('--force');
 

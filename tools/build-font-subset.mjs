@@ -2,10 +2,10 @@
 /**
  * Automated UI Font Scanner & Subsetter for 《推倒一幅画》
  *
- * Scans every runtime JS & JSON file in `minigame/` (excluding code comments) to collect
- * the exact set of characters rendered in-game, then runs `pyftsubset` on the commercially-free
- * SIL OFL rounded Chinese font `ChillRoundGothic_Bold.ttf` (寒蝉圆黑体 Bold) to produce a
- * tiny, crisp TrueType subset at `minigame/assets/game_font.ttf`.
+ * Uses `tools/lib/font-chars.mjs` to scan every runtime JS & level JSON file in `minigame/`
+ * plus cloud-returned toast messages in `cloudfunctions/gameApi/core.js`, then runs `pyftsubset`
+ * on the commercially-free SIL OFL rounded Chinese font `ChillRoundGothic_Bold.ttf` (寒蝉圆黑体 Bold)
+ * to produce a minimal TrueType subset at `minigame/assets/game_font.ttf`.
  *
  * Usage:
  *   npm run build:font
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { collectRuntimeUsedChars } from './lib/font-chars.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_TTF = process.env.SOURCE_FONT_TTF || '/tmp/ChillRoundGothic_Bold.ttf';
@@ -21,172 +22,13 @@ const SOURCE_URL = 'https://raw.githubusercontent.com/Warren2060/ChillRoundGothi
 const OUT_TTF = path.join(ROOT, 'minigame', 'assets', 'game_font.ttf');
 const MANIFEST_TXT = path.join(ROOT, 'design', 'fonts', 'used_chars.txt');
 
-/**
- * Recursively collect files with matching extensions under a directory.
- * @param {string} dir
- * @param {string[]} exts
- * @returns {string[]}
- */
-function walk(dir, exts) {
-  /** @type {string[]} */
-  const out = [];
-  if (!fs.existsSync(dir)) return out;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fp = path.join(dir, ent.name);
-    if (ent.isDirectory()) out.push(...walk(fp, exts));
-    else if (exts.some(e => ent.name.endsWith(e))) out.push(fp);
-  }
-  return out;
-}
-
-/**
- * Extract string content from JS source while ignoring line & block comments.
- * Handles single quotes, double quotes, and template literals cleanly.
- * @param {string} code
- * @returns {string}
- */
-function extractJsStringChars(code) {
-  let out = '';
-  const n = code.length;
-  let i = 0;
-  while (i < n) {
-    const ch = code[i];
-    const next = code[i + 1];
-    // Skip // line comments
-    if (ch === '/' && next === '/') {
-      i += 2;
-      while (i < n && code[i] !== '\n') i++;
-      continue;
-    }
-    // Skip /* block comments */
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (i < n && !(code[i] === '*' && code[i + 1] === '/')) i++;
-      i += 2;
-      continue;
-    }
-    // Single or double quoted string
-    if (ch === "'" || ch === '"') {
-      const quote = ch;
-      i++;
-      while (i < n && code[i] !== quote) {
-        if (code[i] === '\\' && i + 1 < n) {
-          i += 2;
-          continue;
-        }
-        out += code[i++];
-      }
-      i++;
-      continue;
-    }
-    // Template literal (preserve text outside ${...}; nested strings inside ${...} will also be scanned)
-    if (ch === '`') {
-      i++;
-      while (i < n && code[i] !== '`') {
-        if (code[i] === '\\' && i + 1 < n) {
-          i += 2;
-          continue;
-        }
-        if (code[i] === '$' && code[i + 1] === '{') {
-          i += 2;
-          let depth = 1;
-          let expr = '';
-          while (i < n && depth > 0) {
-            if (code[i] === '{') depth++;
-            else if (code[i] === '}') {
-              depth--;
-              if (depth === 0) break;
-            }
-            expr += code[i++];
-          }
-          out += extractJsStringChars(expr);
-          i++;
-          continue;
-        }
-        out += code[i++];
-      }
-      i++;
-      continue;
-    }
-    i++;
-  }
-  return out;
-}
-
-/**
- * Recursively collect all string values inside parsed JSON data.
- * @param {unknown} val
- * @returns {string}
- */
-function extractJsonStrings(val) {
-  if (typeof val === 'string') return val;
-  if (Array.isArray(val)) return val.map(extractJsonStrings).join('');
-  if (val && typeof val === 'object') {
-    return Object.values(val).map(extractJsonStrings).join('');
-  }
-  return '';
-}
-
-function collectUsedChars() {
-  const charSet = new Set();
-
-  // 1) Always include full printable ASCII (numbers, letters, basic symbols)
-  for (let cp = 0x20; cp <= 0x7e; cp++) {
-    charSet.add(String.fromCodePoint(cp));
-  }
-  // Essential UI punctuation, arrows & symbols
-  for (const ch of '·×—…「」【】（）《》！？，。、：；✓→←↑↓★☆±') {
-    charSet.add(ch);
-  }
-
-  // 2) Scan all runtime JS & JSON files in minigame/ + spritesheet builder text
-  const jsFiles = [
-    ...walk(path.join(ROOT, 'minigame', 'src'), ['.js']),
-    ...walk(path.join(ROOT, 'minigame', 'openDataContext'), ['.js']),
-    path.join(ROOT, 'minigame', 'game.js')
-  ].filter(f => fs.existsSync(f));
-
-  for (const fp of jsFiles) {
-    const extracted = extractJsStringChars(fs.readFileSync(fp, 'utf8'));
-    for (const ch of extracted) {
-      const cp = ch.codePointAt(0) || 0;
-      // Exclude emoji supplementary planes (rendered by OS fallback if ever needed) & control chars
-      if (cp >= 0x20 && cp <= 0xffff && cp !== 0xfe0f) {
-        charSet.add(ch);
-      }
-    }
-  }
-
-  // Also scan baked spritesheet labels ("待完成", "8+", etc.)
-  const sheetBuilder = path.join(ROOT, 'tools', 'build-ui-spritesheet.mjs');
-  if (fs.existsSync(sheetBuilder)) {
-    for (const ch of '待完成8+') charSet.add(ch);
-  }
-
-  const jsonFiles = walk(path.join(ROOT, 'minigame', 'levels'), ['.json']);
-  for (const fp of jsonFiles) {
-    const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
-    // Extract level titles/names/tags (skip huge pixel art ASCII grids already covered by ASCII)
-    if (Array.isArray(data)) {
-      for (const lv of data) {
-        for (const ch of extractJsonStrings({ name: lv.name, diff: lv.diff, tag: lv.tag, title: lv.title })) {
-          const cp = ch.codePointAt(0) || 0;
-          if (cp >= 0x20 && cp <= 0xffff) charSet.add(ch);
-        }
-      }
-    }
-  }
-
-  return Array.from(charSet).sort((a, b) => (a.codePointAt(0) || 0) - (b.codePointAt(0) || 0));
-}
-
 function main() {
   if (!fs.existsSync(SOURCE_TTF)) {
     console.log(`Downloading ChillRoundGothic_Bold.ttf to ${SOURCE_TTF}...`);
     execFileSync('curl', ['-sL', SOURCE_URL, '-o', SOURCE_TTF], { stdio: 'inherit' });
   }
 
-  const chars = collectUsedChars();
+  const chars = collectRuntimeUsedChars(ROOT);
   const cjkCount = chars.filter(c => {
     const cp = c.codePointAt(0) || 0;
     return cp >= 0x4e00 && cp <= 0x9fff;

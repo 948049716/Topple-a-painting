@@ -986,10 +986,8 @@ async function build() {
     img.src = '/ai-sprites/' + name + '.png';
   });
 
-  // === ROW 3 (y=510..635): 10 Circular Carved Wooden Buttons (AI-generated storybook wood style) ===
+  // === ROW 3 (y=510..635): 8 Active Circular Carved Wooden Buttons (AI-generated storybook wood style) ===
   const circleKinds = [
-    ['btn_circle_base', null],
-    ['btn_circle_help', 'help'],
     ['btn_circle_sound', 'sound'],
     ['btn_circle_mute', 'mute'],
     ['btn_circle_gear', 'gear'],
@@ -1003,7 +1001,7 @@ async function build() {
     const [name, icon] = circleKinds[i];
     const cx = 82 + i * 156;
     const cy = 568;
-    const aiImg = icon ? await loadAi(name) : null;
+    const aiImg = await loadAi(name);
     if (aiImg) {
       ctx.drawImage(aiImg, cx - 50, cy - 48, 100, 106);
     } else {
@@ -1012,19 +1010,7 @@ async function build() {
     reg(name, cx - 50, cy - 48, 100, 106, 'button');
   }
 
-  // === ROW 4 (y=655..780): 4 Blank Wooden Pill Bases + 5 Standalone Action Icons ===
-  const pills = [
-    ['btn_pill_wood', 'wood', false],
-    ['btn_pill_orange', 'orange', false],
-    ['btn_pill_green', 'green', false],
-    ['btn_pill_disabled', 'wood', true]
-  ];
-  pills.forEach(([name, variant, dis], i) => {
-    const px = 32 + i * 268, py = 674, pw = 236, ph = 82;
-    drawWoodPillBlank(ctx, px, py, pw, ph, variant, dis);
-    reg(name, px - 6, py - 6, pw + 12, ph + 18, 'button', [44, 44, 44, 44]);
-  });
-
+  // === ROW 4: 5 Standalone Action Icons (legacy 9-slice pill buttons were replaced by seamless procedural drawStorybookPill) ===
   const standIcons = ['undo', 'bulb', 'reset', 'play', 'star_gold'];
   for (let i = 0; i < standIcons.length; i++) {
     const ic = standIcons[i];
@@ -1039,7 +1025,6 @@ async function build() {
   }
 
   // === ROW 5 (y=800..990): Badges, Medals, Switches & 3 Level-Select Card Bases ===
-  // Red notification dot (AI-generated glossy storybook bead)
   const aiRedDot = await loadAi('badge_red_dot');
   if (aiRedDot) {
     ctx.drawImage(aiRedDot, 34, 848, 40, 40);
@@ -1092,7 +1077,7 @@ async function build() {
   ctx.restore();
   reg('badge_cadpa_8plus', 680, 836, 94, 60, 'badge');
 
-  // Pending tags ("待完成" orange & muted)
+  // Pending tag ("待完成" orange)
   ctx.save();
   ctx.fillStyle = '#ff8e24'; ctx.strokeStyle = '#8f3f0c'; ctx.lineWidth = 2.8;
   rr(ctx, 796, 846, 118, 42, 21); ctx.fill(); ctx.stroke();
@@ -1100,20 +1085,10 @@ async function build() {
   ctx.restore();
   reg('tag_pending_orange', 790, 840, 130, 54, 'badge');
 
-  ctx.save();
-  ctx.fillStyle = '#ded2be'; ctx.strokeStyle = '#85603e'; ctx.lineWidth = 2.5;
-  rr(ctx, 942, 846, 118, 42, 21); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#6e5239'; ctx.font = '900 22px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('待完成', 1001, 868);
-  ctx.restore();
-  reg('tag_pending_muted', 936, 840, 130, 54, 'badge');
-
   // 3 Level-Select Card Bases (Cleared natural wood / Next playable orange / Locked pending)
-  // Note: Ornate Perfect Gold Frame ('card_level_gold') is rendered in Row 8 below!
   drawGalleryClearedWoodCard(ctx, 1094, 812, 140, 152);
   reg('card_level_cleared', 1089, 807, 152, 166, 'card');
 
-  // Next playable card: warm soft cream-apricot framed card with gentle glowing border
   {
     const lx = 1094 + 166, ly = 812, cw = 140, ch = 152;
     ctx.save();
@@ -1129,29 +1104,13 @@ async function build() {
     ctx.restore();
     reg('card_level_next', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
   }
-  // Locked card: cohesive muted aged-oak mitered gallery frame with veiled canvas & crossed twine
   {
     const lx = 1094 + 332, ly = 812, cw = 140, ch = 152;
     drawGalleryLockedCard(ctx, lx, ly, cw, ch);
     reg('card_level_locked', lx - 5, ly - 5, cw + 12, ch + 14, 'card');
   }
 
-  // === ROW 6 (y=1010..1160): Standing Dominoes, Push Tokens & Recessed Cell ===
-  const doms = [
-    ['domino_normal', '.'],
-    ['domino_turn_up', '^'],
-    ['domino_turn_right', '>'],
-    ['domino_turn_down', 'v'],
-    ['domino_turn_left', '<'],
-    ['domino_split', '+']
-  ];
-  doms.forEach(([name, tp], i) => {
-    const dx = 36 + i * 158, dy = 1022, s = 116;
-    drawDomino3D(ctx, dx, dy, s, tp);
-    reg(name, dx - 6, dy - 6, s + 12, s + 16, 'domino');
-  });
-
-  // Push tokens (Ready & Spent)
+  // === ROW 6: Push Tokens (legacy standing domino sprites & recessed cell replaced by Plan B DominoCache) ===
   [['token_push_ready', false], ['token_push_spent', true]].forEach(([name, spent], i) => {
     const tx = 1004 + i * 86, ty = 1054, s = 48;
     ctx.save();
@@ -1165,13 +1124,6 @@ async function build() {
     ctx.restore();
     reg(name, tx - 6, ty - 6, s + 12, s + 16, 'domino');
   });
-
-  // Recessed sage board cell well
-  ctx.save();
-  ctx.fillStyle = '#93a374'; rr(ctx, 1200, 1022, 116, 116, 22); ctx.fill();
-  ctx.strokeStyle = '#7b8c5c'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.restore();
-  reg('cell_recessed_slot', 1194, 1016, 128, 128, 'domino');
 
   // === ROW 7 (y=1185..1330): All 11 Master Palette Fallen Pixel Tiles ===
   Object.keys(PAL).forEach((code, i) => {
@@ -1199,11 +1151,9 @@ async function build() {
     reg(name, ex, ey, 96, 96, 'domino');
   }
 
-  // Ornate Perfect Gold Gallery Frame (baroque carved metallic gold molding + corner filigree + crown crest)
   drawGalleryGoldCard(ctx, 724, 1368, 140, 152);
   reg('card_level_gold', 719, 1363, 152, 166, 'card');
 
-  // === ROW 8 RIGHT (x=906..1560, y=1394..1490): 6 AI Custom Skin Domino Emblems ===
   const skinEmblems = [
     'domino_sakura_normal',
     'domino_sakura_split',
@@ -1249,7 +1199,7 @@ async function build() {
     reg(name, ox, oy, ow, oh, cat);
   }
 
-  // === ROW 10–11 (y=1872..2328): 4 Clean Themed Scalloped Awning Roofs (3 animal-free + humble default warm_wood) ===
+  // === ROW 10–11 (y=1872..2328): 4 Clean Themed Scalloped Awning Roofs ===
   const awnings = [
     ['skin_awning_sakura_cat', 'skin_roof_sakura_cat', 24, 1872, 680, 208],
     ['skin_awning_starlight_whale', 'skin_roof_starlight_whale', 744, 1872, 680, 208],
@@ -1287,18 +1237,82 @@ async function build() {
     }
   }
 
+  // === COMPACT 2D SHELF BIN PACKER (eliminates ~44% empty canvas padding with 4px bleed gutter) ===
+  const PAD = 4;
+  const entries = Object.entries(frames);
+  const sorted = [...entries].sort((a, b) => (b[1].h - a[1].h) || (b[1].w - a[1].w) || a[0].localeCompare(b[0]));
+
+  function packForWidth(maxW) {
+    let curX = PAD;
+    let curY = PAD;
+    let shelfH = 0;
+    let usedW = 0;
+    const placed = [];
+    for (const [name, src] of sorted) {
+      if (curX + src.w + PAD > maxW && curX > PAD) {
+        curX = PAD;
+        curY += shelfH + PAD;
+        shelfH = 0;
+      }
+      placed.push({ name, src, dx: curX, dy: curY });
+      curX += src.w + PAD;
+      if (curX > usedW) usedW = curX;
+      if (src.h > shelfH) shelfH = src.h;
+    }
+    const outW = Math.ceil(usedW / 8) * 8;
+    const outH = Math.ceil((curY + shelfH + PAD) / 8) * 8;
+    return { outW, outH, area: outW * outH, placed };
+  }
+
+  let bestPack = null;
+  for (const candW of [1152, 1280, 1384, 1408, 1536, 1600]) {
+    const p = packForWidth(candW);
+    if (!bestPack || p.area < bestPack.area) bestPack = p;
+  }
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = bestPack.outW;
+  outCanvas.height = bestPack.outH;
+  const outCtx = outCanvas.getContext('2d');
+  const packedFrames = {};
+  for (const item of bestPack.placed) {
+    const { name, src, dx, dy } = item;
+    outCtx.drawImage(c, src.x, src.y, src.w, src.h, dx, dy, src.w, src.h);
+    packedFrames[name] = src.nineSlice
+      ? { x: dx, y: dy, w: src.w, h: src.h, category: src.category, nineSlice: src.nineSlice }
+      : { x: dx, y: dy, w: src.w, h: src.h, category: src.category };
+  }
+
+  // === DEDICATED TINY OPEN-DATA-CONTEXT ICON STRIP (4 icons: 3 medals + star, <15 KB) ===
+  // Keeps openDataContext decoupled from master spritesheet coordinates & avoids decoding 1.5MB+ RAM in sandbox!
+  const odIcons = [
+    ['medal_rank_1', 2, 2, 76, 76],
+    ['medal_rank_2', 82, 2, 76, 76],
+    ['medal_rank_3', 162, 2, 76, 76],
+    ['icon_star_gold', 242, 8, 64, 64]
+  ];
+  const odCanvas = document.createElement('canvas');
+  odCanvas.width = 308;
+  odCanvas.height = 80;
+  const odCtx = odCanvas.getContext('2d');
+  for (const [name, dx, dy, dw, dh] of odIcons) {
+    const src = frames[name];
+    if (src) odCtx.drawImage(c, src.x, src.y, src.w, src.h, dx, dy, dw, dh);
+  }
+
   const payload = {
     meta: {
       image: 'ui_master_spritesheet.png',
-      width: ${SHEET_W},
-      height: ${SHEET_H},
-      spriteCount: Object.keys(frames).length,
+      width: bestPack.outW,
+      height: bestPack.outH,
+      spriteCount: Object.keys(packedFrames).length,
       styleReference: 'design/ui-screens/00_style_reference.jpeg'
     },
-    frames
+    frames: packedFrames
   };
 
-  await fetch('/save-sheet', { method: 'POST', body: c.toDataURL('image/png') });
+  await fetch('/save-sheet', { method: 'POST', body: outCanvas.toDataURL('image/png') });
+  await fetch('/save-od-icons', { method: 'POST', body: odCanvas.toDataURL('image/png') });
   await fetch('/save-atlas', { method: 'POST', body: JSON.stringify(payload, null, 2) });
   await fetch('/done', { method: 'POST' });
 }
@@ -1348,11 +1362,14 @@ const server = http.createServer((req, res) => {
     if (req.url === '/save-sheet') {
       const b64 = body.replace(/^data:image\/png;base64,/, '');
       const buf = Buffer.from(b64, 'base64');
-      fs.writeFileSync(path.join(ASSETS_DIR, 'ui_master_spritesheet.png'), buf);
       fs.writeFileSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png'), buf);
       res.writeHead(200); res.end('ok');
+    } else if (req.url === '/save-od-icons') {
+      const b64 = body.replace(/^data:image\/png;base64,/, '');
+      const buf = Buffer.from(b64, 'base64');
+      fs.writeFileSync(path.join(MINIGAME_ASSETS_DIR, 'open_data_icons.png'), buf);
+      res.writeHead(200); res.end('ok');
     } else if (req.url === '/save-atlas') {
-      fs.writeFileSync(path.join(ASSETS_DIR, 'ui_master_atlas.json'), body, 'utf8');
       fs.writeFileSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_atlas.json'), body, 'utf8');
       res.writeHead(200); res.end('ok');
     } else if (req.url === '/done') {
@@ -1370,7 +1387,20 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 
-const chrome = execFile('/usr/bin/google-chrome', [
+const chromeCandidates = [
+  process.env.CHROME_PATH,
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].filter(Boolean);
+const chromeBin = chromeCandidates.find(p => fs.existsSync(p));
+if (!chromeBin) {
+  server.close();
+  throw new Error('Could not find Chrome/Chromium binary. Set CHROME_PATH env variable.');
+}
+
+const chrome = execFile(chromeBin, [
   '--headless=new', '--no-sandbox', '--disable-gpu',
   '--window-size=800,600', '--virtual-time-budget=8000',
   `http://127.0.0.1:${port}/`
@@ -1380,13 +1410,12 @@ try {
   await Promise.race([done, new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout')), 20000))]);
   const { execFileSync } = await import('node:child_process');
   execFileSync(process.execPath, [path.join(ROOT, 'tools', 'compress-assets.mjs')], { stdio: 'inherit' });
-  fs.copyFileSync(
-    path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png'),
-    path.join(ASSETS_DIR, 'ui_master_spritesheet.png')
-  );
-  const atlas = JSON.parse(fs.readFileSync(path.join(ASSETS_DIR, 'ui_master_atlas.json'), 'utf8'));
+  const atlas = JSON.parse(fs.readFileSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_atlas.json'), 'utf8'));
   const kb = (fs.statSync(path.join(MINIGAME_ASSETS_DIR, 'ui_master_spritesheet.png')).size / 1024).toFixed(1);
-  console.log(`Built & compressed ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}, ${kb} KB) with ${atlas.meta.spriteCount} packed UI sprites (synced to minigame/assets/).`);
+  const odKb = (fs.statSync(path.join(MINIGAME_ASSETS_DIR, 'open_data_icons.png')).size / 1024).toFixed(1);
+  console.log(
+    `Built & compressed ui_master_spritesheet.png (${atlas.meta.width}x${atlas.meta.height}, ${kb} KB, ${atlas.meta.spriteCount} active sprites) + open_data_icons.png (${odKb} KB).`
+  );
 } finally {
   chrome.kill();
   server.close();

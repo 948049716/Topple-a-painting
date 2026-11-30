@@ -72,7 +72,7 @@ export function buildLeaderboard(save, tab, cloudData = null) {
   const nick = (save.data.profile && save.data.profile.nickname) || '我（当前画师）';
   const avatarUrl = (save.data.profile && save.data.profile.avatarUrl) || '';
   const meBase = {
-    id: save.data.cloudOpenId || 'me',
+    id: 'me',
     name: nick,
     avatarColor: '#e67e22',
     avatarLabel: nick.slice(0, 1) || '我',

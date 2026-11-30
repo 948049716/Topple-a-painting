@@ -1,0 +1,396 @@
+// @ts-check
+import { roundRectPath } from './domino-cache.js';
+import { drawFallbackAwning } from './ui-widgets.js';
+
+/** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
+/** @typedef {import('./canvas-renderer.js').CanvasRenderer} CanvasRenderer */
+
+export const TABLE_TOP_OVER = 104;
+export const TABLE_BOT_OVER = 14;
+export const TABLE_SIDE_OVER = 12;
+
+/**
+ * Subtle embossed watermark inside empty recessed board slots matching the 4 skin designs.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {'dot' | 'paw' | 'star' | 'bamboo'} motif
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} cs
+ */
+export function drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (motif === 'dot') {
+    const rad = Math.max(1.5, cs * 0.068);
+    ctx.fillStyle = 'rgba(42, 66, 30, 0.24)';
+    ctx.beginPath();
+    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 224, 0.16)';
+    ctx.beginPath();
+    ctx.arc(0, rad * 0.42, rad * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (motif === 'paw') {
+    ctx.fillStyle = 'rgba(78, 32, 48, 0.14)';
+    const rad = cs * 0.145;
+    ctx.beginPath();
+    ctx.arc(0, rad * 0.55, rad * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+    const toes = [
+      [-rad * 1.15, -rad * 0.25, rad * 0.36],
+      [-rad * 0.42, -rad * 0.88, rad * 0.40],
+      [rad * 0.42, -rad * 0.88, rad * 0.40],
+      [rad * 1.15, -rad * 0.25, rad * 0.36]
+    ];
+    for (const [tx, ty, tr] of toes) {
+      ctx.beginPath();
+      ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (motif === 'star') {
+    ctx.fillStyle = 'rgba(22, 32, 74, 0.18)';
+    const arm = cs * 0.23;
+    const waist = cs * 0.068;
+    ctx.beginPath();
+    ctx.moveTo(0, -arm);
+    ctx.lineTo(waist, -waist);
+    ctx.lineTo(arm, 0);
+    ctx.lineTo(waist, waist);
+    ctx.lineTo(0, arm);
+    ctx.lineTo(-waist, waist);
+    ctx.lineTo(-arm, 0);
+    ctx.lineTo(-waist, -waist);
+    ctx.closePath();
+    ctx.fill();
+    const d = cs * 0.22;
+    const dr = Math.max(0.8, cs * 0.028);
+    for (const [dx, dy] of [[-d, -d], [d, -d], [-d, d], [d, d]]) {
+      ctx.beginPath();
+      ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (motif === 'bamboo') {
+    ctx.strokeStyle = 'rgba(24, 62, 52, 0.16)';
+    ctx.fillStyle = 'rgba(24, 62, 52, 0.15)';
+    ctx.lineWidth = Math.max(1.1, cs * 0.042);
+    ctx.lineCap = 'round';
+    const h = cs * 0.24;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, -h * 0.85);
+    ctx.stroke();
+    /**
+     * @param {number} lx
+     * @param {number} ly
+     * @param {number} ang
+     * @param {number} len
+     */
+    const drawLeaf = (lx, ly, ang, len) => {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len * 0.5, -len * 0.24);
+      ctx.lineTo(len, 0);
+      ctx.lineTo(len * 0.5, len * 0.24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawLeaf(0, -h * 0.25, -0.55, cs * 0.22);
+    drawLeaf(0, 0.05 * h, Math.PI + 0.52, cs * 0.21);
+    drawLeaf(0, -h * 0.65, -1.15, cs * 0.18);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw one humble antique-brass round pin stud on the classic warm_wood board corners.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} cx
+ * @param {number} cy
+ */
+export function drawBrassPinStud(ctx, cx, cy) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(42, 18, 10, 0.36)';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 1.0, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  const g = ctx.createLinearGradient(cx, cy - 3.2, cx, cy + 3.2);
+  g.addColorStop(0, '#f5d280');
+  g.addColorStop(0.55, '#d69e46');
+  g.addColorStop(1, '#9d6822');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#472112';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 250, 226, 0.72)';
+  ctx.beginPath();
+  ctx.arc(cx - 1.0, cy - 1.0, 1.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw protruding cut bamboo pole ends at the 4 frame corners for Bamboo Panda skin.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} ox
+ * @param {number} oy
+ * @param {number} fw
+ * @param {number} fh
+ */
+export function drawBambooCornerStubs(ctx, ox, oy, fw, fh) {
+  ctx.save();
+  const stubs = [
+    [ox - 6, oy + fh - 12, 14, 9],
+    [ox + fw - 8, oy + fh - 12, 14, 9],
+    [ox + 3, oy + fh - 6, 9, 13],
+    [ox + fw - 12, oy + fh - 6, 9, 13],
+    [ox - 6, oy + 20, 14, 9],
+    [ox + fw - 8, oy + 20, 14, 9]
+  ];
+  for (const [sx, sy, sw, sh] of stubs) {
+    ctx.fillStyle = '#7bb84d';
+    roundRectPath(ctx, sx, sy, sw, sh, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#2d4217';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw corner hardware, bamboo node joints, and floating accents matching each approved skin sheet.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} ox
+ * @param {number} oy
+ * @param {number} fw
+ * @param {number} fh
+ */
+export function drawSkinFrameDecor(r, ctx, skin, ox, oy, fw, fh) {
+  if (skin.id === 'warm_wood') {
+    drawBrassPinStud(ctx, ox + 7.5, oy + fh - 8.5);
+    drawBrassPinStud(ctx, ox + fw - 7.5, oy + fh - 8.5);
+    return;
+  }
+  if (skin.id === 'sakura_cat') {
+    const sz = 14;
+    const pts = [
+      [ox + 1.5, oy + fh - sz - 2.5],
+      [ox + fw - sz - 1.5, oy + fh - sz - 2.5]
+    ];
+    for (const [px, py] of pts) {
+      r.atlas.drawSprite(ctx, 'ornament_sakura_flower', px, py, sz, sz);
+    }
+    ctx.save();
+    ctx.translate(ox - 1, oy + 48);
+    ctx.rotate(-0.45);
+    r.atlas.drawSprite(ctx, 'ornament_sakura_petal', -7, -7, 14, 14);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(ox + fw + 1, oy + 44);
+    ctx.rotate(0.72);
+    r.atlas.drawSprite(ctx, 'ornament_sakura_petal', -7, -7, 14, 14);
+    ctx.restore();
+  } else if (skin.id === 'starlight_whale') {
+    const sz = 23;
+    const corners = [
+      { cx: ox - 1 + sz / 2, cy: oy - 1 + sz / 2, sx: 1, sy: 1 },
+      { cx: ox + fw + 1 - sz / 2, cy: oy - 1 + sz / 2, sx: -1, sy: 1 },
+      { cx: ox - 1 + sz / 2, cy: oy + fh + 1 - sz / 2, sx: 1, sy: -1 },
+      { cx: ox + fw + 1 - sz / 2, cy: oy + fh + 1 - sz / 2, sx: -1, sy: -1 }
+    ];
+    for (const c of corners) {
+      ctx.save();
+      ctx.translate(c.cx, c.cy);
+      ctx.scale(c.sx, c.sy);
+      r.atlas.drawSprite(ctx, 'ornament_whale_corner', -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    }
+  } else if (skin.id === 'bamboo_panda') {
+    ctx.save();
+    const sideSegs = 4;
+    for (let i = 1; i < sideSegs; i++) {
+      const ny = oy + 30 + ((fh - 50) * i) / sideSegs;
+      for (const nx of [ox + 1, ox + fw - 10]) {
+        ctx.fillStyle = '#477328';
+        roundRectPath(ctx, nx, ny - 2, 9, 4.2, 2);
+        ctx.fill();
+        ctx.fillStyle = '#c2ec94';
+        roundRectPath(ctx, nx + 1, ny - 1.2, 7, 1.5, 1);
+        ctx.fill();
+      }
+    }
+    const botSegs = 3;
+    for (let i = 1; i < botSegs; i++) {
+      const nx = ox + 28 + ((fw - 56) * i) / botSegs;
+      const ny = oy + fh - 10;
+      ctx.fillStyle = '#477328';
+      roundRectPath(ctx, nx - 2, ny, 4.2, 9, 2);
+      ctx.fill();
+      ctx.fillStyle = '#c2ec94';
+      roundRectPath(ctx, nx - 1.2, ny + 1, 1.5, 7, 1);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const ksz = 20;
+    const botKnots = [
+      [ox - 4, oy + fh - ksz + 3],
+      [ox + fw - ksz + 4, oy + fh - ksz + 3]
+    ];
+    for (const [kx, ky] of botKnots) {
+      r.atlas.drawSprite(ctx, 'ornament_panda_knot', kx, ky, ksz, ksz);
+    }
+  }
+}
+
+/**
+ * Draw the active skin's scalloped awning cleanly aligned to the board top,
+ * plus foreground top corner studs/knots right beneath the awning rim.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} frameX
+ * @param {number} frameY
+ * @param {number} frameW
+ */
+export function drawSkinAwning(r, ctx, skin, frameX, frameY, frameW) {
+  if (skin.id === 'sakura_cat' && r.atlas.has('skin_awning_sakura_cat')) {
+    const f = r.atlas.frames['skin_awning_sakura_cat'];
+    const dw = frameW + 8;
+    const dh = Math.round(dw * (f.h / f.w));
+    const ax = frameX - 4;
+    const ay = frameY + 25 - dh;
+    r.atlas.drawSprite(ctx, 'skin_awning_sakura_cat', ax, ay, dw, dh);
+    const sz = 14;
+    r.atlas.drawSprite(ctx, 'ornament_sakura_flower', frameX + 1.5, frameY + 20, sz, sz);
+    r.atlas.drawSprite(ctx, 'ornament_sakura_flower', frameX + frameW - sz - 1.5, frameY + 20, sz, sz);
+    return;
+  }
+  if (skin.id === 'starlight_whale' && r.atlas.has('skin_awning_starlight_whale')) {
+    const f = r.atlas.frames['skin_awning_starlight_whale'];
+    const dw = frameW - 10;
+    const dh = Math.round(dw * (f.h / f.w));
+    const ax = frameX + 5;
+    const ay = frameY + 25 - dh;
+    r.atlas.drawSprite(ctx, 'skin_awning_starlight_whale', ax, ay, dw, dh);
+    return;
+  }
+  if (skin.id === 'bamboo_panda' && r.atlas.has('skin_awning_bamboo_panda')) {
+    const f = r.atlas.frames['skin_awning_bamboo_panda'];
+    const dw = frameW + 8;
+    const dh = Math.round(dw * (f.h / f.w));
+    const ax = frameX - 4;
+    const ay = frameY + 26 - dh;
+    r.atlas.drawSprite(ctx, 'skin_awning_bamboo_panda', ax, ay, dw, dh);
+    const ksz = 18;
+    r.atlas.drawSprite(ctx, 'ornament_panda_knot', frameX - 4, frameY + 16, ksz, ksz);
+    r.atlas.drawSprite(ctx, 'ornament_panda_knot', frameX + frameW - ksz + 4, frameY + 16, ksz, ksz);
+    return;
+  }
+
+  if (skin.id === 'warm_wood' && r.atlas.has('skin_awning_warm_wood')) {
+    const f = r.atlas.frames['skin_awning_warm_wood'];
+    const dw = frameW + 4;
+    const dh = Math.round(dw * (f.h / f.w));
+    const ax = frameX - 2;
+    const ay = frameY + 28 - dh;
+    r.atlas.drawSprite(ctx, 'skin_awning_warm_wood', ax, ay, dw, dh);
+    drawBrassPinStud(ctx, frameX + 7.5, frameY + 32.5);
+    drawBrassPinStud(ctx, frameX + frameW - 7.5, frameY + 32.5);
+    return;
+  }
+
+  if (r.atlas.has('awning_strip_red_cream')) {
+    r.atlas.drawSprite(ctx, 'awning_strip_red_cream', frameX + 12, frameY - 7, frameW - 24, 34);
+  } else {
+    drawFallbackAwning(ctx, frameX + 14, frameY - 6, frameW - 28, 28, 11);
+  }
+}
+
+/**
+ * Layer 0 offscreen cache: themed board frame + recessed grid wells + embossed motifs + corner decor + awning.
+ * @param {CanvasRenderer} r
+ * @param {SkinDef} skin
+ */
+export function ensureTableCache(r, skin) {
+  const { W, H } = r.engine.currentLevel();
+  const { frameX, frameY, frameW, frameH, gridX, gridY, cellSize, gap } = r.board;
+  const dpr = r.vp.dpr * r.scale;
+  const key = `${skin.id}_v5_${W}x${H}_${frameW}_${frameH}_${cellSize}_${dpr.toFixed(2)}_${r.atlas.loaded ? 1 : 0}`;
+  if (r.tableCache && r.tableCacheKey === key) return;
+  r.tableCacheKey = key;
+
+  const ox = TABLE_SIDE_OVER;
+  const oy = TABLE_TOP_OVER;
+  r.tableCache = r.platform.createOffscreenCanvas(
+    Math.max(1, Math.ceil((frameW + TABLE_SIDE_OVER * 2) * dpr)),
+    Math.max(1, Math.ceil((frameH + TABLE_TOP_OVER + TABLE_BOT_OVER) * dpr))
+  );
+  const tctx = r.tableCache.getContext('2d');
+  if (!tctx) return;
+
+  tctx.save();
+  tctx.scale(dpr, dpr);
+
+  if (skin.id === 'bamboo_panda') {
+    drawBambooCornerStubs(tctx, ox, oy, frameW, frameH);
+  }
+
+  if (r.atlas.loaded && r.atlas.has(skin.frameSprite)) {
+    r.atlas.drawNineSlice(tctx, skin.frameSprite, ox, oy, frameW, frameH, 0.36);
+  } else {
+    tctx.fillStyle = skin.frameShadow;
+    roundRectPath(tctx, ox, oy + 4, frameW, frameH, 18);
+    tctx.fill();
+    tctx.fillStyle = skin.frameOuter;
+    roundRectPath(tctx, ox, oy, frameW, frameH, 18);
+    tctx.fill();
+    tctx.strokeStyle = '#3a1e0e';
+    tctx.lineWidth = 2;
+    tctx.stroke();
+    const b = 9;
+    const feltG = tctx.createLinearGradient(ox, oy + b, ox, oy + frameH - b);
+    feltG.addColorStop(0, skin.feltBg);
+    feltG.addColorStop(1, skin.feltBgBot || skin.feltBg);
+    tctx.fillStyle = feltG;
+    roundRectPath(tctx, ox + b, oy + b, frameW - b * 2, frameH - b * 2, 12);
+    tctx.fill();
+  }
+
+  const localGx = gridX - frameX + ox;
+  const localGy = gridY - frameY + oy;
+  const step = cellSize + gap;
+  const slotR = Math.max(4, cellSize * 0.22);
+  tctx.fillStyle = skin.slotFill || 'rgba(0, 0, 0, 0.08)';
+  for (let row = 0; row < H; row++) {
+    for (let col = 0; col < W; col++) {
+      const cx = localGx + col * step;
+      const cy = localGy + row * step;
+      roundRectPath(tctx, cx, cy, cellSize, cellSize, slotR);
+      tctx.fill();
+    }
+  }
+  if (skin.slotMotif && skin.slotMotif !== 'none') {
+    for (let row = 0; row < H; row++) {
+      for (let col = 0; col < W; col++) {
+        const cx = localGx + col * step + cellSize / 2;
+        const cy = localGy + row * step + cellSize / 2;
+        drawRecessedSlotMotif(tctx, skin.slotMotif, cx, cy, cellSize);
+      }
+    }
+  }
+
+  drawSkinFrameDecor(r, tctx, skin, ox, oy, frameW, frameH);
+  drawSkinAwning(r, tctx, skin, ox, oy, frameW);
+
+  tctx.restore();
+}

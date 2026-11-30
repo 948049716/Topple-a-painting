@@ -15,6 +15,7 @@
   "include": [
     "types/**/*.d.ts",
     "minigame/src/**/*.js",
+    "minigame/openDataContext/**/*.js",
     "minigame/game.js",
     "preview/web-adapter.js"
   ]

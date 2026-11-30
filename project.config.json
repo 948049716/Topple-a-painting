@@ -17,5 +17,10 @@
       "outputPath": ""
     }
   },
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "project.config.json" }
+    ]
+  },
   "condition": {}
 }

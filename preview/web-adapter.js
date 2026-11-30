@@ -314,17 +314,6 @@ export class WebPreviewAdapter {
     }
   }
 
-  /** @returns {number | null} */
-  getLaunchLevelId() {
-    try {
-      const q = new URLSearchParams(window.location.search).get('level');
-      const n = q ? Number(q) : NaN;
-      return Number.isInteger(n) && n >= 1 ? n : null;
-    } catch {
-      return null;
-    }
-  }
-
   /** @returns {{ levelId: number | null }} */
   getLaunchParams() {
     try {
@@ -373,11 +362,6 @@ export class WebPreviewAdapter {
   /** @returns {boolean} */
   openFeedback() {
     return false;
-  }
-
-  /** @param {(levelId: number) => void} _cb */
-  onLaunchQuery(_cb) {
-    // Browser preview has no hot-start share entry.
   }
 
   /** @returns {Promise<{ nickname: string; avatarUrl: string } | null>} */

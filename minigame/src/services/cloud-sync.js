@@ -1,13 +1,13 @@
 // @ts-check
-import { CLOUD_ENV_ID, CLOUD_FUNCTION_NAME } from './constants.js';
-import { getLocalDateKey } from './save.js';
+import { CLOUD_ENV_ID, CLOUD_FUNCTION_NAME } from '../core/constants.js';
+import { getLocalDateKey } from '../core/save.js';
 
 /** @typedef {import('../../../types/domain.d.ts').CloudUserRecord} CloudUserRecord */
 /** @typedef {import('../../../types/domain.d.ts').LeaderboardEntry} LeaderboardEntry */
 /** @typedef {import('../../../types/domain.d.ts').UserProfile} UserProfile */
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
-/** @typedef {import('./engine.js').GameEngine} GameEngine */
-/** @typedef {import('./save.js').SaveManager} SaveManager */
+/** @typedef {import('../core/engine.js').GameEngine} GameEngine */
+/** @typedef {import('../core/save.js').SaveManager} SaveManager */
 
 /**
  * @typedef {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry | null; fetchedAt: number }} CachedCloudLeaderboard
@@ -218,10 +218,11 @@ export class CloudSyncService {
 
   /**
    * Perform daily check-in toward the 3-day skin (粉樱猫猫屋).
-   * Prefers authoritative server Beijing time (`UTC+8`); gracefully falls back to local date offline.
+   * Strictly server-authoritative Beijing time (`UTC+8`); offline check-in is disabled to prevent clock tampering.
    * @returns {Promise<{ ok: boolean; unlocked: boolean; reason?: string; count: number; target: number }>}
    */
   async checkIn() {
+    const fallbackTarget = 3;
     if (this.cloudAvailable && this.platform.callCloudFunction) {
       try {
         const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
@@ -233,7 +234,7 @@ export class CloudSyncService {
             this.serverDateKey = res.serverDateKey;
           }
           const count = Number(res.count) || this.save.getCheckInCount();
-          const target = Number(res.target) || 3;
+          const target = Number(res.target) || fallbackTarget;
           const unlocked = Boolean(res.unlocked);
 
           if (res.user && typeof res.user === 'object') {
@@ -258,10 +259,17 @@ export class CloudSyncService {
           }
         }
       } catch {
-        // fall through to offline local check-in
+        // fall through to offline rejection message
       }
     }
-    return this.engine.checkInForSkin(this.getTodayDateKey());
+    this.engine.emit({ type: 'TOAST', message: '签到需要联网，请稍后重试' });
+    return {
+      ok: false,
+      unlocked: this.save.isSkinUnlocked('sakura_cat'),
+      reason: 'OFFLINE',
+      count: this.save.getCheckInCount(),
+      target: fallbackTarget
+    };
   }
 
   /**

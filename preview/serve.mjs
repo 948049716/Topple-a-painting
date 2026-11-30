@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 4173);
+const HOST = process.env.HOST || '127.0.0.1';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -13,6 +14,11 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
   '.css': 'text/css; charset=utf-8'
 };
 
@@ -23,18 +29,20 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
-  const rel = urlPath.replace(/^\/+/, '');
+  const rel = decodeURIComponent(urlPath).replace(/^\/+/, '');
   const full = path.resolve(ROOT, rel);
-  if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+  const insideRoot = full === ROOT || full.startsWith(ROOT + path.sep);
+  const touchesGit = rel === '.git' || rel.startsWith('.git/') || rel.includes('/.git/');
+  if (!insideRoot || touchesGit || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
     res.writeHead(404);
     res.end('Not Found');
     return;
   }
-  const ext = path.extname(full);
+  const ext = path.extname(full).toLowerCase();
   res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(full).pipe(res);
 });
 
-server.listen(PORT, () => {
-  console.log(`Preview server running at http://localhost:${PORT}/preview/index.html`);
+server.listen(PORT, HOST, () => {
+  console.log(`Preview server running at http://${HOST}:${PORT}/preview/index.html`);
 });

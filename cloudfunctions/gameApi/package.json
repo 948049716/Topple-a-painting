@@ -1,7 +1,7 @@
 {
   "name": "gameApi",
   "version": "1.0.0",
-  "description": "《推倒一幅画》微信云开发后端云函数（跨设备同步、严格新用户邀请、服务端签到、全服排行、头像昵称与兑换码）",
+  "description": "《推倒一幅画》微信云开发后端云函数（跨设备同步、服务端权威签到、全服排行、头像昵称与纯服务端兑换码）",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~2.6.3"

@@ -330,8 +330,6 @@ export class SaveManager {
       globalBestChain: this.data.globalBestChain,
       unlockedSkins: this.data.unlockedSkins,
       equippedSkinId: this.data.equippedSkinId,
-      skinCheckInDates: this.data.skinCheckInDates,
-      redeemedCodes: this.data.redeemedCodes,
       profile: {
         nickname: this.data.profile.nickname,
         avatarUrl: this.data.profile.avatarUrl
@@ -342,7 +340,8 @@ export class SaveManager {
 
   /**
    * Monotonic cross-device merge from a CloudBase user record into local save data.
-   * Always keeps higher cleared counts, better gold frames, larger bestChain, and union of skins/check-ins/codes.
+   * Always keeps higher cleared counts, better gold frames, larger bestChain, and server-authoritative
+   * check-in dates / redeemed codes.
    * @param {CloudUserRecord | null | undefined} cloudUser
    * @param {string} [openId]
    * @param {number} [maxLevelCount=50]
@@ -365,7 +364,7 @@ export class SaveManager {
       if (cloudUser.clearedLevels && typeof cloudUser.clearedLevels === 'object') {
         for (const [k, rec] of Object.entries(cloudUser.clearedLevels)) {
           const id = Number(k);
-          if (!Number.isInteger(id) || id < 1 || id > 200 || !rec) continue;
+          if (!Number.isInteger(id) || id < 1 || id > maxLevelCount || !rec) continue;
           const prev = this.data.clearedLevels[id];
           if (!prev) {
             this.data.clearedLevels[id] = {
@@ -384,10 +383,13 @@ export class SaveManager {
       }
 
       const clearedCount = this.countCleared();
-      this.data.highestUnlockedLevel = Math.max(
-        this.data.highestUnlockedLevel,
-        Number(cloudUser.highestUnlockedLevel) || 1,
-        Math.min(maxLevelCount, clearedCount + 1)
+      this.data.highestUnlockedLevel = Math.min(
+        maxLevelCount,
+        Math.max(
+          this.data.highestUnlockedLevel,
+          Number(cloudUser.highestUnlockedLevel) || 1,
+          Math.min(maxLevelCount, clearedCount + 1)
+        )
       );
       this.data.globalBestChain = Math.max(
         this.data.globalBestChain,
@@ -395,23 +397,23 @@ export class SaveManager {
       );
       this.data.ftueCompleted = Boolean(this.data.ftueCompleted || cloudUser.ftueCompleted);
 
-      // 2) Check-in dates union
-      const dateSet = new Set(this.data.skinCheckInDates);
+      // 2) Server-authoritative check-in dates (replace local with verified server dates)
       if (Array.isArray(cloudUser.skinCheckInDates)) {
+        const dateSet = new Set();
         for (const d of cloudUser.skinCheckInDates) {
           if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) dateSet.add(d);
         }
+        this.data.skinCheckInDates = Array.from(dateSet).sort();
       }
-      this.data.skinCheckInDates = Array.from(dateSet).sort();
 
-      // 3) Redeemed codes union
-      const codeSet = new Set(this.data.redeemedCodes);
+      // 3) Server-authoritative redeemed codes
       if (Array.isArray(cloudUser.redeemedCodes)) {
+        const codeSet = new Set();
         for (const c of cloudUser.redeemedCodes) {
           if (typeof c === 'string' && c.trim()) codeSet.add(c.trim().toUpperCase());
         }
+        this.data.redeemedCodes = Array.from(codeSet);
       }
-      this.data.redeemedCodes = Array.from(codeSet);
 
       // 4) Unlocked skins union + threshold recomputation
       const skinSet = new Set(this.data.unlockedSkins);

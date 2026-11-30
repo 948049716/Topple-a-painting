@@ -452,18 +452,6 @@ export class WxMiniGameAdapter {
     }
   }
 
-  /** @returns {number | null} */
-  getLaunchLevelId() {
-    try {
-      if (!wx.getLaunchOptionsSync) return null;
-      const q = wx.getLaunchOptionsSync().query;
-      const n = q && q.level ? Number(q.level) : NaN;
-      return Number.isInteger(n) && n >= 1 ? n : null;
-    } catch {
-      return null;
-    }
-  }
-
   /**
    * Export canvas to WeChat photo album.
    * @param {CanvasLike} canvas
@@ -599,28 +587,6 @@ export class WxMiniGameAdapter {
   openFeedback() {
     // The transparent native button above the canvas opens the official feedback page itself.
     return Boolean(this.feedbackBtn);
-  }
-
-  /**
-   * Hot-start: a share card tapped while the game sits in background re-enters through wx.onShow.
-   * Only *changed* queries fire, so returning from the share panel never re-triggers the cold-start level.
-   * @param {(levelId: number) => void} cb
-   */
-  onLaunchQuery(cb) {
-    let lastKey = '';
-    try {
-      const q = wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined;
-      lastKey = q && q.level ? String(q.level) : '';
-    } catch {
-      lastKey = '';
-    }
-    wx.onShow(res => {
-      const lv = res && res.query && res.query.level ? String(res.query.level) : '';
-      if (!lv || lv === lastKey) return;
-      lastKey = lv;
-      const n = Number(lv);
-      if (Number.isInteger(n) && n >= 1) cb(n);
-    });
   }
 
   /**

@@ -7,6 +7,9 @@ on:
     paths:
       - 'minigame/**'
       - 'types/**'
+      - 'package.json'
+      - 'design/asset_compression_manifest.json'
+      - 'design/fonts/used_chars.txt'
       - '.github/workflows/wx-upload.yml'
   workflow_dispatch:
     inputs:
@@ -41,10 +44,10 @@ jobs:
       - name: Run 4-gate verification (L1-L4)
         run: npm run verify:all
 
-      - name: Install miniprogram-ci (isolated)
+      - name: Install miniprogram-ci (pinned, isolated)
         run: |
           mkdir -p /tmp/wx-ci
-          npm install --prefix /tmp/wx-ci --no-save miniprogram-ci
+          npm install --prefix /tmp/wx-ci --no-save miniprogram-ci@2.1.31
 
       - name: Upload minigame to WeChat Mini Program Platform
         env:
@@ -77,7 +80,7 @@ jobs:
                 type: 'miniGame',
                 projectPath: process.cwd() + '/minigame',
                 privateKeyPath: '/tmp/wx_private.key',
-                ignores: ['node_modules/**/*']
+                ignores: ['node_modules/**/*', 'project.config.json']
               });
               const res = await ci.upload({
                 project,

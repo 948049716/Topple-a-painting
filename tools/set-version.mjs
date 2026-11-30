@@ -34,7 +34,15 @@ if (fs.existsSync(lockPath)) {
   fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
 }
 
-// 3) minigame/src/core/constants.js (runtime GAME_VERSION)
+// 3) cloudfunctions/gameApi/package.json
+const cloudPkgPath = path.join(ROOT, 'cloudfunctions/gameApi/package.json');
+if (fs.existsSync(cloudPkgPath)) {
+  const cloudPkg = JSON.parse(fs.readFileSync(cloudPkgPath, 'utf8'));
+  cloudPkg.version = nextVersion;
+  fs.writeFileSync(cloudPkgPath, `${JSON.stringify(cloudPkg, null, 2)}\n`, 'utf8');
+}
+
+// 4) minigame/src/core/constants.js (runtime GAME_VERSION)
 const constPath = path.join(ROOT, 'minigame/src/core/constants.js');
 const constSrc = fs.readFileSync(constPath, 'utf8');
 const gameVerRe = /(export\s+const\s+GAME_VERSION\s*=\s*['"])([^'"]+)(['"];)/;
@@ -47,5 +55,6 @@ fs.writeFileSync(constPath, updatedConst, 'utf8');
 console.log(`Synced version: ${prevVersion} -> ${nextVersion}`);
 console.log('  - package.json');
 console.log('  - package-lock.json');
+console.log('  - cloudfunctions/gameApi/package.json');
 console.log('  - minigame/src/core/constants.js (GAME_VERSION)');
 console.log('Reminder: Update AGENTS.md / docs/releases/ only when entering a new release milestone.');

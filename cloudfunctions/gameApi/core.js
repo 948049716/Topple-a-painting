@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('node:crypto');
+
 const ALL_SKIN_IDS = ['warm_wood', 'starlight_whale', 'sakura_cat', 'bamboo_panda'];
 const VALID_SKIN_SET = new Set(ALL_SKIN_IDS);
 const CHECKIN_SKIN_ID = 'sakura_cat';
@@ -8,12 +10,26 @@ const CHECKIN_TARGET = 3;
 const LEVEL_CLEAR_SKIN_ID = 'bamboo_panda';
 const LEVEL_CLEAR_TARGET = 30;
 const FREE_GIFT_SKIN_ID = 'starlight_whale';
+/** Authoritative level & chain bounds for v1.0.0 (50 levels, max 112 dominoes in Lv.50). */
+const MAX_LEVEL_ID = 50;
+const MAX_SINGLE_PUSH_CHAIN = 112;
+const MAX_PUSHES_RECORD = 10;
 
 /*
  * Redeem codes are NEVER hard-coded in source (this repository is public).
  * They live only in the CloudBase `redeem_codes` collection:
  *   { _id: '<CODE>', type: 'unlock_all_skins' | 'unlock_skins', unlockSkins?: string[], rewardDesc?: string, enabled?: boolean }
  */
+
+/**
+ * Derive a deterministic non-reversible public player ID from a private WeChat OPENID
+ * so leaderboards never expose raw OPENIDs to other clients.
+ * @param {string} openid
+ * @returns {string}
+ */
+function anonymizeOpenId(openid) {
+  return `p_${crypto.createHash('sha256').update(String(openid || '')).digest('hex').slice(0, 12)}`;
+}
 
 /**
  * Compute authoritative Beijing time (UTC+8) calendar date key `YYYY-MM-DD`.
@@ -30,11 +46,11 @@ function sanitizeClearedLevels(raw) {
   if (!raw || typeof raw !== 'object') return out;
   for (const [k, rec] of Object.entries(raw)) {
     const id = Number(k);
-    if (!Number.isInteger(id) || id < 1 || id > 200 || !rec || typeof rec !== 'object') continue;
+    if (!Number.isInteger(id) || id < 1 || id > MAX_LEVEL_ID || !rec || typeof rec !== 'object') continue;
     out[id] = {
-      bestChain: Math.max(0, Math.floor(Number(rec.bestChain) || 0)),
+      bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(rec.bestChain) || 0))),
       perfect: Boolean(rec.perfect),
-      bestPushes: Math.max(1, Math.floor(Number(rec.bestPushes) || 1))
+      bestPushes: Math.min(MAX_PUSHES_RECORD, Math.max(1, Math.floor(Number(rec.bestPushes) || 1)))
     };
   }
   return out;
@@ -50,7 +66,7 @@ function mergeClearedLevels(a, b) {
       merged[k] = { ...rec };
     } else {
       merged[k] = {
-        bestChain: Math.max(prev.bestChain, rec.bestChain),
+        bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(prev.bestChain, rec.bestChain)),
         perfect: Boolean(prev.perfect || rec.perfect),
         bestPushes: Math.min(prev.bestPushes, rec.bestPushes)
       };
@@ -62,12 +78,14 @@ function mergeClearedLevels(a, b) {
 function countStats(clearedLevels) {
   let clearedCount = 0;
   let goldFrames = 0;
+  let maxClearedChain = 0;
   for (const rec of Object.values(clearedLevels || {})) {
     if (!rec) continue;
     clearedCount++;
     if (rec.perfect) goldFrames++;
+    if (rec.bestChain > maxClearedChain) maxClearedChain = rec.bestChain;
   }
-  return { clearedCount, goldFrames };
+  return { clearedCount, goldFrames, maxClearedChain };
 }
 
 function sanitizeDates(raw) {
@@ -108,7 +126,7 @@ function sanitizeAvatarUrl(raw) {
 
 /**
  * Recompute authoritative unlocked skins from server state + eligible client claims.
- * Prevents clients from forging check-in-only unlocks without server proof.
+ * Prevents clients from forging check-in-only or level-clear-only unlocks without server proof.
  */
 function computeAuthoritativeSkins(baseUnlocked, incomingUnlocked, state) {
   const set = new Set(['warm_wood']);
@@ -153,42 +171,34 @@ function makeDefaultUser(openid, nowMs) {
 
 function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
   const next = { ...baseUser };
+  // Both redeemed codes and daily check-in dates are strictly server-authoritative:
+  // clients may NEVER inject or backfill check-in dates via login / syncSave.
+  next.redeemedCodes = sanitizeCodes(baseUser.redeemedCodes);
+  next.skinCheckInDates = sanitizeDates(baseUser.skinCheckInDates);
+
   if (incomingSave && typeof incomingSave === 'object') {
     next.clearedLevels = mergeClearedLevels(baseUser.clearedLevels, incomingSave.clearedLevels);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;
-    const maxKnownLevel = Math.max(
-      50,
-      Number(baseUser.highestUnlockedLevel) || 1,
-      Number(incomingSave.highestUnlockedLevel) || 1
+
+    const baseHighest = Math.min(MAX_LEVEL_ID, Math.max(1, Math.floor(Number(baseUser.highestUnlockedLevel) || 1)));
+    const incomingHighest = Math.min(MAX_LEVEL_ID, Math.max(1, Math.floor(Number(incomingSave.highestUnlockedLevel) || 1)));
+    const earnedUnlock = Math.min(MAX_LEVEL_ID, stats.clearedCount + 1);
+    next.highestUnlockedLevel = Math.min(
+      MAX_LEVEL_ID,
+      Math.max(1, baseHighest, Math.min(incomingHighest, earnedUnlock), earnedUnlock)
     );
-    next.highestUnlockedLevel = Math.max(
-      1,
-      Number(baseUser.highestUnlockedLevel) || 1,
-      Number(incomingSave.highestUnlockedLevel) || 1,
-      Math.min(maxKnownLevel, stats.clearedCount + 1)
-    );
+
     const inCur = Number(incomingSave.currentLevelId);
-    if (Number.isInteger(inCur) && inCur >= 1 && inCur <= 200) {
+    if (Number.isInteger(inCur) && inCur >= 1 && inCur <= MAX_LEVEL_ID) {
       next.currentLevelId = inCur;
     }
-    next.globalBestChain = Math.max(
-      Number(baseUser.globalBestChain) || 0,
-      Number(incomingSave.globalBestChain) || 0
-    );
+
+    const baseChain = Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(baseUser.globalBestChain) || 0)));
+    const inChain = Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(incomingSave.globalBestChain) || 0)));
+    next.globalBestChain = Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(baseChain, inChain, stats.maxClearedChain));
     next.ftueCompleted = Boolean(baseUser.ftueCompleted || incomingSave.ftueCompleted);
-
-    // Redeemed codes are server-authoritative only (granted exclusively by the `redeemCode` action)
-    next.redeemedCodes = sanitizeCodes(baseUser.redeemedCodes);
-
-    // Offline check-ins made before cloud existed (capped to <= today in Beijing time)
-    const todayKey = getBeijingDateKey(nowMs);
-    const mergedDates = new Set(sanitizeDates(baseUser.skinCheckInDates));
-    for (const d of sanitizeDates(incomingSave.skinCheckInDates)) {
-      if (d <= todayKey) mergedDates.add(d);
-    }
-    next.skinCheckInDates = Array.from(mergedDates).sort();
 
     // Profile: preserve non-empty nickname/avatar
     const inNick = sanitizeNickname(incomingSave.profile && incomingSave.profile.nickname);
@@ -204,9 +214,14 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
       ? desiredEq
       : (next.unlockedSkins.includes(next.equippedSkinId) ? next.equippedSkinId : 'warm_wood');
   } else {
+    next.clearedLevels = sanitizeClearedLevels(next.clearedLevels);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;
+    next.globalBestChain = Math.min(
+      MAX_SINGLE_PUSH_CHAIN,
+      Math.max(Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(next.globalBestChain) || 0))), stats.maxClearedChain)
+    );
     next.unlockedSkins = computeAuthoritativeSkins(next.unlockedSkins, null, next);
     if (!next.unlockedSkins.includes(next.equippedSkinId)) next.equippedSkinId = 'warm_wood';
   }
@@ -398,16 +413,17 @@ async function handleGameApi(store, event) {
     const entries = rows.map((u, idx) => {
       const uid = String(u._id || `u_${idx}`);
       const isMe = uid === openid;
-      const nick = sanitizeNickname(u.nickname) || (isMe ? '我（当前画师）' : `画师${uid.slice(-4)}`);
+      const publicId = anonymizeOpenId(uid);
+      const nick = sanitizeNickname(u.nickname) || (isMe ? '我（当前画师）' : `画师${publicId.slice(-4)}`);
       return {
-        id: uid,
+        id: publicId,
         name: nick,
         avatarColor: isMe ? '#e67e22' : palette[idx % palette.length],
         avatarLabel: nick.slice(0, 1) || '画',
         avatarUrl: sanitizeAvatarUrl(u.avatarUrl),
-        clearedCount: Number(u.clearedCount) || 0,
-        goldFrames: Number(u.goldFrames) || 0,
-        bestChain: Number(u.globalBestChain) || 0,
+        clearedCount: Math.min(MAX_LEVEL_ID, Math.max(0, Number(u.clearedCount) || 0)),
+        goldFrames: Math.min(MAX_LEVEL_ID, Math.max(0, Number(u.goldFrames) || 0)),
+        bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Number(u.globalBestChain) || 0)),
         isMe,
         rank: idx + 1
       };
@@ -415,19 +431,31 @@ async function handleGameApi(store, event) {
 
     let myEntry = entries.find(e => e.isMe) || null;
     if (!myEntry) {
-      const stats = countStats(user.clearedLevels);
+      const stats = countStats(sanitizeClearedLevels(user.clearedLevels));
+      const myChain = Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Number(user.globalBestChain) || 0, stats.maxClearedChain));
       const myNick = sanitizeNickname(user.nickname) || '我（当前画师）';
+      let myRank = entries.length + 1;
+      if (typeof store.countBetterUsers === 'function') {
+        const better = await store.countBetterUsers(tab, {
+          clearedCount: stats.clearedCount,
+          goldFrames: stats.goldFrames,
+          globalBestChain: myChain
+        });
+        if (typeof better === 'number' && Number.isFinite(better) && better >= 0) {
+          myRank = Math.max(entries.length + 1, better + 1);
+        }
+      }
       myEntry = {
-        id: openid,
+        id: anonymizeOpenId(openid),
         name: myNick,
         avatarColor: '#e67e22',
         avatarLabel: myNick.slice(0, 1) || '我',
         avatarUrl: sanitizeAvatarUrl(user.avatarUrl),
         clearedCount: stats.clearedCount,
         goldFrames: stats.goldFrames,
-        bestChain: Number(user.globalBestChain) || 0,
+        bestChain: myChain,
         isMe: true,
-        rank: entries.length + 1
+        rank: myRank
       };
     }
 
@@ -446,8 +474,14 @@ async function handleGameApi(store, event) {
 
 module.exports = {
   ALL_SKIN_IDS,
+  CHECKIN_SKIN_ID,
+  CHECKIN_TARGET,
+  FREE_GIFT_SKIN_ID,
   LEVEL_CLEAR_SKIN_ID,
   LEVEL_CLEAR_TARGET,
+  MAX_LEVEL_ID,
+  MAX_SINGLE_PUSH_CHAIN,
+  anonymizeOpenId,
   getBeijingDateKey,
   mergeClearedLevels,
   handleGameApi

@@ -246,29 +246,22 @@ test('Skins: default locked, Starlight Whale free gift, Sakura Cat 3-day check-i
   assert.equal(save.getActiveSkinId(), 'starlight_whale');
   assert.equal(engine.claimFreeSkin('sakura_cat'), false); // non-free skin rejected
 
-  // 3) Sakura Cat: 3 unique calendar days check-in (same-day dedup enforced)
-  const d1 = engine.checkInForSkin('2026-11-29');
-  assert.equal(d1.ok, true);
-  assert.equal(d1.unlocked, false);
-  assert.equal(d1.count, 1);
+  // 3) Sakura Cat: 3 unique calendar days check-in (server-authoritative only; no offline check-in API)
+  assert.equal(typeof (/** @type {any} */ (engine)).checkInForSkin, 'undefined', 'Offline checkInForSkin API must not exist');
+  engine.applyCloudUser({ skinCheckInDates: ['2026-11-29'] }, 'openid_test', { silent: true });
+  assert.equal(save.getCheckInCount(), 1);
+  assert.equal(save.isSkinUnlocked('sakura_cat'), false);
   assert.equal(save.hasSkinRedDot('2026-11-29'), false); // free gift claimed + today checked in
   assert.equal(save.hasSkinRedDot('2026-11-30'), true);  // next day available again
 
-  const dup = engine.checkInForSkin('2026-11-29');
-  assert.equal(dup.ok, false);
-  assert.equal(dup.reason, 'ALREADY_CHECKED_TODAY');
-  assert.equal(save.getCheckInCount(), 1);
+  engine.applyCloudUser({ skinCheckInDates: ['2026-11-29', '2026-11-30'] }, 'openid_test', { silent: true });
+  assert.equal(save.getCheckInCount(), 2);
+  assert.equal(save.isSkinUnlocked('sakura_cat'), false);
 
-  const d2 = engine.checkInForSkin('2026-11-30');
-  assert.equal(d2.ok, true);
-  assert.equal(d2.unlocked, false);
-  assert.equal(d2.count, 2);
-
-  const d3 = engine.checkInForSkin('2026-12-01');
-  assert.equal(d3.ok, true);
-  assert.equal(d3.unlocked, true);
-  assert.equal(d3.count, 3);
+  engine.applyCloudUser({ skinCheckInDates: ['2026-11-29', '2026-11-30', '2026-12-01'] }, 'openid_test', { silent: true });
+  assert.equal(save.getCheckInCount(), 3);
   assert.equal(save.isSkinUnlocked('sakura_cat'), true);
+  assert.equal(engine.equipSkin('sakura_cat'), true);
   assert.equal(save.getActiveSkinId(), 'sakura_cat');
   assert.equal(save.hasSkinRedDot('2026-12-02'), false);
 
@@ -703,9 +696,12 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.sound.playMascotSound('starlight_whale', 'combo');
     app.renderer.render(178, 0.016);
 
-    app.engine.checkInForSkin('2026-11-29');
-    app.engine.checkInForSkin('2026-11-30');
-    app.engine.checkInForSkin('2026-12-01');
+    app.engine.applyCloudUser(
+      { skinCheckInDates: ['2026-11-29', '2026-11-30', '2026-12-01'], unlockedSkins: ['warm_wood', 'starlight_whale', 'sakura_cat'] },
+      'wx_smoke_openid',
+      { silent: true }
+    );
+    app.engine.equipSkin('sakura_cat');
     app.renderer.onMascotWin(180);
     app.sound.playMascotSound('sakura_cat', 'win');
     app.sound.playMascotSound('sakura_cat', 'pet');

@@ -70,6 +70,27 @@ exports.main = async (event) => {
         }
         throw err;
       }
+    },
+    async countBetterUsers(tab, me) {
+      try {
+        const _ = db.command;
+        const col = db.collection('users');
+        const cond = tab === 'chain'
+          ? _.or([
+              { globalBestChain: _.gt(me.globalBestChain) },
+              { globalBestChain: _.eq(me.globalBestChain), clearedCount: _.gt(me.clearedCount) },
+              { globalBestChain: _.eq(me.globalBestChain), clearedCount: _.eq(me.clearedCount), goldFrames: _.gt(me.goldFrames) }
+            ])
+          : _.or([
+              { clearedCount: _.gt(me.clearedCount) },
+              { clearedCount: _.eq(me.clearedCount), goldFrames: _.gt(me.goldFrames) },
+              { clearedCount: _.eq(me.clearedCount), goldFrames: _.eq(me.goldFrames), globalBestChain: _.gt(me.globalBestChain) }
+            ]);
+        const res = await col.where(cond).count();
+        return Number(res && res.total) || 0;
+      } catch {
+        return null;
+      }
     }
   };
 

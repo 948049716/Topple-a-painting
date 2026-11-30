@@ -20,7 +20,7 @@ export class UIAtlas {
   }
 
   /**
-   * Load the AI night-village background, 61-part master spritesheet, and JSON frame manifest.
+   * Load the AI night-village background, master UI spritesheet, and JSON frame manifest.
    * Gracefully falls back to procedural drawing if any asset fails to load.
    * @returns {Promise<void>}
    */
