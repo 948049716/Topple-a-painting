@@ -33,11 +33,13 @@ for (let idx = 0; idx < levels.length; idx++) {
     throw new Error(`Lv.${def.levelId} dimensions out of bounds: ${lv.W}x${lv.H} (max ${MAX_GRID_DIM}x${MAX_GRID_DIM})`);
   }
 
-  // Validate palette colors, special tile bounds & zero 1-cell islands
+  // Validate palette colors, special tile bounds, zero heavy K outer-border ring & zero 1-cell islands
   const seen = new Uint8Array(lv.W * lv.H);
   let spec = 0;
   let turns = 0;
   let splits = 0;
+  let borderCells = 0;
+  let borderDarkK = 0;
   for (let i = 0; i < lv.W * lv.H; i++) {
     if (!lv.present[i]) continue;
     const ch = lv.colors[i];
@@ -49,6 +51,21 @@ for (let idx = 0; idx < levels.length; idx++) {
       spec++;
       if (tp === '+') splits++;
       else turns++;
+    }
+    const cy = Math.floor(i / lv.W);
+    const cx = i % lv.W;
+    let isOuter = false;
+    for (const d of DIRS) {
+      const ny = cy + DV[d][0];
+      const nx = cx + DV[d][1];
+      if (ny < 0 || nx < 0 || ny >= lv.H || nx >= lv.W || !lv.present[ny * lv.W + nx]) {
+        isOuter = true;
+        break;
+      }
+    }
+    if (isOuter) {
+      borderCells++;
+      if (ch === 'K') borderDarkK++;
     }
     if (!seen[i]) {
       const q = [i];
@@ -72,6 +89,12 @@ for (let idx = 0; idx < levels.length; idx++) {
         throw new Error(`Lv.${def.levelId} contains isolated 1-cell island`);
       }
     }
+  }
+  if (borderCells > 0 && borderDarkK / borderCells > 0.40) {
+    throw new Error(
+      `Lv.${def.levelId} has heavy K outer border (${borderDarkK}/${borderCells} = ${(100 * borderDarkK / borderCells).toFixed(1)}% > 40%); ` +
+      'keep pixel art borderless because renderer already draws thin #3b2216 contour'
+    );
   }
 
   // Validate required 2x2 hdArt sub-pixel grid strictly matches present domino mask

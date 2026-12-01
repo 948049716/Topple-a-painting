@@ -69,22 +69,22 @@ export const LEVEL_SOURCES = [
   {
     levelId: 54, tier: '难', name: '城堡', theme: '建筑', emoji: '🏰', limit: 2, seed: 860459,
     art: [
-      '.......KR.......',
-      '.......KRR......',
-      '..KR..KssK..KR..',
-      '..KK.KSSssK.KK..',
-      '.KssKKSSSssKssK.',
-      'KSSsKKTTTTKKSSsK',
-      'KTTTKCCCCCCKTTTK',
-      '.KCKKCCYYCCKKCK.',
-      '.KCYKCCYYCCKYCK.',
-      '.KCKKCCCCCCKKCK.',
-      '.KCKKCKKKKCKKCK.',
-      '.KCKKCKBBKCKKCK.',
-      '.KCTKCKBYKCKTCK.',
-      '.KCKKCKBBKCKKCK.',
-      'gGGGKCKBBKCKGGGg',
-      '.gGGKKKKKKKKGGg.'
+      '.......BR.......',
+      '.......BRR......',
+      '..BR..ssss..BR..',
+      '..ss.sSSsss.ss..',
+      '.sSSsSSSSSSsSSs.',
+      'sSSssTTTTTTssSSs',
+      'TTTTCCCCCCCCtttt',
+      '.CCCtCCYYCCtCCC.',
+      '.CYCtCCYYCCtCYC.',
+      '.CCCtCCCCCCtCCC.',
+      '.CCCtCbbbbCtCCC.',
+      '.CCCtCbBBbCtCCC.',
+      '.CTCtCbBYbCtCTC.',
+      '.CCCtCbBBbCtCCC.',
+      'gGGGtCbBBbCtGGGg',
+      '.gGGttttttttGGg.'
     ]
   },
   {
@@ -236,24 +236,24 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 63, tier: '中', name: '金钥匙', theme: '符号', emoji: '🔑', limit: 2, seed: 31389660,
+    levelId: 63, tier: '中', name: '金钥匙', theme: '符号', emoji: '🔑', limit: 2, seed: 9434765,
     art: [
-      '...KKKKKK...',
-      '..KYYYYYYK..',
-      '.KYYWWYYYYK.',
-      'KYYWKKKKYYyK',
-      'KYYK....KyyK',
-      'KYYK....KyyK',
-      'KYYyKKKKyyyK',
-      '.KYYYYyyyyK.',
-      '..KKYYYYKK..',
-      '....KYYyK...',
-      '....KYYyKKK.',
-      '....KYYyYYK.',
-      '....KYYyKK..',
-      '....KYYyKKK.',
-      '....KyyyyyK.',
-      '.....KKKKK..'
+      '...YYYYYY...',
+      '..YzzYYYYY..',
+      '.YzWWYYYYYy.',
+      'YYzWyyyyYYyy',
+      'YYy......yyy',
+      'YYy......yyy',
+      'YYyy....yyyy',
+      '.YYYYyyyyyy.',
+      '..yyyyyyyy..',
+      '....YYyy....',
+      '....YYyyYY..',
+      '....YYyyYYY.',
+      '....YYyyyy..',
+      '....YYyyYY..',
+      '....YYyyyyy.',
+      '.....yyyy...'
     ]
   },
   {
@@ -348,24 +348,24 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 69, tier: '难', name: '摩天轮', theme: '建筑', emoji: '🎡', limit: 2, seed: 1191588,
+    levelId: 69, tier: '难', name: '摩天轮', theme: '建筑', emoji: '🎡', limit: 2, seed: 30945386,
     art: [
-      '....KKRRKK....',
-      '..KKRRWWSSKK..',
-      '.KPPKYYYYKSSK.',
-      'KPPKYYNNYYKSSK',
-      'KPKYNNKKNNYKPK',
-      'KYYYNKYYKNYYYK',
-      'KGGKYNYYNYKYYK',
-      'KGGKNNKKNNKYYK',
-      '.KGGKYYYYKPPK.',
-      '..KKGGSSPPKK..',
-      '....KBBBBK....',
-      '...KBBKKBBK...',
-      '..KBBK..KBBK..',
-      '.KBBK....KBBK.',
-      'KBBBBBBBBBBBBK',
-      '.KKKKKKKKKKKK.'
+      '....RRRRRR....',
+      '..RRRYYYYRRR..',
+      '.PPPY.nn.YSSS.',
+      'PPPY..nn..YSSS',
+      'PPY.n.YY.n.YPP',
+      'YYYnYYYYYYnYYY',
+      'GGGY.nYYn.YYYY',
+      'GGGY..nn..YYYY',
+      '.GGGY.nn.YPPP.',
+      '..GGGYYYYPPP..',
+      '....BBBBBB....',
+      '...BBBbbBBB...',
+      '..BBB....BBB..',
+      '.BBB......BBB.',
+      'BBBBBBBBBBBBBB',
+      '.bbbbbbbbbbbb.'
     ]
   },
   {
@@ -687,22 +687,21 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 87, tier: '易', name: '小螃蟹', theme: '动物', emoji: '🦀', limit: 2, seed: 29088268,
+    levelId: 87, tier: '易', name: '小螃蟹', theme: '动物', emoji: '🦀', limit: 2, seed: 35838579,
     art: [
-      '.KKK........KKK.',
-      'KRRRK......KRRRK',
-      'KRWWK......KWWcK',
-      '.KRRKK....KKRRK.',
-      '..KRRK....KRRK..',
-      '...KRRKKKKRRK...',
-      '..KRRRRRRRRRRK..',
-      '.KRWWRRRRRRWWRK.',
-      'KRRKWRRRRRRKWRRK',
-      'KRRRRRRRRRRRRRRK',
-      'KKcRRRRWWWRRRcKK',
-      'KrrKrrrrrrrrKrrK',
-      'KrrKKccccccKKrrK',
-      '.KK..KK..KK..KK.'
+      '.RRR........RRR.',
+      'RRWRR......RRWRR',
+      'RRRWR......RWRRR',
+      '.RRRrr....rrRRR.',
+      '..RRR......RRR..',
+      '...RRRRRRRRRR...',
+      '..RRWWRRRRWWRR..',
+      '.RRRKWRRRRKWRRR.',
+      'RRRRRRRRRRRRRRRR',
+      'ccRRRRWWWWWRRRcc',
+      'rrRrrrrrrrrrrRrr',
+      'rr.rr.rrrr.rr.rr',
+      'rr.rr......rr.rr'
     ]
   },
   {
@@ -935,24 +934,24 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 100, tier: '爽', name: '独角兽', theme: '动物', emoji: '🦄', limit: 1, seed: 39049322,
+    levelId: 100, tier: '爽', name: '独角兽', theme: '动物', emoji: '🦄', limit: 1, seed: 61670786,
     art: [
-      '.KK.............',
-      'KYYK....KK......',
-      '.KYYK..KWWK.....',
-      '..KYYKKWWWWK....',
-      '...KKWWWWWWPK...',
-      '..KWWWWWWWPPPK..',
-      '.KWWKWWWWPPVVK..',
-      'KWWPWWWWPPVVSSK.',
-      'KWWWWWWWPVVSSSK.',
-      '.KKKKWWWWVVSSYK.',
-      '....KWWWWWWWWWK.',
-      '....KWWWWWWWWPPK',
-      '....KWWWWWWWKVPK',
-      '....KWWKKKKWWKK.',
-      '....KWWK..KWWK..',
-      '....KYYK..KYYK..'
+      '.YY.............',
+      'YzzY....WW......',
+      '.YYYW..WWWW.....',
+      '..YYWWWWWWWW....',
+      '...WWWWWWWWPP...',
+      '..WWWWWWWWPPPP..',
+      '.WWKWWWWWPPVVVV.',
+      'WWPWWWWWPPVVSSSS',
+      'WWWWWWWWPVVSSSS.',
+      '.nnWWWWWWVVSSYY.',
+      '....WWWWWWWWWW..',
+      '....WWWWWWWWWWPP',
+      '....WWWWWWWWWWVP',
+      '....WWnnnnWW..VV',
+      '....WW....WW....',
+      '....YY....YY....'
     ]
   }
 ];
