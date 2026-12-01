@@ -166,44 +166,78 @@ export class DominoCache {
     roundRectPath(ctx, x + 0.4, y + 0.4, w - 0.8, h - 0.8, r);
     ctx.stroke();
 
-    // 5) High-contrast Center Symbol
+    // 5) Center Symbol: always preserve per-skin AI emblems across all board sizes (5x6 ~ 16x16)
     const cx = x + w / 2;
     const cy = y + h / 2;
 
     if (tp === '.') {
-      const normalSp = !compact ? skin.normalEmblem : undefined;
-      const em = w * 0.78;
+      const normalSp = skin.normalEmblem;
+      const em = compact ? w * 0.84 : w * 0.78;
       if (!normalSp || !atlas || !atlas.drawSprite(ctx, normalSp, cx - em / 2, cy - em / 2, em, em)) {
-        const pr = Math.max(1.4, Math.min(3.0, w * 0.088));
+        // Default warm_wood: single delicate centered micro-dot
+        const pr = Math.max(1.5, Math.min(3.3, w * 0.088));
         ctx.fillStyle = skin.pipColor;
         ctx.beginPath();
         ctx.arc(cx, cy, pr, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (tp === '+') {
-      // Pure high-contrast crisp white '+' cross on vibrant amber body (100% legible at 19px-58px!)
-      const arm = w * 0.30;
-      const thick = Math.max(2.2, w * 0.175);
-      ctx.fillStyle = skin.splitIcon || '#ffffff';
-      roundRectPath(ctx, cx - arm, cy - thick / 2, arm * 2, thick, thick * 0.45);
-      ctx.fill();
-      roundRectPath(ctx, cx - thick / 2, cy - arm, thick, arm * 2, thick * 0.45);
-      ctx.fill();
+      const splitSp = (skin.splitEmblem && atlas && atlas.has(skin.splitEmblem))
+        ? skin.splitEmblem
+        : 'domino_emblem_split';
+      const em = compact ? w * 0.90 : w * 0.86;
+      if (!atlas || !atlas.drawSprite(ctx, splitSp, cx - em / 2, cy - em / 2, em, em)) {
+        // Sculpted 4-way compass starburst fallback
+        const arm = w * 0.32;
+        const waist = w * 0.13;
+        ctx.fillStyle = skin.splitIcon;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - arm);
+        ctx.lineTo(cx + waist, cy - waist);
+        ctx.lineTo(cx + arm, cy);
+        ctx.lineTo(cx + waist, cy + waist);
+        ctx.lineTo(cx, cy + arm);
+        ctx.lineTo(cx - waist, cy + waist);
+        ctx.lineTo(cx - arm, cy);
+        ctx.lineTo(cx - waist, cy - waist);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffdf88';
+        ctx.beginPath();
+        ctx.arc(cx, cy, w * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
-      // Pure high-contrast crisp white directional chevron arrow on vibrant sky-blue body
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(DIR_RAD[tp]);
-      const rad = w * 0.32;
-      ctx.fillStyle = skin.turnIcon || '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(rad, 0);
-      ctx.lineTo(-rad * 0.72, -rad * 0.80);
-      ctx.lineTo(-rad * 0.38, 0);
-      ctx.lineTo(-rad * 0.72, rad * 0.80);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      const emMap = {
+        '^': 'domino_emblem_up',
+        '>': 'domino_emblem_right',
+        'v': 'domino_emblem_down',
+        '<': 'domino_emblem_left'
+      };
+      const em = compact ? w * 0.84 : w * 0.78;
+      if (!atlas || !atlas.drawSprite(ctx, emMap[tp], cx - em / 2, cy - em / 2, em, em)) {
+        // Plump rounded directional arrow fallback
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(DIR_RAD[tp]);
+        const tail = -w * 0.25;
+        const neck = w * 0.04;
+        const tip = w * 0.28;
+        const wing = w * 0.22;
+        const halfStem = w * 0.105;
+        ctx.fillStyle = skin.turnIcon;
+        ctx.beginPath();
+        ctx.moveTo(tail, -halfStem);
+        ctx.lineTo(neck, -halfStem);
+        ctx.lineTo(neck, -wing);
+        ctx.lineTo(tip, 0);
+        ctx.lineTo(neck, wing);
+        ctx.lineTo(neck, halfStem);
+        ctx.lineTo(tail, halfStem);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.restore();

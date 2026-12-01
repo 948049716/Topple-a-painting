@@ -1512,3 +1512,84 @@ test('Pure 1x1 Glossy Pixel Art (<=16x16): zero drawImage upscaling blur across 
   assert.equal(drawCalls.length, 0, 'drawMiniArt must draw crisp 1x1 vector rects directly');
   assert.ok(fillCalls.length >= lv100.total * 2, 'drawMiniArt must render both contour and all pixels of Lv.100 Unicorn');
 });
+
+test('DominoCache: all 4 skins preserve their bespoke AI domino emblems & palettes even at 16x16 cellSize (19px)', async () => {
+  const { SKINS } = await import('../minigame/src/core/constants.js');
+  const { DominoCache } = await import('../minigame/src/renderer/domino-cache.js');
+
+  const makeCtx = () => ({
+    save() {},
+    restore() {},
+    setTransform() {},
+    clearRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    arc() {},
+    closePath() {},
+    fill() {},
+    stroke() {},
+    translate() {},
+    rotate() {},
+    createLinearGradient() {
+      return { addColorStop() {} };
+    }
+  });
+  const fakePlatform = /** @type {any} */ ({
+    createOffscreenCanvas(w, h) {
+      return { width: w, height: h, getContext() { return makeCtx(); } };
+    }
+  });
+
+  const expectedBySkin = {
+    warm_wood: {
+      normal: null,
+      split: 'domino_emblem_split'
+    },
+    starlight_whale: {
+      normal: 'domino_whale_normal',
+      split: 'domino_whale_split'
+    },
+    sakura_cat: {
+      normal: 'domino_sakura_normal',
+      split: 'domino_sakura_split'
+    },
+    bamboo_panda: {
+      normal: 'domino_panda_normal',
+      split: 'domino_panda_split'
+    }
+  };
+
+  for (const skin of SKINS) {
+    /** @type {string[]} */
+    const drawnSprites = [];
+    const mockAtlas = /** @type {any} */ ({
+      has(name) { return Boolean(name); },
+      drawSprite(_ctx, name, _x, _y, w, h) {
+        assert.ok(w > 0 && h > 0, `sprite ${name} must have positive size`);
+        drawnSprites.push(name);
+        return true;
+      }
+    });
+
+    const cache = new DominoCache(fakePlatform);
+    cache.ensure(19, 3, skin, mockAtlas);
+
+    const exp = expectedBySkin[skin.id];
+    assert.ok(exp, `unexpected skin id ${skin.id}`);
+    if (exp.normal) {
+      assert.ok(
+        drawnSprites.includes(exp.normal),
+        `${skin.id} must draw its custom normal emblem ${exp.normal} even at 16x16 (cellSize=19)`
+      );
+    }
+    assert.ok(
+      drawnSprites.includes(exp.split),
+      `${skin.id} must draw its custom split emblem ${exp.split} even at 16x16 (cellSize=19)`
+    );
+    for (const arrow of ['domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left']) {
+      assert.ok(drawnSprites.includes(arrow), `${skin.id} must draw AI arrow ${arrow}`);
+    }
+  }
+});
