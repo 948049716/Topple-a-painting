@@ -554,7 +554,7 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
         const dh = Math.max(1, Math.round(frame.h * sc));
         const ox = Math.round(x + (w - dw) * 0.5);
         const oy = Math.round(y + (h - dh) * 0.5);
-        r.levelArt.drawFull(ctx, lv, ox, oy, dw, dh);
+        r.levelArt.drawMini(ctx, lv, ox, oy, dw, dh, r.vp.dpr * r.scale);
         return;
       }
     }

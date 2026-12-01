@@ -75,7 +75,7 @@ export function drawCellTile(r, ctx, level, cellIndex, x, y, cs, fusionT = 0) {
     const by = y - expand * 0.5;
     const bw = cs + expand;
     const bh = cs + expand;
-    r.levelArt.drawCell(ctx, level, gx, gy, bx, by, bw, bh);
+    r.levelArt.drawCell(ctx, level, gx, gy, bx, by, bw, bh, fusionT);
     if (fusionT < 0.96) {
       const rimAlpha = Math.max(0, 1 - fusionT);
       ctx.save();

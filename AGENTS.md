@@ -74,8 +74,8 @@
    - 居中为金色画框的「爱心」（第 2 关）主图，四周 6 幅画作自由向外飞出（**不要画任何连接线或拖尾弧线**）。
 4. **骨牌、画作与纵向滚动选关画廊视觉**
    - **关卡像素画渲染与工业化生产规范（方案 B `4×4`，详见 [`docs/specs/level-art-scheme-b-pipeline.md`](docs/specs/level-art-scheme-b-pipeline.md)）**：
-     - 保持骨牌可推网格 **`8×8 ~ 12×12`**（单块 `>= 24px` 零误触），已升级关卡每块骨牌对应 **`4×4` 子像素**（`32×32 ~ 48×48` 独立色板精品像素画），统一打包至 `minigame/assets/level_art_4x4.png` + `level_art_4x4.json` 并经 `LevelArtAtlas` 渲染（全量覆盖局内翻牌、波浪融合、画廊、启动页与全家福；未升级关卡无缝回退 `2×2` `hdArt`）。
-     - **严禁强套丑陋旧剪影**，后续批次统一按**「按复杂度分层 + `4×4`（16 宫格）拼盘批量生图」**推进：`simple` 简单几何关用程序绘制、`sheet_4x4` 复杂具象关用 16 宫格拼盘生图 + `tools/extract-level-art-sheet.py` 切图对齐、`hero` 招牌关精修；统一由 `npm run build:level-art` 校验（尺寸、`>=4/16` 覆盖率、零越界溢色）打包压缩，并由 L4 门禁强校验。
+     - 保持骨牌可推网格 **`8×8 ~ 12×12`**（单块 `>= 24px` 零误触），已升级关卡每块骨牌对应 **`4×4` 子像素**（`32×32 ~ 48×48` 独立色板精品像素画），统一编译为**零模糊矢量 RLE 清单 `minigame/assets/level_art_4x4.json`** 并经 `LevelArtAtlas` 以原生 Retina `fillRect` 水平游程绘制（**严禁直接用 `drawImage` 放大 `32×32~48×48` 小 PNG**，微信真机忽略 `imageSmoothingEnabled = false` 会双线性糊成色斑）；全量覆盖局内翻牌、波浪融合、画廊、启动页与全家福，未升级关卡无缝回退 `2×2` `hdArt`。
+     - **严禁强套丑陋旧剪影**，后续批次统一按**「按复杂度分层 + `4×4`（16 宫格）拼盘批量生图」**推进：`simple` 简单几何关用程序绘制、`sheet_4x4` 复杂具象关用 16 宫格拼盘生图 + `tools/extract-level-art-sheet.py` 切图对齐、`hero` 招牌关精修；统一由 `npm run build:level-art` 校验（尺寸、`<=64` 色、`>=4/16` 覆盖率、零越界溢色、RLE 往返解码）并由 L4 门禁强校验。
    - **选关画廊（无章节、无左右翻页）**：采用 4 列裁剪视口**纵向自由滚动**，进入游戏默认自动滚动定位至当前未通关进度；底部固定提供「**回到进度**」按钮（滚离进度时高亮橙色），按下立即回到当前未通关进度。
    - **全家福海报**：按 `COLLAGE_MILESTONE_STEP = 20` 自动分套（`1~20画` / `21~40画` / `41~50画`），每通关对应区间即可独立查看、保存相册与分享。
    - 未倒骨牌采用 **Plan B 极简磨砂牌身** + AI 生图高辨识符号（圆润皇室蓝四向箭头 + 四向琥珀星芒分岔符），严禁恢复杂乱底纹。
@@ -131,7 +131,7 @@ npm run set:version -- 1.0.0
 # 从 4×4（16 宫格）AI 批量拼盘图自动切图、去底、量化对齐并产出单关 4×4 PNG 与 QA 验收图
 python3 tools/extract-level-art-sheet.py design/level-art/sheets/<batch>.spec.json
 
-# 严格校验所有 design/level-art/sprites/lv*.png 并紧凑打包压缩为 minigame/assets/level_art_4x4.{png,json}
+# 严格校验所有 design/level-art/sprites/lv*.png 并编译为零模糊矢量 RLE 清单 minigame/assets/level_art_4x4.json
 npm run build:level-art
 
 # 根据像素源稿确定性重新生成第 21～100 关并同步校验紧界与跨关去重
@@ -179,16 +179,16 @@ node tools/render-wechat-icon.mjs
 | `minigame/src/core/save.js` | 双备份 CRC32 本地存档与跨设备云存档单调合并 |
 | `minigame/src/core/leaderboard.js` | 全服云榜/离线标杆榜（100 关 / 104 连）合并排序 + `buildCloudKVData` 微信好友榜托管载荷 |
 | `minigame/src/renderer/canvas-renderer.js` | 渲染门面 `CanvasRenderer`（视口缩放、棋盘度量、动画状态与五层调度） |
-| `minigame/src/renderer/level-art-atlas.js` | 方案 B（`4×4`）关卡精品像素图集加载器与无损最近邻渲染器（带严格尺寸校验与 `2×2` 优雅回退） |
+| `minigame/src/renderer/level-art-atlas.js` | 方案 B（`4×4`）零模糊矢量 RLE 解码与原生 Retina `fillRect` 渲染器（带严格尺寸校验、原生 DPR 缩略图缓存与 `2×2` 优雅回退） |
 | `minigame/src/renderer/ui-widgets.js`, `board-decor.js`, `board-renderer.js`, `mascot-controller.js` | 绘本 UI 控件、四套皮肤框饰与 `tableCache`、方案 B `4×4` / `2×2` 像素与波浪融合渲染、动态萌宠物理控制器 |
 | `minigame/src/renderer/screens/*.js` & `overlays/*.js` | 启动加载页 / 纵向选关画廊 / 局内 HUD 与排行榜 / 皮肤 / 分套全家福 / 设置弹窗模块 |
 | `minigame/src/renderer/ui-atlas.js`, `domino-cache.js`, `particle-pool.js` | 95 精灵主图集、骨牌离屏贴图缓存与 256 槽零 GC 粒子对象池 |
 | `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎（含三套皮肤动物交互声效 `playMascotSound`）+ BGM 闪避与前后台生命周期同步 |
 | `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 云调用 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈与资料授权按钮 / 隐私指引） |
 | `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（加载 35 KB 专用 `open_data_icons.png`，支持主域动态下发 `totalLevels` 与 1:1 等比映射） |
-| `minigame/levels/levels_*.json` & `minigame/assets/level_art_4x4.{png,json}` | 全 100 关关卡数据 + 方案 B `4×4` 打包像素画图集与坐标清单 |
+| `minigame/levels/levels_*.json` & `minigame/assets/level_art_4x4.json` | 全 100 关关卡数据 + 方案 B `4×4` 零模糊矢量 RLE 像素清单 |
 | `design/level-art/` & `design/asset_compression_manifest.json` | 方案 B 分层登记表 `manifest.json` / `4×4` 拼盘源图 / `sprites/lvXXX.png` / QA 验收图 + 防失真压缩 SHA-256 清单 |
-| `tools/extract-level-art-sheet.py` & `tools/build-level-art-atlas.mjs` | 4×4（16 宫格）拼盘自动切图对齐量化脚本 + 方案 B 主图集强校验打包与自动压缩脚本 |
+| `tools/extract-level-art-sheet.py` & `tools/build-level-art-atlas.mjs` | 4×4（16 宫格）拼盘自动切图对齐量化脚本 + 方案 B 矢量 RLE 清单强校验编译脚本 |
 | `tools/set-version.mjs` & `tools/compress-assets.mjs` | 4 处版本号统一同步脚本 + 防失真图片压缩与清单生成脚本 |
 | `tools/lib/font-chars.mjs` & `tools/build-font-subset.mjs` | 共享字库扫描模块（扫描前端 + 关卡 + 云函数文案）与最小子集字库构建 |
 | `tools/extract_skin_sprites.py`, `extract_mascot_sprites.py`, `build-ui-spritesheet.mjs` | 皮肤/动态萌宠提取 + 2D 紧凑 95 精灵主图集与开放数据域图标条打包 |

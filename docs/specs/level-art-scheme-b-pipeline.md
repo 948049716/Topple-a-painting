@@ -11,7 +11,7 @@
 | **可推骨牌网格（玩法层）** | 保持 **`8×8 ~ 12×12`**（单块触控宽 `>= 24px`，竖屏 360px 逻辑宽零误触） | 保障单指滑动手感、转向箭头/分岔星芒清晰可读及 L3 BFS 紧界验证可行 |
 | **成画像素密度（表现层）** | 每块骨牌固定对应 **`4×4` 子像素**（整画 **`32×32 ~ 48×48`**） | 达到 GBA /《星露谷物语》级精致绘本像素质感，且每关独立色板（不再受 34 色限制） |
 | **先构图、后卡骨牌** | **严禁强套丑陋或带空洞的旧剪影**；先按题材比例选好最舒服的 `W×H` 骨牌比例（如城堡用 `10×12` 竖构图、风景用 `12×9` 横构图），再对齐骨牌生成谜题 | 构图比例决定了「好不好看」的上限，不能只加像素不改造型 |
-| **运行时载体与包体预算** | 所有已升级关卡打包为单一图集 **`minigame/assets/level_art_4x4.png`** + **`level_art_4x4.json`** | 单关无损索引 PNG 约 **`0.7～1.0 KB`**，全 100 关仅约 **`75～100 KB`**，可直接落入现有 4 MB 主包，免分包、离线秒开 |
+| **运行时载体与包体预算** | 所有已升级关卡打包为单一**矢量 RLE 像素清单 `minigame/assets/level_art_4x4.json`**（`schemaVersion: 2`，`renderMode: "vector-rle"`，**严禁发小图 PNG 放大**） | 微信真机（iOS CoreGraphics / Android Skia）普遍忽略 `imageSmoothingEnabled = false`，`drawImage` 放大 `36×32` PNG 会严重双线性发糊；改为原生 Retina `fillRect` 水平游程实绘，**绝对零发糊**且单关仅 **`~1.3 KB`**（全 100 关 `~130 KB`，比无损 RGBA PNG 更省空间） |
 | **优雅降级** | 未收录进 `level_art_4x4.json` 或尺寸不匹配的关卡，渲染器自动无缝回退至 `2×2` `hdArt` | 支持分批渐进升级，零线上风险 |
 
 ---
@@ -59,7 +59,7 @@ design/level-art/
 ├── manifest.json                 # 全量升级登记表（记录 tier / gridW / gridH / 来源说明）
 ├── sheets/                       # 4x4 批量 AI 源图与对应 *.spec.json（仅留存 design/，不进小游戏包）
 │   └── template_4x4.spec.json
-├── sprites/                      # 标准化单关成品 PNG：`lv001.png` ~ `lv100.png`（严格 W*4 × H*4）
+├── sprites/                      # 标准化单关成品 PNG：`lv001.png` ~ `lv100.png`（严格 W*4 × H*4，<=64 色）
 └── qa/                           # 自动导出的前后对比 + 骨牌格网验收图与掩码 JSON
 ```
 
@@ -70,23 +70,19 @@ design/level-art/
      ```bash
      python3 tools/extract-level-art-sheet.py design/level-art/sheets/batch_XX.spec.json
      ```
-   - 肉眼核验自动生成的 `design/level-art/qa/batch_XX_qa.png`（确认无锯齿杂点、无剪影断联、视觉清晰可爱）。
+   - 肉眼核验自动生成的 `design/level-art/qa/batch_XX_qa.png`（确认无锯齿杂点、无剪影断联、内部镂空干净、视觉清晰可爱）。
 2. **若调整了关卡剪影（重构图）**：
-   - 将 `design/level-art/qa/batch_XX_masks.json` 里提取出的 `art` 掩码同步回 `design/levels/levels_XXX.src.mjs`（并更新 `design/level-art/manifest.json`）；
-   - 执行重新生成紧界谜题：
-     ```bash
-     npm run gen:levels
-     ```
-3. **打包并压缩方案 B 主图集（内置强校验）**：
+   - 将 `design/level-art/qa/batch_XX_masks.json` 里提取出的 `art` 掩码同步回关卡源稿并更新 `design/level-art/manifest.json`；
+   - 执行重新生成紧界谜题（`npm run gen:levels` 或 `generateOneLevel`）。
+3. **编译并校验方案 B 零模糊矢量 RLE 图集**：
    ```bash
    npm run build:level-art
    ```
    该命令自动执行：
-   - 校验每张 `lvXXX.png` 尺寸严格等于 `(W * 4) × (H * 4)`；
+   - 校验每张 `lvXXX.png` 尺寸严格等于 `(W * 4) × (H * 4)`、独立色数 `<= 64`；
    - 校验所有空白骨牌格内 **0 不透明像素**（零越界溢色）；
    - 校验所有有效骨牌格内 **`>= 4 / 16` 不透明像素**（零近空骨牌）；
-   - 以 `1px` 透明边距紧凑打包至 `minigame/assets/level_art_4x4.png` + `level_art_4x4.json`；
-   - 自动调用 `npm run compress:assets` 无损压缩并登记 SHA-256 至 `design/asset_compression_manifest.json`。
+   - 编码为单字节游程压缩（1-byte RLE）+ 紧凑十六进制色板并自检往返解码 100% 精确，输出 `minigame/assets/level_art_4x4.json`（自动清理遗留 `level_art_4x4.png`）。
 4. **全量四级门禁验收（提交前必跑）**：
    ```bash
    npm run verify:all
@@ -94,12 +90,12 @@ design/level-art/
 
 ---
 
-## 5. 运行时渲染架构速查
+## 5. 运行时渲染架构与微信真机防模糊铁律
 
 - **图集模块**：[`minigame/src/renderer/level-art-atlas.js`](../../minigame/src/renderer/level-art-atlas.js)（`LevelArtAtlas`），在 [`minigame/src/main.js`](../../minigame/src/main.js) 启动 `Promise.all` 并发预加载；
-- **渲染判定**：[`CanvasRenderer.hasSpriteArt(level)`](../../minigame/src/renderer/canvas-renderer.js) 严格核验 `gridW / gridH / scale=4` 一致后才启用；
+- **防模糊铁律（真机实测验证）**：**严禁**将 `32×32 ~ 48×48` 小像素 PNG 直接用 `drawImage` 放大（微信真机忽略 `imageSmoothingEnabled = false` 会双线性糊成色斑）；运行时一律通过纯 JS 解码 `level_art_4x4.json` 的 RLE 像素流，直接调用原生 Retina 物理分辨率的 **`ctx.fillRect()`** 水平游程绘制；
 - **全场景自动生效**：
-  - 局内逐块翻牌与静态缓存：[`drawCellTile`](../../minigame/src/renderer/board-renderer.js)（`imageSmoothingEnabled = false`，`dw/dh > 0` 安全防护）；
-  - 通关波浪融合与成画定格：[`ensureFusedCache`](../../minigame/src/renderer/board-renderer.js) + [`drawWinRippleTiles`](../../minigame/src/renderer/board-renderer.js)；
-  - 选关画廊、启动加载页、全家福海报：[`drawMiniArt`](../../minigame/src/renderer/ui-widgets.js)。
-- **L4 门禁守护**：[`tools/verify-minigame.mjs`](../../tools/verify-minigame.mjs) 自动强校验 `level_art_4x4.json` 中每关 `scale === 4`、网格尺寸与 `minigame/levels/*.json` 完全一致、帧坐标不越界，以及 `level_art_4x4.png` 的 SHA-256 无损压缩登记。
+  - 局内逐块翻牌与静态缓存：[`drawCellTile`](../../minigame/src/renderer/board-renderer.js) → `LevelArtAtlas.drawCell`（直接 `fillRect` 写入 Retina `settledCache`，绝不发糊）；
+  - 通关波浪融合与成画定格：[`ensureFusedCache`](../../minigame/src/renderer/board-renderer.js) → `LevelArtAtlas.drawFull`（整数像素对齐 `fillRect` 烘焙至 Retina `fusedCache`）；
+  - 选关画廊、启动加载页、全家福海报：[`drawMiniArt`](../../minigame/src/renderer/ui-widgets.js) → `LevelArtAtlas.drawMini`（按真实设备 `dpr * scale` 一次性用 `fillRect` 烘焙原生清晰离屏缩略图缓存，滚动 60 FPS 零模糊零掉帧）。
+- **L4 门禁守护**：[`tools/verify-minigame.mjs`](../../tools/verify-minigame.mjs) 自动拦截任何残留的 `level_art_4x4.png`，并强校验 `level_art_4x4.json` 中每关 `schemaVersion === 2`、`renderMode === "vector-rle"`、`scale === 4`、尺寸匹配且 RLE 解码完整无损。

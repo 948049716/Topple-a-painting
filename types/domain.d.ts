@@ -33,21 +33,20 @@ export interface CompiledLevel {
 }
 
 export interface LevelArtFrame {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
   gridW: number;
   gridH: number;
+  w: number;
+  h: number;
   scale: number;
+  pal: string;
+  rle: string;
 }
 
 export interface LevelArtManifest {
   schemaVersion: number;
+  renderMode: 'vector-rle';
   subScale: number;
   meta: {
-    width: number;
-    height: number;
     count: number;
   };
   levels: Record<string, LevelArtFrame>;

@@ -229,22 +229,21 @@ if (missingCjk.length > 0) {
   );
 }
 
-// 5) Enforce Scheme B 4x4 level art atlas manifest consistency against runtime level packs
+// 5) Enforce Scheme B 4x4 vector-RLE level art manifest consistency (and forbid legacy blurry PNG upscaling)
 const levelArtJsonPath = path.join(MG_DIR, 'assets', 'level_art_4x4.json');
 const levelArtPngPath = path.join(MG_DIR, 'assets', 'level_art_4x4.png');
 let schemeBCount = 0;
-if (fs.existsSync(levelArtJsonPath) || fs.existsSync(levelArtPngPath)) {
-  if (!fs.existsSync(levelArtJsonPath) || !fs.existsSync(levelArtPngPath)) {
-    throw new Error('Incomplete Scheme B level art atlas: both level_art_4x4.json and level_art_4x4.png must exist. Run `npm run build:level-art`.');
-  }
+if (fs.existsSync(levelArtPngPath)) {
+  throw new Error('Legacy minigame/assets/level_art_4x4.png must not be shipped (WeChat Canvas 2D bilinear-blurs upscaled pixel PNGs). Run `npm run build:level-art` to emit vector-RLE JSON.');
+}
+if (fs.existsSync(levelArtJsonPath)) {
   const levelArtManifest = JSON.parse(fs.readFileSync(levelArtJsonPath, 'utf8'));
-  const metaW = Number(levelArtManifest?.meta?.width || 0);
-  const metaH = Number(levelArtManifest?.meta?.height || 0);
-  const frames = levelArtManifest?.levels && typeof levelArtManifest.levels === 'object' ? levelArtManifest.levels : {};
-  if (metaW <= 0 || metaH <= 0) {
-    throw new Error('Invalid meta dimensions in minigame/assets/level_art_4x4.json. Run `npm run build:level-art`.');
+  if (levelArtManifest?.schemaVersion !== 2 || levelArtManifest?.renderMode !== 'vector-rle') {
+    throw new Error('minigame/assets/level_art_4x4.json must use schemaVersion=2 & renderMode="vector-rle". Run `npm run build:level-art`.');
   }
+  const frames = levelArtManifest?.levels && typeof levelArtManifest.levels === 'object' ? levelArtManifest.levels : {};
   const { LEVEL_PACK_FILES } = await import('../minigame/src/core/constants.js');
+  const { decodeLevelArtFrame } = await import('../minigame/src/renderer/level-art-atlas.js');
   /** @type {Map<number, { W: number; H: number }>} */
   const levelDims = new Map();
   for (const rel of LEVEL_PACK_FILES) {
@@ -268,8 +267,9 @@ if (fs.existsSync(levelArtJsonPath) || fs.existsSync(levelArtPngPath)) {
         `level_art_4x4.json Lv.${idStr} dimensions (${f.gridW}x${f.gridH} -> ${f.w}x${f.h}) mismatch level (${dims.W}x${dims.H}). Run \`npm run build:level-art\`.`
       );
     }
-    if (f.x < 0 || f.y < 0 || f.x + f.w > metaW || f.y + f.h > metaH) {
-      throw new Error(`level_art_4x4.json Lv.${idStr} frame out of atlas bounds (${metaW}x${metaH})`);
+    const decoded = decodeLevelArtFrame(f);
+    if (!decoded || decoded.pixels.length !== f.w * f.h) {
+      throw new Error(`level_art_4x4.json Lv.${idStr} failed vector-RLE decode verification. Run \`npm run build:level-art\`.`);
     }
     schemeBCount++;
   }

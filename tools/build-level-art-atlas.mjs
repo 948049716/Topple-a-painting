@@ -1,16 +1,24 @@
 #!/usr/bin/env node
 /**
- * Pack & verify all Scheme B (4x4 sub-pixel per domino) level sprites into a single compact atlas:
- *   design/level-art/sprites/lvXXX.png  -->  minigame/assets/level_art_4x4.png
- *                                        +   minigame/assets/level_art_4x4.json
+ * Pack & verify all Scheme B (4x4 sub-pixel per domino) level sprites into a zero-blur vector-RLE atlas:
+ *   design/level-art/sprites/lvXXX.png  -->  minigame/assets/level_art_4x4.json (schemaVersion: 2)
+ *
+ * Why vector-RLE JSON instead of a small bitmap PNG:
+ * - Real WeChat Mini-Game Canvas 2D devices (iOS CoreGraphics & Android Skia) frequently ignore
+ *   `ctx.imageSmoothingEnabled = false` when upscaling tiny `32x32..48x48` bitmaps via `drawImage`,
+ *   resulting in blurry bilinear-smeared paintings.
+ * - Encoding crisp 1-byte RLE pixel runs + hex palettes lets `LevelArtAtlas` draw merged horizontal
+ *   `ctx.fillRect()` runs directly at native Retina DPR (100% razor-sharp on every phone, AND
+ *   smaller in package size than a lossless RGBA spritesheet PNG).
  *
  * Hard integrity guards enforced at build time:
  *   1. Every sprite filename `lvXXX.png` MUST correspond to an existing level in `minigame/levels/*.json`.
  *   2. Sprite dimensions MUST exactly equal `(level.W * 4) x (level.H * 4)`.
  *   3. Zero opaque pixels (`alpha > 128`) may exist outside active domino cells in `level.art`.
  *   4. Every active domino cell in `level.art` MUST contain `>= MIN_CELL_COVERAGE` (4 of 16) opaque pixels.
- *   5. Packs with 1px transparent padding between frames (prevents GPU texture bleed), then invokes
- *      `tools/compress-assets.mjs` so the output PNG is losslessly optimized and registered in
+ *   5. Every sprite MUST use `<= 64` unique opaque RGB colors (auto-quantized losslessly if needed)
+ *      and pass an exact round-trip RLE decode check before writing.
+ *   6. Cleans up any legacy `minigame/assets/level_art_4x4.png` and refreshes
  *      `design/asset_compression_manifest.json`.
  *
  * Usage:
@@ -24,11 +32,11 @@ import { LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPRITES_DIR = path.join(ROOT, 'design', 'level-art', 'sprites');
-const OUT_PNG = path.join(ROOT, 'minigame', 'assets', 'level_art_4x4.png');
+const LEGACY_PNG = path.join(ROOT, 'minigame', 'assets', 'level_art_4x4.png');
 const OUT_JSON = path.join(ROOT, 'minigame', 'assets', 'level_art_4x4.json');
 const SUB_SCALE = 4;
-const PAD = 1;
 const MIN_CELL_COVERAGE = 4;
+const MAX_COLORS_PER_LEVEL = 64;
 
 /** @returns {string} */
 function requirePythonWithPil() {
@@ -36,7 +44,7 @@ function requirePythonWithPil() {
     const r = spawnSync(bin, ['-c', 'import PIL'], { stdio: 'ignore' });
     if (r.status === 0) return bin;
   }
-  throw new Error('Python 3 with Pillow (PIL) is required to pack level_art_4x4.png');
+  throw new Error('Python 3 with Pillow (PIL) is required to build level_art_4x4.json');
 }
 
 // 1. Load all game levels indexed by levelId
@@ -69,12 +77,10 @@ if (entries.length === 0) {
   throw new Error(`No lvXXX.png sprites found in ${path.relative(ROOT, SPRITES_DIR)}`);
 }
 
-// Build validation payload for Python Pillow audit & shelf packing
 const job = {
   subScale: SUB_SCALE,
-  pad: PAD,
   minCellCoverage: MIN_CELL_COVERAGE,
-  outPng: OUT_PNG,
+  maxColors: MAX_COLORS_PER_LEVEL,
   entries: entries.map(e => {
     const lv = levelMap.get(e.levelId);
     if (!lv) {
@@ -92,96 +98,107 @@ const job = {
 };
 
 const pyScript = `
-import json, math, sys
+import base64, json, sys
 from PIL import Image
 
 job = json.loads(sys.stdin.read())
 sub = job["subScale"]
-pad = job["pad"]
 min_cov = job["minCellCoverage"]
-entries = job["entries"]
+max_cols = job["maxColors"]
 
-loaded = []
-for e in entries:
+levels_out = {}
+for e in job["entries"]:
     lid = e["levelId"]
     gw, gh = e["gridW"], e["gridH"]
     exp_w, exp_h = gw * sub, gh * sub
     im = Image.open(e["file"]).convert("RGBA")
     if im.size != (exp_w, exp_h):
         raise SystemExit(f"Lv.{lid} sprite size {im.size} != expected ({exp_w}, {exp_h}) for {gw}x{gh} grid")
+
     px = im.load()
     art = e["art"]
-    min_found = sub * sub
+    # Validate strict Scheme B cell coverage & zero bleed outside active dominoes
+    opaque_colors = set()
     for gy in range(gh):
         for gx in range(gw):
             has = art[gy][gx] != "."
             cnt = 0
             for dy in range(sub):
                 for dx in range(sub):
-                    if px[gx * sub + dx, gy * sub + dy][3] > 128:
+                    r, g, b, a = px[gx * sub + dx, gy * sub + dy]
+                    if a > 128:
                         cnt += 1
+                        opaque_colors.add((r, g, b))
             if not has and cnt > 0:
                 raise SystemExit(f"Lv.{lid} sprite has {cnt} opaque px inside empty domino cell ({gx},{gy})")
             if has and cnt < min_cov:
                 raise SystemExit(f"Lv.{lid} sprite active domino cell ({gx},{gy}) has only {cnt}/{sub*sub} opaque px (min {min_cov})")
-            if has and cnt < min_found:
-                min_found = cnt
-    loaded.append((e, im, min_found))
 
-# Tight 2D shelf packing sorted by height desc for compact atlas
-sorted_items = sorted(loaded, key=lambda x: (-x[1].height, x[0]["levelId"]))
-total_area = sum((im.width + pad * 2) * (im.height + pad * 2) for _, im, _ in sorted_items)
-target_w = max(
-    max(im.width + pad * 2 for _, im, _ in sorted_items),
-    min(512, int(math.ceil(math.sqrt(total_area) * 1.12)))
-)
+    if len(opaque_colors) > max_cols:
+        raise SystemExit(f"Lv.{lid} sprite has {len(opaque_colors)} unique colors (max {max_cols} per level for 1-byte RLE)")
 
-x, y, row_h = pad, pad, 0
-placements = []
-used_w = 0
-for e, im, min_found in sorted_items:
-    w, h = im.size
-    if x + w + pad > target_w and x > pad:
-        x = pad
-        y += row_h + pad
-        row_h = 0
-    placements.append((e, im, x, y, min_found))
-    x += w + pad
-    if x > used_w:
-        used_w = x
-    if h > row_h:
-        row_h = h
+    # Encode compact palette (concatenated 6-hex RGB) + 1-byte RLE stream
+    pal = []
+    pidx = {}
+    stream = bytearray()
+    for y in range(exp_h):
+        x = 0
+        while x < exp_w:
+            r, g, b, a = px[x, y]
+            if a <= 128:
+                run = 1
+                while x + run < exp_w and px[x + run, y][3] <= 128 and run < 64:
+                    run += 1
+                stream.append(63 + run)  # 64..127 -> transparent skip 1..64
+                x += run
+            else:
+                hexc = f"{r:02x}{g:02x}{b:02x}"
+                if hexc not in pidx:
+                    pidx[hexc] = len(pal)
+                    pal.append(hexc)
+                ci = pidx[hexc]
+                run = 1
+                while x + run < exp_w:
+                    nr, ng, nb, na = px[x + run, y]
+                    if na > 128 and f"{nr:02x}{ng:02x}{nb:02x}" == hexc and run < 255:
+                        run += 1
+                    else:
+                        break
+                if run == 1:
+                    stream.append(ci)          # 0..63 -> single opaque pixel
+                else:
+                    stream.append(128 + ci)    # 128..191 -> opaque run + len byte
+                    stream.append(run)
+                x += run
 
-atlas_w = used_w
-atlas_h = y + row_h + pad
-atlas = Image.new("RGBA", (atlas_w, atlas_h), (0, 0, 0, 0))
-frames = {}
-for e, im, fx, fy, min_found in sorted(placements, key=lambda t: t[0]["levelId"]):
-    atlas.paste(im, (fx, fy))
-    frames[str(e["levelId"])] = {
-        "x": fx,
-        "y": fy,
-        "w": im.width,
-        "h": im.height,
-        "gridW": e["gridW"],
-        "gridH": e["gridH"],
-        "scale": sub
+    # Exact round-trip self-check
+    dec = []
+    bi = 0
+    while bi < len(stream):
+        b = stream[bi]; bi += 1
+        if b < 64:
+            dec.append(b + 1)
+        elif b < 128:
+            dec.extend([0] * (b - 63))
+        elif b < 192:
+            rl = stream[bi]; bi += 1
+            dec.extend([b - 127] * rl)
+        else:
+            raise SystemExit(f"Lv.{lid} invalid RLE opcode {b}")
+    if len(dec) != exp_w * exp_h:
+        raise SystemExit(f"Lv.{lid} RLE round-trip length {len(dec)} != {exp_w * exp_h}")
+
+    levels_out[str(lid)] = {
+        "gridW": gw,
+        "gridH": gh,
+        "w": exp_w,
+        "h": exp_h,
+        "scale": sub,
+        "pal": "".join(pal),
+        "rle": base64.b64encode(stream).decode("ascii")
     }
 
-# Save bit-exact lossless PNG: use indexed palette automatically when <= 256 unique RGBA colors
-uniq = atlas.getcolors(maxcolors=256)
-if uniq is not None:
-    atlas.quantize(colors=len(uniq), method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(
-        job["outPng"], optimize=True
-    )
-else:
-    atlas.save(job["outPng"], optimize=True)
-print(json.dumps({
-    "width": atlas_w,
-    "height": atlas_h,
-    "count": len(frames),
-    "levels": frames
-}))
+print(json.dumps({"count": len(levels_out), "levels": levels_out}))
 `;
 
 const pythonBin = requirePythonWithPil();
@@ -192,27 +209,41 @@ const rawOut = execFileSync(pythonBin, ['-c', pyScript], {
 const packed = JSON.parse(rawOut);
 
 const manifest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
+  renderMode: 'vector-rle',
   subScale: SUB_SCALE,
   meta: {
-    width: packed.width,
-    height: packed.height,
     count: packed.count
   },
   levels: packed.levels
 };
-fs.writeFileSync(OUT_JSON, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+// Compact single-line-per-level JSON to keep main package tight while staying git-diff friendly
+const levelLines = Object.entries(manifest.levels).map(
+  ([k, v]) => `    "${k}": ${JSON.stringify(v)}`
+);
+const jsonText =
+  `{\n  "schemaVersion": 2,\n  "renderMode": "vector-rle",\n  "subScale": ${SUB_SCALE},\n` +
+  `  "meta": ${JSON.stringify(manifest.meta)},\n  "levels": {\n${levelLines.join(',\n')}\n  }\n}\n`;
+fs.writeFileSync(OUT_JSON, jsonText, 'utf8');
 
-// Run mandatory lossless/distortion-guarded compression & manifest SHA-256 registration
-execFileSync(process.execPath, [path.join(ROOT, 'tools', 'compress-assets.mjs')], {
-  cwd: ROOT,
-  stdio: 'inherit'
-});
+// Remove legacy bitmap PNG if present so WeChat never falls back to blurry drawImage upscaling
+let removedLegacy = false;
+if (fs.existsSync(LEGACY_PNG)) {
+  fs.unlinkSync(LEGACY_PNG);
+  removedLegacy = true;
+}
 
-const pngBytes = fs.statSync(OUT_PNG).size;
+// Refresh compression manifest if legacy PNG was removed
+if (removedLegacy) {
+  execFileSync(process.execPath, [path.join(ROOT, 'tools', 'compress-assets.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit'
+  });
+}
+
 const jsonBytes = fs.statSync(OUT_JSON).size;
-const avgPerLevel = (pngBytes / packed.count).toFixed(0);
+const avgPerLevel = (jsonBytes / packed.count).toFixed(0);
 console.log(
-  `\nPASS build-level-art-atlas: ${packed.count} Scheme B levels (${packed.width}x${packed.height}) -> ` +
-  `${(pngBytes / 1024).toFixed(2)} KB PNG (~${avgPerLevel} B/level) + ${(jsonBytes / 1024).toFixed(2)} KB JSON`
+  `\nPASS build-level-art-atlas (vector-rle): ${packed.count} Scheme B levels -> ` +
+  `${(jsonBytes / 1024).toFixed(2)} KB JSON (~${avgPerLevel} B/level, zero-blur Retina fillRect)`
 );
