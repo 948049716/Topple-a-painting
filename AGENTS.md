@@ -113,6 +113,13 @@
      - 制作角色或装饰多帧动画时，优先以单张网格精灵表（每张 3×4 共 12 帧：Frame A `design/ui-assets/ai-raw/ai_skin_mascots_sheet.jpg` + Frame B `design/ui-assets/ai-raw/ai_skin_mascots_sheet_b.jpg`，仅 2 次生图即可产出 3 只动物 × **8 帧** = **24 帧** A/B 双交替手绘动画）一次性出图再脚本裁切，配合 Canvas 2D 弹性物理二次动效与粒子实现 60 FPS 活体交互；主题皮肤顶部的动物与屋檐分离绘制，动物必须按 `1:1` 原始纵横比绘制严禁压扁变形。
      - **默认皮肤「暖木绿呢」定位**：严格遵循 `design/ui-screens/00_style_reference.jpeg` 与 `skin_00_warm_wood.jpg`（收录于 `skins_design_sheet_4in1.jpg`），保持「朴素经典」气质——顶部仅配低矮暖木檐板与蓬松红白条纹波浪遮阳棚（**不放动物萌宠**）、栗木雕花外框配四角微缩黄铜铆钉、鼠尾草绿呢棋盘配低调凹印圆点槽位，既保证绘本质感又与 3 套可解锁的动态萌宠主题皮肤形成清晰梯度。
 7. **保护历史原型**：严禁修改 `demo/domino_pixel_demo.html`。
+8. **全皮肤兼容性铁律（修改任何功能必检）**：
+   - 后续修改任何渲染、棋盘尺寸/布局、交互手势、HUD、特效或音频功能时，**必须全面评估并兼容全部 4 套皮肤**（`warm_wood` 暖木绿呢、`starlight_whale` 星海小鲸鱼、`sakura_cat` 粉樱猫猫屋、`bamboo_panda` 翠竹熊猫院），**严禁为了适配新尺寸/新玩法而覆盖、统一拉平或按尺寸条件禁用任意皮肤的专属资产**。
+   - **必检清单**：
+     - **骨牌样式与预览一致**：各皮肤的 `normalEmblem` / `splitEmblem` / 3D 转向箭头与柔雾配色在所有画幅下均须完整保留，并与皮肤弹窗预览（`drawSkinDominoPreview`）保持 100% 一致；
+     - **框饰、屋檐与动态萌宠布局**：兼容默认皮肤（无动物、红白遮阳棚）与 3 套萌宠皮肤（顶部屋檐 + `mascotGap` 安全留白 + 1:1 比例 8 帧动态萌宠 + 拖拽/撤回/提示/点击联动）；
+     - **背景、槽位、粒子与音效**：兼容各自 `bgTop/Bottom`、`feltBg`、`slotMotif`（圆点/星芒/猫爪/竹节）、`particleColors`、`soundStyle` 与 `playMascotSound`；
+     - **自动化守护**：涉及皮肤相关模块改动时，必须同步维护并跑通 `tests/core.test.mjs` 中的全 4 套皮肤回归单测（`DominoCache` 全画幅徽章、`drawBoardFrame` 九宫格与 `Mascot` 物理动画）。
 
 ---
 

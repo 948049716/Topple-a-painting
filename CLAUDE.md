@@ -7,3 +7,4 @@
 3. **版本变更唯一方式**：仅通过 `npm run set:version -- <x.y.z>` 同步修改 4 处版本号，并运行 `npm run verify:all` 通过四级门禁（含 4 处版本号与双份 `project.config.json` 强一致校验）。
 4. **图片素材强制无损/防失真压缩**：新增或修改任何 `minigame/` 内的光栅图片素材后，**必须**执行 `npm run compress:assets` 完成防失真压缩并更新 `design/asset_compression_manifest.json`（由 `npm run verify:all` 按 SHA-256 强校验）。
 5. **关卡像素画统一遵循纯色亮面 `1×1`（`<=16×16`）规范**：全 100 关严格保持「1 块骨牌 = 1 颗纯色亮面像素」（使用 `ART_PALETTE` 纯色，严禁打包发糊的 `level_art_4x4.png` / `level_art_4x4.json` 缩图贴图），通过 `npm run verify:all` 全量校验 100 关紧界、D4 去重、零模糊渲染与云端 `MAX_SINGLE_PUSH_CHAIN` 一致性。
+6. **功能修改必须兼容全部皮肤**：修改任何渲染、布局、棋盘尺寸、交互手势、HUD、特效或音频功能时，必须逐一核对全部 4 套皮肤（暖木绿呢 / 星海小鲸鱼 / 粉樱猫猫屋 / 翠竹熊猫院）的专属骨牌徽章与配色、边框屋檐、顶部动态萌宠留白与互动、呢布槽位、粒子及音效，严禁覆盖、拉平或按尺寸禁用任意皮肤的专属样式，并确保与皮肤预览及回归单测一致。
