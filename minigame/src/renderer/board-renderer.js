@@ -17,46 +17,69 @@ import { fontSpec } from './ui-atlas.js';
 /** @typedef {import('./canvas-renderer.js').CanvasRenderer} CanvasRenderer */
 
 /**
- * Draw one glossy outlined 1x1 colored pixel tile (directly from master spritesheet when ready).
- * @param {CanvasRenderer} r
+ * Draw one crisp glossy enamel 1x1 colored pixel brick directly at native Retina DPR.
+ * Zero bitmap upscaling, consistent across all 34 pure ART_PALETTE colors.
+ * @param {CanvasRenderer} _r
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
  * @param {number} y
  * @param {number} cs
  * @param {string | null} code
+ * @param {number} [fusionT=0]
+ * @param {number} [gap=0]
  */
-export function drawPixelTile(r, ctx, x, y, cs, code) {
+export function drawPixelTile(_r, ctx, x, y, cs, code, fusionT = 0, gap = 0) {
   if (!code) return;
-  const spName = `tile_${code}`;
-  if (r.atlas.has(spName)) {
-    r.atlas.drawSprite(ctx, spName, x - 1, y - 1, cs + 2, cs + 3);
+  const col = ART_PALETTE[code] || '#f59d45';
+  const expand = gap * fusionT;
+  const bx = x - expand * 0.5;
+  const by = y - expand * 0.5;
+  const bw = cs + expand;
+  const bh = cs + expand;
+
+  if (fusionT >= 0.98) {
+    ctx.fillStyle = col;
+    ctx.fillRect(bx, by, bw + 0.45, bh + 0.45);
     return;
   }
-  const col = ART_PALETTE[code] || '#f59d45';
-  const pad = Math.max(0.5, cs * 0.02);
-  const w = cs - pad * 2;
-  const h = cs - pad * 2;
-  const rad = Math.max(4, w * 0.22);
+
+  const rimAlpha = Math.max(0, 1 - fusionT);
+  const pad = Math.max(0.25, cs * 0.02) * rimAlpha;
+  const w = bw - pad * 2;
+  const h = bh - pad * 2;
+  const rad = Math.max(1.8, w * 0.21) * rimAlpha;
 
   ctx.save();
   ctx.fillStyle = col;
-  roundRectPath(ctx, x + pad, y + pad, w, h, rad);
+  roundRectPath(ctx, bx + pad, by + pad, w, h, rad);
   ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.16)';
-  roundRectPath(ctx, x + pad, y + pad + h - Math.max(2.5, h * 0.13), w, Math.max(2.5, h * 0.13), rad * 0.5);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.34)';
-  roundRectPath(ctx, x + pad + 2, y + pad + 1.5, w - 4, Math.max(2, h * 0.14), rad * 0.4);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(58,30,14,0.55)';
-  ctx.lineWidth = 1.2;
-  roundRectPath(ctx, x + pad + 0.5, y + pad + 0.5, w - 1, h - 1, rad);
-  ctx.stroke();
+
+  if (h >= 8 && rimAlpha > 0.06) {
+    // Tactile bottom bevel depth
+    const sh = Math.max(1.6, h * 0.14);
+    ctx.fillStyle = `rgba(38, 16, 12, ${(0.16 * rimAlpha).toFixed(3)})`;
+    roundRectPath(ctx, bx + pad, by + pad + h - sh, w, sh, rad * 0.5);
+    ctx.fill();
+    // Crisp glossy top highlight gleam (the Level 1 signature!)
+    const hi = Math.max(1.6, h * 0.15);
+    const hiInset = Math.max(1.2, w * 0.09);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * rimAlpha).toFixed(3)})`;
+    roundRectPath(ctx, bx + pad + hiInset, by + pad + Math.max(0.8, h * 0.06), Math.max(1, w - hiInset * 2), hi, rad * 0.4);
+    ctx.fill();
+  }
+
+  if (rimAlpha > 0.06) {
+    ctx.strokeStyle = `rgba(58, 30, 14, ${(0.48 * rimAlpha).toFixed(3)})`;
+    ctx.lineWidth = Math.max(0.85, Math.min(1.4, w * 0.055));
+    roundRectPath(ctx, bx + pad + 0.45, by + pad + 0.45, Math.max(1, w - 0.9), Math.max(1, h - 0.9), rad);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
 /**
- * Draw one domino's revealed tile: either 2x2 HD sub-pixels (Scheme A) or legacy 1x1 glossy tile.
+ * Draw one domino's revealed glossy pixel tile (1 domino = 1 pure glossy enamel pixel).
+ * Supports smooth gap fusion (`fusionT: 0 -> 1`) during the victory golden wave.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {CompiledLevel} level
@@ -76,87 +99,35 @@ export function drawCellTile(r, ctx, level, cellIndex, x, y, cs, fusionT = 0) {
     const bw = cs + expand;
     const bh = cs + expand;
     r.levelArt.drawCell(ctx, level, gx, gy, bx, by, bw, bh, fusionT);
-    if (fusionT < 0.96) {
-      const rimAlpha = Math.max(0, 1 - fusionT);
-      ctx.save();
-      ctx.strokeStyle = `rgba(74, 48, 28, ${(0.22 * rimAlpha).toFixed(3)})`;
-      ctx.lineWidth = 1;
-      roundRectPath(ctx, bx + 0.5, by + 0.5, Math.max(1, bw - 1), Math.max(1, bh - 1), Math.max(1, 3 * rimAlpha));
-      ctx.stroke();
-      ctx.restore();
+    return;
+  }
+
+  if (level.hdScale === 2 && r.hdArtEnabled) {
+    // Compatibility path if a legacy 2x2 test fixture is passed directly
+    const gx = cellIndex % level.W;
+    const gy = Math.floor(cellIndex / level.W);
+    const expand = r.board.gap * fusionT;
+    const bx = x - expand * 0.5;
+    const by = y - expand * 0.5;
+    const bw = cs + expand;
+    const bh = cs + expand;
+    const halfW = bw * 0.5;
+    const halfH = bh * 0.5;
+    const baseX = gx * 2;
+    const baseY = gy * 2;
+    const hdW = level.hdW;
+    for (let dy = 0; dy < 2; dy++) {
+      for (let dx = 0; dx < 2; dx++) {
+        const ch = level.hdColors[(baseY + dy) * hdW + (baseX + dx)];
+        if (!ch) continue;
+        ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+        ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.45, halfH + 0.45);
+      }
     }
     return;
   }
 
-  if (!r.isHdMode(level)) {
-    drawPixelTile(r, ctx, x, y, cs, level.colors[cellIndex]);
-    return;
-  }
-
-  const gx = cellIndex % level.W;
-  const gy = Math.floor(cellIndex / level.W);
-  const gap = r.board.gap;
-  const expand = gap * fusionT;
-  const bx = x - expand * 0.5;
-  const by = y - expand * 0.5;
-  const bw = cs + expand;
-  const bh = cs + expand;
-  const halfW = bw * 0.5;
-  const halfH = bh * 0.5;
-
-  const baseX = gx * 2;
-  const baseY = gy * 2;
-  const hdW = level.hdW;
-  const c00 = level.hdColors[baseY * hdW + baseX];
-  const c10 = level.hdColors[baseY * hdW + baseX + 1];
-  const c01 = level.hdColors[(baseY + 1) * hdW + baseX];
-  const c11 = level.hdColors[(baseY + 1) * hdW + baseX + 1];
-  const subCols = [c00, c10, c01, c11];
-
-  ctx.save();
-  const rimAlpha = Math.max(0, 1 - fusionT);
-  if (rimAlpha > 0.04) {
-    const rimPad = Math.max(1, cs * 0.04);
-    ctx.fillStyle = `rgba(58, 30, 14, ${(0.48 * rimAlpha).toFixed(3)})`;
-    for (let idx = 0; idx < 4; idx++) {
-      if (!subCols[idx]) continue;
-      const dx = idx & 1;
-      const dy = idx >> 1;
-      roundRectPath(
-        ctx,
-        bx + dx * halfW - rimPad,
-        by + dy * halfH - rimPad,
-        halfW + rimPad * 2,
-        halfH + rimPad * 2,
-        Math.max(2, rimPad * 1.6)
-      );
-      ctx.fill();
-    }
-  }
-
-  for (let idx = 0; idx < 4; idx++) {
-    const ch = subCols[idx];
-    if (!ch) continue;
-    const dx = idx & 1;
-    const dy = idx >> 1;
-    const sx = bx + dx * halfW;
-    const sy = by + dy * halfH;
-    const bleedX = dx === 0 && subCols[idx + 1] ? 0.55 : (fusionT > 0.05 ? 0.35 : 0);
-    const bleedY = dy === 0 && subCols[idx + 2] ? 0.55 : (fusionT > 0.05 ? 0.35 : 0);
-    ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
-    ctx.fillRect(sx, sy, halfW + bleedX, halfH + bleedY);
-  }
-
-  if (rimAlpha > 0.04) {
-    const hiH = Math.max(1.5, halfH * 0.16);
-    ctx.fillStyle = `rgba(255, 255, 255, ${(0.24 * rimAlpha).toFixed(3)})`;
-    if (c00) ctx.fillRect(bx + 1, by + 0.5, halfW - 1.5, hiH);
-    if (c10) ctx.fillRect(bx + halfW + 0.5, by + 0.5, halfW - 1.5, hiH);
-    ctx.fillStyle = `rgba(42, 16, 12, ${(0.15 * rimAlpha).toFixed(3)})`;
-    if (c01) ctx.fillRect(bx, by + bh - hiH, halfW, hiH);
-    if (c11) ctx.fillRect(bx + halfW, by + bh - hiH, halfW, hiH);
-  }
-  ctx.restore();
+  drawPixelTile(r, ctx, x, y, cs, level.colors[cellIndex], fusionT, r.board.gap);
 }
 
 /** @param {CanvasRenderer} r */
@@ -222,10 +193,10 @@ export function ensureFusedCache(r, level) {
   const pad = 12;
   const { cellSize, gap } = r.board;
   const step = cellSize + gap;
-  const subSize = step * 0.5;
+  const subSize = step / Math.max(1, level.hdScale || 1);
   const dpr = r.vp.dpr * r.scale;
   const isSprite4 = r.hasSpriteArt(level);
-  const key = `${level.def.levelId}_${isSprite4 ? 's4' : 'h2'}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
+  const key = `${level.def.levelId}_${isSprite4 ? 's4' : 'p' + level.hdScale}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
   if (r.fusedCache && r.fusedCacheKey === key) return pad;
   r.fusedCacheKey = key;
 
@@ -264,7 +235,7 @@ export function ensureFusedCache(r, level) {
   for (let i = 0; i <= level.hdW; i++) px[i] = Math.round(pad + i * subSize);
   for (let j = 0; j <= level.hdH; j++) py[j] = Math.round(pad + j * subSize);
 
-  const outPx = Math.max(2, Math.round(subSize * 0.24));
+  const outPx = Math.max(1.5, Math.min(4, Math.round(subSize * 0.16)));
 
   fctx.fillStyle = 'rgba(34, 20, 10, 0.24)';
   for (let hy = 0; hy < level.hdH; hy++) {
@@ -522,9 +493,9 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
   const el = nowMs - r.winWaveStartMs;
 
   if (r.isHdMode(level)) {
-    const waveStepMs = 30;
+    const maxDiag = Math.max(1, (W - 1) + (H - 1));
+    const waveStepMs = Math.min(30, Math.round(480 / maxDiag));
     const cellFusionMs = 320;
-    const maxDiag = (W - 1) + (H - 1);
     const cellsDoneMs = maxDiag * waveStepMs + cellFusionMs;
     const totalMs = cellsDoneMs + 480;
 
@@ -584,8 +555,8 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
             const bh = cellSize + expand;
             const bx = -bw * 0.5;
             const by = -bh * 0.5;
-            if (r.hasSpriteArt(level)) {
-              ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.52).toFixed(3)})`;
+            if (r.hasSpriteArt(level) || level.hdScale === 1) {
+              ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.65).toFixed(3)})`;
               ctx.fillRect(bx, by, bw, bh);
             } else {
               const halfW = bw * 0.5;
@@ -662,35 +633,67 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
 }
 
 /**
+ * Pressed-domino highlight ring + subtle 2-tile initial direction beam + bold thumb-offset push arrow.
+ * Ensures direct swipe on 14x14-16x16 phone grids is crystal-clear without needing secondary confirmation.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {EngineSnapshot} snap
  */
 export function drawSwipePreview(r, ctx, snap) {
-  if (!r.dragVisual || !r.dragVisual.dir) return;
-  const { W } = snap.level;
+  if (!r.dragVisual) return;
+  const { W, H, present } = snap.level;
   const { gridX, gridY, cellSize, gap } = r.board;
   const step = cellSize + gap;
   const i = r.dragVisual.cellIndex;
-  const cx = gridX + (i % W) * step + cellSize / 2;
-  const cy = gridY + Math.floor(i / W) * step + cellSize / 2;
-  const rad = DIR_RAD[r.dragVisual.dir];
+  const gx = i % W;
+  const gy = Math.floor(i / W);
+  const bx = gridX + gx * step;
+  const by = gridY + gy * step;
+  const cx = bx + cellSize / 2;
+  const cy = by + cellSize / 2;
 
   ctx.save();
-  ctx.translate(cx, cy);
+  // Crisp highlight around pressed domino so player immediately verifies contact tile
+  ctx.strokeStyle = '#ff6b22';
+  ctx.lineWidth = 2.4;
+  roundRectPath(ctx, bx - 1.5, by - 1.5, cellSize + 3, cellSize + 3, Math.max(4, cellSize * 0.22));
+  ctx.stroke();
+
+  if (!r.dragVisual.dir) {
+    ctx.restore();
+    return;
+  }
+
+  const [dy, dx] = DV[r.dragVisual.dir];
+  // Subtle 2-tile initial direction preview beam
+  for (let s = 1; s <= 2; s++) {
+    const nx = gx + dx * s;
+    const ny = gy + dy * s;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
+    const ni = ny * W + nx;
+    if (!present[ni] || snap.fallen[ni]) break;
+    ctx.fillStyle = s === 1 ? 'rgba(255, 217, 66, 0.44)' : 'rgba(255, 217, 66, 0.22)';
+    roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, Math.max(3, cellSize * 0.18));
+    ctx.fill();
+  }
+
+  // Bold golden arrow cleanly offset outside fingertip
+  const rad = DIR_RAD[r.dragVisual.dir];
+  const offset = Math.max(16, cellSize * 0.85);
+  ctx.translate(cx + dx * offset, cy + dy * offset);
   ctx.rotate(rad);
-  ctx.fillStyle = 'rgba(255, 198, 42, 0.96)';
+  ctx.fillStyle = 'rgba(255, 198, 42, 0.98)';
   ctx.strokeStyle = '#4a240a';
   ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(cellSize * 0.15, -6);
-  ctx.lineTo(cellSize * 0.62, -6);
-  ctx.lineTo(cellSize * 0.62, -12);
-  ctx.lineTo(cellSize * 0.96, 0);
-  ctx.lineTo(cellSize * 0.62, 12);
-  ctx.lineTo(cellSize * 0.62, 6);
-  ctx.lineTo(cellSize * 0.15, 6);
+  ctx.moveTo(-7, -5.5);
+  ctx.lineTo(1, -5.5);
+  ctx.lineTo(1, -11);
+  ctx.lineTo(13, 0);
+  ctx.lineTo(1, 11);
+  ctx.lineTo(1, 5.5);
+  ctx.lineTo(-7, 5.5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();

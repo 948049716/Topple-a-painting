@@ -192,7 +192,11 @@ export function bindInputController(ctx) {
     if (!boardDrag) return;
     const dx = pt.x - boardDrag.x0;
     const dy = pt.y - boardDrag.y0;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD_PX) return;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD_PX) {
+      boardDrag.dir = null;
+      renderer.dragVisual = { cellIndex: boardDrag.cellIndex, dir: null };
+      return;
+    }
 
     const tp = engine.currentLevel().types[boardDrag.cellIndex];
     /** @type {Dir} */

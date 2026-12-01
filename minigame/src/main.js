@@ -28,12 +28,11 @@ import { CloudSyncService } from './services/cloud-sync.js';
 export async function bootstrap(platform) {
   const atlas = new UIAtlas(platform);
   const levelArt = new LevelArtAtlas(platform);
-  const [packList, , , fontFamily] = await Promise.all([
+  const [packList, , fontFamily] = await Promise.all([
     Promise.all(
       LEVEL_PACK_FILES.map(f => /** @type {Promise<LevelDef[]>} */ (platform.loadJson(f)))
     ),
     atlas.load(),
-    levelArt.load(),
     platform.loadFont ? platform.loadFont('assets/game_font.ttf').catch(() => null) : Promise.resolve(null)
   ]);
   /** @type {LevelDef[]} */
@@ -111,7 +110,7 @@ export async function bootstrap(platform) {
       /** @type {number[]} */
       const layerTimes = [0];
       for (let t = 1; t <= ev.maxLayer + 1; t++) {
-        layerTimes[t] = layerTimes[t - 1] + stepDelayMs(t - 1);
+        layerTimes[t] = layerTimes[t - 1] + stepDelayMs(t - 1, ev.maxLayer);
       }
       /** @type {Record<number, number>} */
       const perLayer = {};

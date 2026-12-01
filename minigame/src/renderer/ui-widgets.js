@@ -561,10 +561,10 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
   }
   if (r.isHdMode(lv)) {
     const sub = Math.min((w - 2) / lv.hdW, (h - 2) / lv.hdH);
-    if (sub < 1) return;
+    if (sub < 0.8) return;
     const ox = x + (w - sub * lv.hdW) / 2;
     const oy = y + (h - sub * lv.hdH) / 2;
-    const out = Math.max(1, Math.min(2, sub * 0.34));
+    const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
     ctx.save();
     ctx.fillStyle = '#3b2216';
     for (let hy = 0; hy < lv.hdH; hy++) {
@@ -588,8 +588,8 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
         ctx.fillRect(
           ox + hx * sub,
           oy + hy * sub,
-          sub + (rightFilled ? 0.6 : 0),
-          sub + (botFilled ? 0.6 : 0)
+          sub + (rightFilled ? 0.55 : 0),
+          sub + (botFilled ? 0.55 : 0)
         );
       }
     }

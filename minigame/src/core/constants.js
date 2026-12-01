@@ -101,7 +101,8 @@ export const MAX_EXTRA_PUSH_PER_LEVEL = 2;
 export const AD_PROTECT_MAX_LEVEL = 3;
 export const SKIN_TRIAL_LEVELS = 3;
 export const CELL_GAP_PX = 3;
-export const MIN_CELL_PX = 24;
+export const MAX_GRID_DIM = 16;
+export const MIN_CELL_PX = 18;
 export const MAX_CELL_PX = 58;
 export const FALL_DOMINO_MS = 150;
 export const FALL_TILE_MS = 230;
@@ -110,11 +111,22 @@ export const VIBRATE_THROTTLE_MS = 45;
 export const SAME_LAYER_MAX_VOICES = 2;
 
 /**
- * Cascade layer interval in milliseconds (docs/01 §6.1).
+ * Adaptive cascade layer interval in milliseconds.
+ * Keeps classic chunky rhythm on compact boards while pacing 14x14-16x16 (100-244 tile) waves briskly (~2.3s).
  * @param {number} layer
+ * @param {number} [maxLayer=0]
  * @returns {number}
  */
-export function stepDelayMs(layer) {
+export function stepDelayMs(layer, maxLayer = 0) {
+  if (maxLayer > 85) {
+    return Math.max(19, 44 * Math.pow(0.92, layer));
+  }
+  if (maxLayer > 45) {
+    return Math.max(24, 62 * Math.pow(0.91, layer));
+  }
+  if (maxLayer > 24) {
+    return Math.max(32, 92 * Math.pow(0.9, layer));
+  }
   return Math.max(42, 130 * Math.pow(0.9, layer));
 }
 
@@ -155,18 +167,18 @@ export const SKINS = [
     slotMotif: 'dot',
     frameSprite: 'frame_board_wood',
     awningSprite: 'skin_awning_warm_wood',
-    normalTop: '#faf4e8',
-    normalBot: '#efe4ce',
-    normalEdge: '#cab694',
+    normalTop: '#fffdf7',
+    normalBot: '#f0e4ce',
+    normalEdge: '#c8b28c',
     pipColor: '#b58a62',
-    turnTop: '#def0ff',
-    turnBot: '#c4e3fc',
-    turnEdge: '#7eaed6',
-    turnIcon: '#1a5fa3',
-    splitTop: '#ffe3ad',
-    splitBot: '#f8c878',
-    splitEdge: '#d08838',
-    splitIcon: '#9e4704',
+    turnTop: '#64bafb',
+    turnBot: '#3996e8',
+    turnEdge: '#1e6bb8',
+    turnIcon: '#ffffff',
+    splitTop: '#ffad4d',
+    splitBot: '#f28722',
+    splitEdge: '#be620d',
+    splitIcon: '#ffffff',
     particleColors: ['#fff4e0', '#f5d9a8', '#ffd27a', '#dce8c5'],
     soundStyle: 'wood'
   },
@@ -194,14 +206,14 @@ export const SKINS = [
     normalBot: '#f0e7d8',
     normalEdge: '#bfb29c',
     pipColor: '#d4a348',
-    turnTop: '#c6f1f3',
-    turnBot: '#8ed9e0',
-    turnEdge: '#569cb0',
-    turnIcon: '#1f5ec2',
-    splitTop: '#f6d5b2',
-    splitBot: '#dfa87a',
-    splitEdge: '#ac7449',
-    splitIcon: '#874824',
+    turnTop: '#56d1e8',
+    turnBot: '#299ec2',
+    turnEdge: '#196f8f',
+    turnIcon: '#ffffff',
+    splitTop: '#ffb35c',
+    splitBot: '#e88732',
+    splitEdge: '#b05d19',
+    splitIcon: '#ffffff',
     particleColors: ['#fff4cc', '#9ce6ff', '#f7cf78', '#d6e4ff'],
     soundStyle: 'musicbox'
   },
@@ -225,18 +237,18 @@ export const SKINS = [
     awningSprite: 'skin_awning_sakura_cat',
     normalEmblem: 'domino_sakura_normal',
     splitEmblem: 'domino_sakura_split',
-    normalTop: '#fff9ee',
-    normalBot: '#f4e0c2',
+    normalTop: '#fffaf0',
+    normalBot: '#f5e2c6',
     normalEdge: '#c7a47b',
     pipColor: '#e88aa0',
-    turnTop: '#cbe9ff',
-    turnBot: '#9fd1fa',
-    turnEdge: '#689dd1',
-    turnIcon: '#1b60b0',
-    splitTop: '#ffd68c',
-    splitBot: '#f6ab50',
-    splitEdge: '#c87725',
-    splitIcon: '#9a4306',
+    turnTop: '#63b8fa',
+    turnBot: '#3992e6',
+    turnEdge: '#1e68b5',
+    turnIcon: '#ffffff',
+    splitTop: '#ffab4c',
+    splitBot: '#f08224',
+    splitEdge: '#b85a0d',
+    splitIcon: '#ffffff',
     particleColors: ['#ffd1dc', '#fff4e0', '#ffb3c6', '#ffe0a3'],
     soundStyle: 'marimba'
   },
@@ -260,18 +272,18 @@ export const SKINS = [
     awningSprite: 'skin_awning_bamboo_panda',
     normalEmblem: 'domino_panda_normal',
     splitEmblem: 'domino_panda_split',
-    normalTop: '#fdf3dc',
-    normalBot: '#eed9b5',
+    normalTop: '#fdf6e4',
+    normalBot: '#efe0be',
     normalEdge: '#bd9d70',
     pipColor: '#5c4230',
-    turnTop: '#ccf0ff',
-    turnBot: '#98d7f5',
-    turnEdge: '#5fa1c7',
-    turnIcon: '#1766a8',
-    splitTop: '#ffda6e',
-    splitBot: '#f2ac34',
-    splitEdge: '#bc7816',
-    splitIcon: '#8f4c08',
+    turnTop: '#5cbdf2',
+    turnBot: '#2f95d6',
+    turnEdge: '#1a689e',
+    turnIcon: '#ffffff',
+    splitTop: '#ffb444',
+    splitBot: '#ec8b1e',
+    splitEdge: '#b5610a',
+    splitIcon: '#ffffff',
     particleColors: ['#c8eb98', '#fff5d6', '#95d46c', '#ffe28a'],
     soundStyle: 'bamboo'
   }

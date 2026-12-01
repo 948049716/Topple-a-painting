@@ -420,20 +420,22 @@ export class CanvasRenderer {
     const mascotGap = isThemedMascot ? (this.logicalH >= 700 ? 66 : 36) : (this.logicalH >= 700 ? 60 : 44);
     const bottomReserve = (this.logicalH < 700 ? 136 : 152) + safeBotLogical;
 
+    const maxDim = Math.max(W, H);
+    const gap = maxDim >= 15 ? 1.5 : (maxDim >= 11 ? 2 : CELL_GAP_PX);
     const frameMarginX = 6;
-    const sideInset = 13; // wood rim + felt inner margin (360 - 38 = 322 >= 12*24 + 11*3 = 321)
+    const sideInset = maxDim >= 14 ? 10 : 13; // 360 - 32 = 328 >= 16*19 + 15*1.5 = 326.5
     const awningPadTop = 28;
     const padBot = 14;
     const availW = this.logicalW - (frameMarginX + sideInset) * 2;
     const maxFrameH = Math.max(252, this.logicalH - headerBottom - mascotGap - bottomReserve + 10);
     const availH = Math.max(200, maxFrameH - awningPadTop - padBot);
 
-    const csW = Math.floor((availW - (W - 1) * CELL_GAP_PX) / W);
-    const csH = Math.floor((availH - (H - 1) * CELL_GAP_PX) / H);
+    const csW = Math.floor(((availW - (W - 1) * gap) / W) * 2) / 2;
+    const csH = Math.floor(((availH - (H - 1) * gap) / H) * 2) / 2;
     const cellSize = Math.max(MIN_CELL_PX, Math.min(MAX_CELL_PX, Math.min(csW, csH)));
 
-    const gridW = W * cellSize + (W - 1) * CELL_GAP_PX;
-    const gridH = H * cellSize + (H - 1) * CELL_GAP_PX;
+    const gridW = W * cellSize + (W - 1) * gap;
+    const gridH = H * cellSize + (H - 1) * gap;
     const frameW = Math.max(gridW + sideInset * 2, this.logicalW - frameMarginX * 2);
     const frameH = Math.min(maxFrameH, Math.max(gridH + awningPadTop + padBot, Math.min(frameW + 18, maxFrameH)));
 
@@ -450,7 +452,7 @@ export class CanvasRenderer {
       gridX,
       gridY,
       cellSize,
-      gap: CELL_GAP_PX
+      gap
     };
     this.tableCacheKey = '';
     this.rebuildSettledCache();
@@ -465,8 +467,8 @@ export class CanvasRenderer {
     const { W, H } = this.engine.currentLevel();
     const { gridX, gridY, cellSize, gap } = this.board;
     const step = cellSize + gap;
-    const rx = lx - gridX;
-    const ry = ly - gridY;
+    const rx = lx - gridX + gap * 0.5;
+    const ry = ly - gridY + gap * 0.5;
     if (rx < 0 || ry < 0) return -1;
     const x = Math.floor(rx / step);
     const y = Math.floor(ry / step);
@@ -490,7 +492,8 @@ export class CanvasRenderer {
   }
 
   /**
-   * Whether a packed Scheme B (4x4 sub-pixel) sprite painting is available and enabled for `level`.
+   * Scheme B 4x4 sprites are retired in favor of crisp 1-domino=1-glossy-pixel art (<=16x16).
+   * Kept as a compatibility helper returning `false` unless an explicit sprite atlas is supplied.
    * @param {CompiledLevel | null | undefined} level
    * @returns {boolean}
    */
@@ -499,12 +502,12 @@ export class CanvasRenderer {
   }
 
   /**
-   * Whether HD sub-pixel art (Scheme B 4x4 sprite or 2x2 hdArt) + seamless win fusion is active.
+   * Whether seamless win fusion + storybook contour framing is active (enabled for all pure 1x1 pixel levels).
    * @param {CompiledLevel | null | undefined} level
    * @returns {boolean}
    */
   isHdMode(level) {
-    return Boolean(this.hdArtEnabled && level && (this.hasSpriteArt(level) || level.hdScale === 2));
+    return Boolean(this.hdArtEnabled && level);
   }
 
   /**

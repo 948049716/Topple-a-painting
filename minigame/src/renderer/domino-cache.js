@@ -118,13 +118,14 @@ export class DominoCache {
    */
   bakeSingle(ctx, ox, oy, cs, tp, skin, atlas = null) {
     const pad = 5;
-    const inset = Math.max(1.2, cs * 0.045);
-    const depth = Math.max(2.4, Math.min(3.8, cs * 0.088));
+    const compact = cs <= 26;
+    const inset = compact ? Math.max(0.5, cs * 0.035) : Math.max(1.2, cs * 0.045);
+    const depth = compact ? Math.max(1.8, Math.min(2.8, cs * 0.12)) : Math.max(2.4, Math.min(3.8, cs * 0.088));
     const x = ox + pad + inset;
     const w = cs - inset * 2;
-    const h = Math.max(12, cs - inset * 2 - depth * 0.45);
+    const h = Math.max(10, cs - inset * 2 - depth * 0.45);
     const y = oy + pad + inset - depth * 0.25;
-    const r = Math.max(4, w * 0.23);
+    const r = Math.max(2.5, w * 0.23);
 
     const isSplit = tp === '+';
     const isTurn = tp !== '.' && tp !== '+';
@@ -138,15 +139,15 @@ export class DominoCache {
     ctx.fillStyle = skin.id === 'starlight_whale'
       ? 'rgba(18, 24, 58, 0.24)'
       : (skin.id === 'sakura_cat' ? 'rgba(66, 30, 42, 0.20)' : 'rgba(34, 48, 22, 0.18)');
-    roundRectPath(ctx, x + 0.5, y + depth + 1.5, w - 1, h, r);
+    roundRectPath(ctx, x + 0.4, y + depth + 1.1, w - 0.8, h, r);
     ctx.fill();
 
-    // 2) Tactile matte 3D bottom thickness
+    // 2) Tactile 3D bottom thickness
     ctx.fillStyle = edgeCol;
     roundRectPath(ctx, x, y + depth, w, h, r);
     ctx.fill();
 
-    // 3) Calm matte standing face (soft vertical gradient, zero glossy glare)
+    // 3) Crisp standing face gradient
     const grad = ctx.createLinearGradient(x, y, x, y + h);
     grad.addColorStop(0, topCol);
     grad.addColorStop(1, botCol);
@@ -154,89 +155,55 @@ export class DominoCache {
     roundRectPath(ctx, x, y, w, h, r);
     ctx.fill();
 
-    // 4) Whisper-thin top inner sheen & soft edge border
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(3, r - 1));
+    // 4) Crisp inner top sheen & border
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.50)';
+    ctx.lineWidth = compact ? 0.8 : 1;
+    roundRectPath(ctx, x + 0.8, y + 0.8, w - 1.6, h - 1.6, Math.max(2, r - 0.8));
     ctx.stroke();
 
     ctx.strokeStyle = edgeCol;
-    ctx.lineWidth = 1;
-    roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+    ctx.lineWidth = compact ? 0.85 : 1;
+    roundRectPath(ctx, x + 0.4, y + 0.4, w - 0.8, h - 0.8, r);
     ctx.stroke();
 
-    // 5) Center Symbol (custom AI skin emblem or Plan B micro-dot for normal; AI emblems for arrows & 4-way split)
+    // 5) High-contrast Center Symbol
     const cx = x + w / 2;
     const cy = y + h / 2;
 
     if (tp === '.') {
-      const normalSp = skin.normalEmblem;
+      const normalSp = !compact ? skin.normalEmblem : undefined;
       const em = w * 0.78;
       if (!normalSp || !atlas || !atlas.drawSprite(ctx, normalSp, cx - em / 2, cy - em / 2, em, em)) {
-        // Default Plan B: Single delicate centered micro-dot
-        const pr = Math.max(1.9, Math.min(3.3, w * 0.084));
+        const pr = Math.max(1.4, Math.min(3.0, w * 0.088));
         ctx.fillStyle = skin.pipColor;
         ctx.beginPath();
         ctx.arc(cx, cy, pr, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (tp === '+') {
-      const splitSp = (skin.splitEmblem && atlas && atlas.has(skin.splitEmblem))
-        ? skin.splitEmblem
-        : 'domino_emblem_split';
-      const em = w * 0.86;
-      if (!atlas || !atlas.drawSprite(ctx, splitSp, cx - em / 2, cy - em / 2, em, em)) {
-        // Sculpted 4-way compass starburst fallback
-        const arm = w * 0.32;
-        const waist = w * 0.13;
-        ctx.fillStyle = skin.splitIcon;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - arm);
-        ctx.lineTo(cx + waist, cy - waist);
-        ctx.lineTo(cx + arm, cy);
-        ctx.lineTo(cx + waist, cy + waist);
-        ctx.lineTo(cx, cy + arm);
-        ctx.lineTo(cx - waist, cy + waist);
-        ctx.lineTo(cx - arm, cy);
-        ctx.lineTo(cx - waist, cy - waist);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ffdf88';
-        ctx.beginPath();
-        ctx.arc(cx, cy, w * 0.11, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Pure high-contrast crisp white '+' cross on vibrant amber body (100% legible at 19px-58px!)
+      const arm = w * 0.30;
+      const thick = Math.max(2.2, w * 0.175);
+      ctx.fillStyle = skin.splitIcon || '#ffffff';
+      roundRectPath(ctx, cx - arm, cy - thick / 2, arm * 2, thick, thick * 0.45);
+      ctx.fill();
+      roundRectPath(ctx, cx - thick / 2, cy - arm, thick, arm * 2, thick * 0.45);
+      ctx.fill();
     } else {
-      const emMap = {
-        '^': 'domino_emblem_up',
-        '>': 'domino_emblem_right',
-        'v': 'domino_emblem_down',
-        '<': 'domino_emblem_left'
-      };
-      const em = w * 0.78;
-      if (!atlas || !atlas.drawSprite(ctx, emMap[tp], cx - em / 2, cy - em / 2, em, em)) {
-        // Plump rounded directional arrow fallback
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(DIR_RAD[tp]);
-        const tail = -w * 0.25;
-        const neck = w * 0.04;
-        const tip = w * 0.28;
-        const wing = w * 0.22;
-        const halfStem = w * 0.105;
-        ctx.fillStyle = skin.turnIcon;
-        ctx.beginPath();
-        ctx.moveTo(tail, -halfStem);
-        ctx.lineTo(neck, -halfStem);
-        ctx.lineTo(neck, -wing);
-        ctx.lineTo(tip, 0);
-        ctx.lineTo(neck, wing);
-        ctx.lineTo(neck, halfStem);
-        ctx.lineTo(tail, halfStem);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
+      // Pure high-contrast crisp white directional chevron arrow on vibrant sky-blue body
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(DIR_RAD[tp]);
+      const rad = w * 0.32;
+      ctx.fillStyle = skin.turnIcon || '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(rad, 0);
+      ctx.lineTo(-rad * 0.72, -rad * 0.80);
+      ctx.lineTo(-rad * 0.38, 0);
+      ctx.lineTo(-rad * 0.72, rad * 0.80);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     ctx.restore();

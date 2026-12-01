@@ -178,11 +178,12 @@ test('E09: FTUE guide hand disappears immediately after first push on Level 1', 
   assert.equal(engine.showFtueHand, false);
 });
 
-test('E10: 12x12 grid fits 360px logical width with cellSize >= 24px and no horizontal overflow', () => {
-  const tableInnerWidth = 360 - (6 + 6 + 6) * 2; // 324px (docs/04 §3.1)
-  const cellSize = Math.max(MIN_CELL_PX, Math.min(MAX_CELL_PX, Math.floor((tableInnerWidth - 11 * CELL_GAP_PX) / 12)));
-  assert.ok(cellSize >= 24);
-  assert.ok(12 * cellSize + 11 * CELL_GAP_PX <= tableInnerWidth);
+test('E10: 16x16 grid fits 360px logical width with cellSize >= MIN_CELL_PX (18px) and no horizontal overflow', () => {
+  const tableInnerWidth = 360 - (6 + 10) * 2; // 328px (adaptive sideInset=10 for 14x14-16x16)
+  const gap = 1.5;
+  const cellSize = Math.max(MIN_CELL_PX, Math.min(MAX_CELL_PX, Math.floor(((tableInnerWidth - 15 * gap) / 16) * 2) / 2));
+  assert.ok(cellSize >= 18);
+  assert.ok(16 * cellSize + 15 * gap <= tableInnerWidth);
 });
 
 test('SaveManager: dual-backup CRC32 recovers seamlessly when main save is corrupted', () => {
@@ -344,7 +345,7 @@ test('Leaderboard: climbs rank live on level clears and sorts both progress and 
 
   const topChain = buildLeaderboard(save, 'chain');
   assert.equal(topChain.myEntry.rank, 1);
-  assert.equal(topChain.myEntry.bestChain, 104);
+  assert.equal(topChain.myEntry.bestChain, 202);
 });
 
 test('Leaderboard: buildCloudKVData outputs valid WeChat setUserCloudStorage KVDataList', () => {
@@ -597,7 +598,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const app = await bootstrap(adapter);
     assert.equal(cloudInitCalls, 1, 'wx.cloud.init must run at boot when available');
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
-    assert.equal(app.levelArt.loaded, true, 'LevelArtAtlas (Scheme B 4x4) must load cleanly at WeChat boot');
+    assert.equal(app.levelArt.loaded, false, 'Retired Scheme B 4x4 atlas must not load at boot');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', 'assets', 'game_font.ttf')), 'Subset rounded font must exist in minigame/assets/');
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
@@ -719,11 +720,12 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.render(195, 0.016);
     app.engine.equipSkin('warm_wood');
 
-    // Verify all 20 levels compile with 2x2 HD art and render cleanly across fusion wave, gallery & 20-art collage
+    // Verify all 100 levels compile as pure 1-domino=1-pixel grids (<=16x16) with seamless fusion enabled
     for (const lv of app.engine.levels) {
-      assert.equal(lv.hdScale, 2, `Lv.${lv.def.levelId} must have 2x2 hdArt`);
-      assert.equal(lv.hdW, lv.W * 2);
-      assert.equal(lv.hdH, lv.H * 2);
+      assert.equal(lv.hdScale, 1, `Lv.${lv.def.levelId} must use pure 1x1 pixel art`);
+      assert.equal(lv.hdW, lv.W);
+      assert.equal(lv.hdH, lv.H);
+      assert.ok(lv.W <= 16 && lv.H <= 16, `Lv.${lv.def.levelId} dimensions must be <= 16x16`);
     }
     app.engine.loadLevelById(7, false);
     const lv7 = app.engine.currentLevel();
@@ -1421,14 +1423,13 @@ test('PagerPhysics: flick-velocity album page flip, rubber-band edge drag & spri
   assert.equal(pager.pos, 0);
 });
 
-test('Scheme B LevelArtAtlas: decodes vector-RLE 4x4 art, renders via zero-blur fillRect & caches native-DPR mini art', async () => {
-  const { LevelArtAtlas } = await import('../minigame/src/renderer/level-art-atlas.js');
+test('Pure 1x1 Glossy Pixel Art (<=16x16): zero drawImage upscaling blur across drawCellTile, ensureFusedCache & drawMiniArt', async () => {
   const { drawCellTile, ensureFusedCache } = await import('../minigame/src/renderer/board-renderer.js');
   const { drawMiniArt } = await import('../minigame/src/renderer/ui-widgets.js');
 
   const fillCalls = [];
+  const pathFillCalls = [];
   const drawCalls = [];
-  let offscreenCount = 0;
 
   function makeRecCtx() {
     let fillStyle = '#000000';
@@ -1445,7 +1446,9 @@ test('Scheme B LevelArtAtlas: decodes vector-RLE 4x4 art, renders via zero-blur 
       arcTo() {},
       closePath() {},
       stroke() {},
-      fill() {},
+      fill() {
+        pathFillCalls.push({ fillStyle });
+      },
       fillRect(x, y, w, h) {
         fillCalls.push({ x, y, w, h, fillStyle });
       },
@@ -1456,94 +1459,56 @@ test('Scheme B LevelArtAtlas: decodes vector-RLE 4x4 art, renders via zero-blur 
   }
 
   const fakePlatform = /** @type {any} */ ({
-    async loadJson(rel) {
-      return JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame', rel), 'utf8'));
-    },
     createOffscreenCanvas(w, h) {
-      offscreenCount++;
       return { width: w, height: h, getContext: () => makeRecCtx() };
     }
   });
 
-  const levelArt = new LevelArtAtlas(fakePlatform);
-  await levelArt.load();
-  assert.equal(levelArt.loaded, true, 'LevelArtAtlas must load schemaVersion 2 vector-RLE level_art_4x4.json');
-
-  const lv54 = compileLevel(LEVELS.find(l => l.levelId === 54));
-  const lv100 = compileLevel(LEVELS.find(l => l.levelId === 100));
   const lv1 = compileLevel(LEVELS.find(l => l.levelId === 1));
+  const lv4 = compileLevel(LEVELS.find(l => l.levelId === 4));
+  const lv54 = compileLevel(LEVELS.find(l => l.levelId === 54));
+  const lv99 = compileLevel(LEVELS.find(l => l.levelId === 99));
+  const lv100 = compileLevel(LEVELS.find(l => l.levelId === 100));
 
-  const batch1Ids = [3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20];
-  for (const id of batch1Ids) {
-    const lv = compileLevel(LEVELS.find(l => l.levelId === id));
-    assert.equal(levelArt.hasLevel(lv), true, `Batch 1 Lv.${id} must be present in Scheme B atlas`);
-  }
-  assert.equal(levelArt.hasLevel(lv54), true, 'Lv.54 redesigned castle must be present in Scheme B atlas');
-  assert.equal(levelArt.hasLevel(lv100), true, 'Lv.100 unicorn must be present in Scheme B atlas');
-  assert.equal(levelArt.hasLevel(lv1), false, 'Un-upgraded level must cleanly return false for graceful 2x2 fallback');
-
-  // Dimension mismatch guard: altered gridW must reject frame instead of drawing shifted tiles
-  const wrongDimLv = { ...lv54, W: lv54.W + 1 };
-  assert.equal(levelArt.hasLevel(wrongDimLv), false, 'Dimension mismatch must reject Scheme B sprite');
+  assert.equal(lv1.W, 5);
+  assert.equal(lv4.W, 14);
+  assert.equal(lv54.W, 16);
+  assert.equal(lv99.W, 16);
+  assert.equal(lv99.total, 244);
+  assert.equal(lv100.W, 16);
 
   const mockRenderer = /** @type {any} */ ({
     platform: fakePlatform,
-    levelArt,
+    levelArt: null,
     hdArtEnabled: true,
     vp: { dpr: 3 },
     scale: 1,
-    board: { cellSize: 27, gap: 3 },
+    board: { cellSize: 19, gap: 1.5 },
     fusedCache: null,
     fusedCacheKey: '',
-    hasSpriteArt(lv) { return Boolean(this.hdArtEnabled && lv && this.levelArt && this.levelArt.hasLevel(lv)); },
-    isHdMode(lv) { return Boolean(this.hdArtEnabled && lv && (this.hasSpriteArt(lv) || lv.hdScale === 2)); }
+    hasSpriteArt() { return false; },
+    isHdMode(lv) { return Boolean(this.hdArtEnabled && lv); }
   });
 
-  // 1) drawCellTile MUST render via pure crisp fillRect (ZERO drawImage upscaling!)
+  // 1) drawCellTile renders glossy 1x1 enamel pixel brick purely via vector paths (ZERO drawImage!)
   const ctx = makeRecCtx();
-  drawCellTile(mockRenderer, ctx, lv54, 5, 10, 20, 27, 0);
-  assert.equal(drawCalls.length, 0, 'drawCellTile must NEVER upscale a small PNG via drawImage (prevents WeChat blur)');
-  assert.ok(fillCalls.length > 0, 'drawCellTile must emit crisp vector fillRect runs');
-  assert.ok(fillCalls.every(c => c.w > 0 && c.h > 0 && c.fillStyle.startsWith('#')));
+  const firstPresent = lv54.present.findIndex(v => v === 1);
+  drawCellTile(mockRenderer, ctx, lv54, firstPresent, 10, 20, 19, 0);
+  assert.equal(drawCalls.length, 0, 'drawCellTile must NEVER call drawImage for pixel tiles');
+  assert.ok(pathFillCalls.length >= 3, 'Glossy 1x1 pixel brick must render base fill, bevel shadow & top gleam');
 
-  // 2) ensureFusedCache MUST bake full crisp painting via pure fillRect (ZERO drawImage!)
+  // 2) ensureFusedCache bakes seamless 1x1 masterpiece at exact W*step x H*step with zero drawImage upscaling
   fillCalls.length = 0;
   drawCalls.length = 0;
-  ensureFusedCache(mockRenderer, lv54);
-  assert.equal(drawCalls.length, 0, 'ensureFusedCache must bake via crisp vector fillRect, not upscaled drawImage');
-  assert.ok(fillCalls.length > 200, 'ensureFusedCache must emit merged horizontal fillRect runs for full 40x48 castle');
+  ensureFusedCache(mockRenderer, lv99);
+  assert.equal(drawCalls.length, 0, 'ensureFusedCache must bake via crisp vector fillRects, never drawImage');
+  assert.ok(fillCalls.length >= lv99.total, 'ensureFusedCache must render all 244 pixels of Lv.99 Ocean Sunrise');
+  assert.ok(mockRenderer.fusedCache && mockRenderer.fusedCache.width > 0 && mockRenderer.fusedCache.height > 0);
 
-  // 3) drawMiniArt bakes native-DPR crisp fillRect cache ONCE and blits 1:1 on subsequent frames
+  // 3) drawMiniArt renders crisp 1x1 outlined thumbnail for gallery/splash/collage with zero drawImage blur
   fillCalls.length = 0;
   drawCalls.length = 0;
-  offscreenCount = 0;
   drawMiniArt(mockRenderer, ctx, lv100, 0, 0, 64, 64);
-  assert.equal(offscreenCount, 1, 'drawMiniArt should create one native-DPR offscreen cache per level');
-  assert.ok(fillCalls.length > 100, 'Offscreen mini cache must be rendered via crisp vector fillRect');
-  assert.equal(drawCalls.length, 1, 'Main canvas should blit pre-baked native-DPR mini canvas');
-  assert.equal(drawCalls[0].img.width, 62 * 3, 'Mini cache width should match exact 3x Retina physical pixels');
-
-  // Second draw reuses cache with zero extra offscreen allocations or fillRect work
-  fillCalls.length = 0;
-  drawMiniArt(mockRenderer, ctx, lv100, 0, 0, 64, 64);
-  assert.equal(offscreenCount, 1, 'Subsequent drawMiniArt must reuse cached native-DPR canvas');
-  assert.equal(fillCalls.length, 0, 'Cached drawMiniArt must emit zero per-frame fillRect calls');
-
-  // 4) Graceful fallback when atlas fails to load
-  const brokenAtlas = new LevelArtAtlas(/** @type {any} */ ({
-    async loadJson() { throw new Error('missing'); }
-  }));
-  await brokenAtlas.load();
-  assert.equal(brokenAtlas.loaded, false);
-  assert.equal(brokenAtlas.hasLevel(lv54), false);
+  assert.equal(drawCalls.length, 0, 'drawMiniArt must draw crisp 1x1 vector rects directly');
+  assert.ok(fillCalls.length >= lv100.total * 2, 'drawMiniArt must render both contour and all pixels of Lv.100 Unicorn');
 });
-
-
-
-
-
-
-
-
-
-

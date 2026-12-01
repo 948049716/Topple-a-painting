@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ART_PALETTE, DIRS, DV, LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
+import { ART_PALETTE, DIRS, DV, LEVEL_PACK_FILES, MAX_GRID_DIM } from '../minigame/src/core/constants.js';
 import { compileLevel, countStanding, isSolvableWithin, simulatePush } from '../minigame/src/core/simulator.js';
 import { auditLevelPackDedup } from './lib/level-dedup.mjs';
 
@@ -29,8 +29,8 @@ for (let idx = 0; idx < levels.length; idx++) {
     throw new Error(`Level ID sequence broken at index ${idx}: got ${def.levelId}, expected ${expectedId}`);
   }
   const lv = compileLevel(def);
-  if (lv.W > 12 || lv.H > 12 || lv.W < 4 || lv.H < 4) {
-    throw new Error(`Lv.${def.levelId} dimensions out of bounds: ${lv.W}x${lv.H}`);
+  if (lv.W > MAX_GRID_DIM || lv.H > MAX_GRID_DIM || lv.W < 4 || lv.H < 4) {
+    throw new Error(`Lv.${def.levelId} dimensions out of bounds: ${lv.W}x${lv.H} (max ${MAX_GRID_DIM}x${MAX_GRID_DIM})`);
   }
 
   // Validate palette colors, special tile bounds & zero 1-cell islands

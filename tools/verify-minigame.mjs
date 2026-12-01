@@ -229,50 +229,14 @@ if (missingCjk.length > 0) {
   );
 }
 
-// 5) Enforce Scheme B 4x4 vector-RLE level art manifest consistency (and forbid legacy blurry PNG upscaling)
+// 5) Enforce pure 1x1 glossy pixel-art architecture (forbid legacy blurry 4x4 raster/atlas assets)
 const levelArtJsonPath = path.join(MG_DIR, 'assets', 'level_art_4x4.json');
 const levelArtPngPath = path.join(MG_DIR, 'assets', 'level_art_4x4.png');
-let schemeBCount = 0;
 if (fs.existsSync(levelArtPngPath)) {
-  throw new Error('Legacy minigame/assets/level_art_4x4.png must not be shipped (WeChat Canvas 2D bilinear-blurs upscaled pixel PNGs). Run `npm run build:level-art` to emit vector-RLE JSON.');
+  throw new Error('Legacy minigame/assets/level_art_4x4.png must not be shipped (retired Scheme B 4x4 raster).');
 }
 if (fs.existsSync(levelArtJsonPath)) {
-  const levelArtManifest = JSON.parse(fs.readFileSync(levelArtJsonPath, 'utf8'));
-  if (levelArtManifest?.schemaVersion !== 2 || levelArtManifest?.renderMode !== 'vector-rle') {
-    throw new Error('minigame/assets/level_art_4x4.json must use schemaVersion=2 & renderMode="vector-rle". Run `npm run build:level-art`.');
-  }
-  const frames = levelArtManifest?.levels && typeof levelArtManifest.levels === 'object' ? levelArtManifest.levels : {};
-  const { LEVEL_PACK_FILES } = await import('../minigame/src/core/constants.js');
-  const { decodeLevelArtFrame } = await import('../minigame/src/renderer/level-art-atlas.js');
-  /** @type {Map<number, { W: number; H: number }>} */
-  const levelDims = new Map();
-  for (const rel of LEVEL_PACK_FILES) {
-    const pack = JSON.parse(fs.readFileSync(path.join(MG_DIR, rel), 'utf8'));
-    for (const lv of pack) {
-      levelDims.set(lv.levelId, { W: lv.art[0].length, H: lv.art.length });
-    }
-  }
-  for (const [idStr, f] of Object.entries(frames)) {
-    const lid = Number(idStr);
-    const dims = levelDims.get(lid);
-    if (!dims) {
-      throw new Error(`level_art_4x4.json references unknown levelId ${idStr}`);
-    }
-    const scale = Number(f.scale || 0);
-    if (scale !== 4) {
-      throw new Error(`level_art_4x4.json Lv.${idStr} scale=${scale} (Scheme B requires scale=4)`);
-    }
-    if (f.gridW !== dims.W || f.gridH !== dims.H || f.w !== dims.W * scale || f.h !== dims.H * scale) {
-      throw new Error(
-        `level_art_4x4.json Lv.${idStr} dimensions (${f.gridW}x${f.gridH} -> ${f.w}x${f.h}) mismatch level (${dims.W}x${dims.H}). Run \`npm run build:level-art\`.`
-      );
-    }
-    const decoded = decodeLevelArtFrame(f);
-    if (!decoded || decoded.pixels.length !== f.w * f.h) {
-      throw new Error(`level_art_4x4.json Lv.${idStr} failed vector-RLE decode verification. Run \`npm run build:level-art\`.`);
-    }
-    schemeBCount++;
-  }
+  throw new Error('Retired minigame/assets/level_art_4x4.json must not be shipped (game uses pure 1x1 glossy pixel art <=16x16).');
 }
 
 if (totalBytes > MAX_MAIN_BYTES) {
@@ -280,5 +244,5 @@ if (totalBytes > MAX_MAIN_BYTES) {
 }
 
 console.log(
-  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, SchemeB=${schemeBCount}, MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, PixelArt=1x1(<=16x16), MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
 );
