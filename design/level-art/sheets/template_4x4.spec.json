@@ -1,0 +1,25 @@
+{
+  "$comment": "Template spec for 4x4 (16-in-1) AI batch pixel-art sheets. Copy to batch_01.spec.json and run: python3 tools/extract-level-art-sheet.py design/level-art/sheets/batch_01.spec.json",
+  "sheetImage": "design/level-art/sheets/batch_01_4x4.jpg",
+  "gridCols": 4,
+  "gridRows": 4,
+  "subScale": 4,
+  "defaultMaxColors": 40,
+  "defaultBgTolerance": 26,
+  "defaultMinCellCoverage": 4,
+  "qaOut": "design/level-art/qa/batch_01_qa.png",
+  "items": [
+    {
+      "levelId": 21,
+      "name": "樱桃",
+      "row": 0,
+      "col": 0,
+      "gridW": 10,
+      "gridH": 9,
+      "insetRatio": 0.04,
+      "keepComponents": 1,
+      "maxColors": 40,
+      "minCellCoverage": 4
+    }
+  ]
+}

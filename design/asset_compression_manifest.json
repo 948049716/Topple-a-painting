@@ -14,6 +14,14 @@
       "mode": "lossless",
       "psnrDb": "lossless"
     },
+    "assets/level_art_4x4.png": {
+      "sha256": "dd5b53f6920f8fdcd7e67296ca62a158ae98c8162ea14569ce26c81e7b3ef0eb",
+      "bytes": 34861,
+      "width": 194,
+      "height": 202,
+      "mode": "lossless",
+      "psnrDb": "lossless"
+    },
     "assets/open_data_icons.png": {
       "sha256": "95a0342f9115febf3c03563dc3478578c94d28ebf9c705fc63037bffb9d1d9aa",
       "bytes": 35510,

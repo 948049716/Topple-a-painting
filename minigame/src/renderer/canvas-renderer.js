@@ -10,6 +10,7 @@ import {
 import { DominoCache } from './domino-cache.js';
 import { ParticlePool } from './particle-pool.js';
 import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
+import { LevelArtAtlas } from './level-art-atlas.js';
 import { UIAtlas } from './ui-atlas.js';
 import { drawComplianceFooter } from './ui-widgets.js';
 import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, ensureTableCache } from './board-decor.js';
@@ -93,11 +94,14 @@ export class CanvasRenderer {
    * @param {GameEngine} engine
    * @param {UIAtlas} atlas
    * @param {CloudSyncService | null} [cloudSync=null]
+   * @param {LevelArtAtlas | null} [levelArt=null]
    */
-  constructor(platform, engine, atlas, cloudSync = null) {
+  constructor(platform, engine, atlas, cloudSync = null, levelArt = null) {
     this.platform = platform;
     this.engine = engine;
     this.atlas = atlas;
+    /** @type {LevelArtAtlas | null} */
+    this.levelArt = levelArt;
     /** @type {CloudSyncService | null} */
     this.cloudSync = cloudSync;
     this.canvas = platform.createMainCanvas();
@@ -486,12 +490,21 @@ export class CanvasRenderer {
   }
 
   /**
-   * Whether 2x2 HD sub-pixel art + seamless win fusion is active for `level`.
+   * Whether a packed Scheme B (4x4 sub-pixel) sprite painting is available and enabled for `level`.
+   * @param {CompiledLevel | null | undefined} level
+   * @returns {boolean}
+   */
+  hasSpriteArt(level) {
+    return Boolean(this.hdArtEnabled && level && this.levelArt && this.levelArt.hasLevel(level));
+  }
+
+  /**
+   * Whether HD sub-pixel art (Scheme B 4x4 sprite or 2x2 hdArt) + seamless win fusion is active.
    * @param {CompiledLevel | null | undefined} level
    * @returns {boolean}
    */
   isHdMode(level) {
-    return Boolean(this.hdArtEnabled && level && level.hdScale === 2);
+    return Boolean(this.hdArtEnabled && level && (this.hasSpriteArt(level) || level.hdScale === 2));
   }
 
   /**

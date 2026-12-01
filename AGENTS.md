@@ -73,7 +73,9 @@
    - 顶部主标题 `推出一幅画` 采用 **3D 浮空圆体字**（**不要加悬挂木板背景**）。
    - 居中为金色画框的「爱心」（第 2 关）主图，四周 6 幅画作自由向外飞出（**不要画任何连接线或拖尾弧线**）。
 4. **骨牌、画作与纵向滚动选关画廊视觉**
-   - 全 **50 关**均采用 **2×2 高清子像素**，通关时播放波浪融合显画动画。
+   - **关卡像素画渲染与工业化生产规范（方案 B `4×4`，详见 [`docs/specs/level-art-scheme-b-pipeline.md`](docs/specs/level-art-scheme-b-pipeline.md)）**：
+     - 保持骨牌可推网格 **`8×8 ~ 12×12`**（单块 `>= 24px` 零误触），已升级关卡每块骨牌对应 **`4×4` 子像素**（`32×32 ~ 48×48` 独立色板精品像素画），统一打包至 `minigame/assets/level_art_4x4.png` + `level_art_4x4.json` 并经 `LevelArtAtlas` 渲染（全量覆盖局内翻牌、波浪融合、画廊、启动页与全家福；未升级关卡无缝回退 `2×2` `hdArt`）。
+     - **严禁强套丑陋旧剪影**，后续批次统一按**「按复杂度分层 + `4×4`（16 宫格）拼盘批量生图」**推进：`simple` 简单几何关用程序绘制、`sheet_4x4` 复杂具象关用 16 宫格拼盘生图 + `tools/extract-level-art-sheet.py` 切图对齐、`hero` 招牌关精修；统一由 `npm run build:level-art` 校验（尺寸、`>=4/16` 覆盖率、零越界溢色）打包压缩，并由 L4 门禁强校验。
    - **选关画廊（无章节、无左右翻页）**：采用 4 列裁剪视口**纵向自由滚动**，进入游戏默认自动滚动定位至当前未通关进度；底部固定提供「**回到进度**」按钮（滚离进度时高亮橙色），按下立即回到当前未通关进度。
    - **全家福海报**：按 `COLLAGE_MILESTONE_STEP = 20` 自动分套（`1~20画` / `21~40画` / `41~50画`），每通关对应区间即可独立查看、保存相册与分享。
    - 未倒骨牌采用 **Plan B 极简磨砂牌身** + AI 生图高辨识符号（圆润皇室蓝四向箭头 + 四向琥珀星芒分岔符），严禁恢复杂乱底纹。
@@ -126,7 +128,13 @@ npm run compress:assets
 # 仅在负责人明确发版时使用：统一同步 4 处版本号（package.json / package-lock.json / cloudfunctions / GAME_VERSION）
 npm run set:version -- 1.0.0
 
-# 根据像素源稿确定性重新生成第 21～50 关并同步校验紧界与跨关去重
+# 从 4×4（16 宫格）AI 批量拼盘图自动切图、去底、量化对齐并产出单关 4×4 PNG 与 QA 验收图
+python3 tools/extract-level-art-sheet.py design/level-art/sheets/<batch>.spec.json
+
+# 严格校验所有 design/level-art/sprites/lv*.png 并紧凑打包压缩为 minigame/assets/level_art_4x4.{png,json}
+npm run build:level-art
+
+# 根据像素源稿确定性重新生成第 21～100 关并同步校验紧界与跨关去重
 npm run gen:levels
 
 # 新增或修改任何中文文案后，自动扫描并重建圆体最小子集字库（确认 MISSING_CJK=0）
@@ -157,31 +165,34 @@ node tools/render-wechat-icon.mjs
 | 路径 | 职责 |
 | :--- | :--- |
 | `docs/releases/v1.0.0.md` | 当前 `v1.0.0` 首发版本需求与发版清单（多 AI 共享唯一进度看板） |
-| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md`、版本同步与图片压缩红线 |
+| `docs/specs/level-art-scheme-b-pipeline.md` | 方案 B（`4×4` 精品像素画）「按复杂度分层 + `4×4` 拼盘批量生图」永久生产与渲染规范 |
+| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md`、版本同步、方案 B 美术与图片压缩红线 |
 | `project.config.json` & `minigame/project.config.json` | 根目录与 `minigame/` 双份微信开发者工具配置（部署云函数请开根目录；上传自动排除后者且 L4 校验一致） |
 | `cloudfunctions/gameApi/index.js` & `core.js` | 微信云开发后端云函数（跨设备存档合并、防作弊限幅、强制联网北京时间权威签到、OPENID 脱敏与精确全服榜、`redeem_codes` 纯服务端核验） |
 | `cloudfunctions/README.md` | 微信云开发开通、数据库集合（`users` / `redeem_codes`）建表、索引与部署指南 |
-| `minigame/src/main.js` | 轻量装配入口（并发加载 `LEVEL_PACK_FILES`、事件编排与主帧循环） |
+| `minigame/src/main.js` | 轻量装配入口（并发加载 `LEVEL_PACK_FILES`、`UIAtlas`、`LevelArtAtlas`、事件编排与主帧循环） |
 | `minigame/src/app/action-dispatcher.js` & `input-controller.js` | 表驱动 UI 按钮分发器 + 指针手势、纵向画廊/榜单滚动、启动参数与原生透明按钮坐标同步 |
 | `minigame/src/services/cloud-sync.js` | 前端 CloudBase 同步、强制联网权威签到、全服排行榜缓存防闪现、头像缓存与纯服务端兑换码调用 |
 | `minigame/src/core/constants.js` | 唯一客户端版本号 `GAME_VERSION`、云开发配置、广告开关与全 4 套皮肤定义（含 Lv.30 通关解锁「翠竹熊猫院」） |
 | `minigame/src/core/engine.js` & `simulator.js` | 纯逻辑多米诺连锁推演、状态机、加速精确 BFS 紧界求解器与解锁进度对账 |
 | `minigame/src/core/hint.js` | 标准解对齐提示求解器（含转向牌箭头方向强一致校正） |
 | `minigame/src/core/save.js` | 双备份 CRC32 本地存档与跨设备云存档单调合并 |
-| `minigame/src/core/leaderboard.js` | 全服云榜/离线标杆榜（50 关 / 95 连）合并排序 + `buildCloudKVData` 微信好友榜托管载荷 |
+| `minigame/src/core/leaderboard.js` | 全服云榜/离线标杆榜（100 关 / 104 连）合并排序 + `buildCloudKVData` 微信好友榜托管载荷 |
 | `minigame/src/renderer/canvas-renderer.js` | 渲染门面 `CanvasRenderer`（视口缩放、棋盘度量、动画状态与五层调度） |
-| `minigame/src/renderer/ui-widgets.js`, `board-decor.js`, `board-renderer.js`, `mascot-controller.js` | 绘本 UI 控件、四套皮肤框饰与 `tableCache`、2×2 像素/融合渲染、24 帧 1:1 动态萌宠物理控制器 |
+| `minigame/src/renderer/level-art-atlas.js` | 方案 B（`4×4`）关卡精品像素图集加载器与无损最近邻渲染器（带严格尺寸校验与 `2×2` 优雅回退） |
+| `minigame/src/renderer/ui-widgets.js`, `board-decor.js`, `board-renderer.js`, `mascot-controller.js` | 绘本 UI 控件、四套皮肤框饰与 `tableCache`、方案 B `4×4` / `2×2` 像素与波浪融合渲染、动态萌宠物理控制器 |
 | `minigame/src/renderer/screens/*.js` & `overlays/*.js` | 启动加载页 / 纵向选关画廊 / 局内 HUD 与排行榜 / 皮肤 / 分套全家福 / 设置弹窗模块 |
 | `minigame/src/renderer/ui-atlas.js`, `domino-cache.js`, `particle-pool.js` | 95 精灵主图集、骨牌离屏贴图缓存与 256 槽零 GC 粒子对象池 |
 | `minigame/src/audio/sound-engine.js` | 日系治愈风格 WebAudio 音效引擎（含三套皮肤动物交互声效 `playMascotSound`）+ BGM 闪避与前后台生命周期同步 |
 | `minigame/src/platform/wx-adapter.js` | 微信小游戏适配层（画布 / 音频 / 云调用 / 分享 / 广告槽位 `AD_UNIT_IDS` / 反馈与资料授权按钮 / 隐私指引） |
 | `minigame/openDataContext/index.js` | 微信好友排行榜开放数据域渲染脚本（加载 35 KB 专用 `open_data_icons.png`，支持主域动态下发 `totalLevels` 与 1:1 等比映射） |
-| `minigame/levels/levels_001_020.json` & `levels_021_050.json` | 全 50 关关卡与 2×2 高清像素画数据（纯基础三牌，最大 `12×12`，`L = 1～4`） |
-| `design/asset_compression_manifest.json` & `design/levels/levels_021_050.src.mjs` | 防失真图片压缩 SHA-256 校验清单 + 第 21～50 关手绘像素画源稿与确定性随机种子 |
+| `minigame/levels/levels_*.json` & `minigame/assets/level_art_4x4.{png,json}` | 全 100 关关卡数据 + 方案 B `4×4` 打包像素画图集与坐标清单 |
+| `design/level-art/` & `design/asset_compression_manifest.json` | 方案 B 分层登记表 `manifest.json` / `4×4` 拼盘源图 / `sprites/lvXXX.png` / QA 验收图 + 防失真压缩 SHA-256 清单 |
+| `tools/extract-level-art-sheet.py` & `tools/build-level-art-atlas.mjs` | 4×4（16 宫格）拼盘自动切图对齐量化脚本 + 方案 B 主图集强校验打包与自动压缩脚本 |
 | `tools/set-version.mjs` & `tools/compress-assets.mjs` | 4 处版本号统一同步脚本 + 防失真图片压缩与清单生成脚本 |
 | `tools/lib/font-chars.mjs` & `tools/build-font-subset.mjs` | 共享字库扫描模块（扫描前端 + 关卡 + 云函数文案）与最小子集字库构建 |
-| `tools/extract_skin_sprites.py`, `extract_mascot_sprites.py`, `build-ui-spritesheet.mjs` | 皮肤/24 帧动态萌宠提取 + 2D 紧凑 95 精灵主图集与开放数据域图标条打包 |
+| `tools/extract_skin_sprites.py`, `extract_mascot_sprites.py`, `build-ui-spritesheet.mjs` | 皮肤/动态萌宠提取 + 2D 紧凑 95 精灵主图集与开放数据域图标条打包 |
 | `tools/generate-levels.mjs` & `tools/lib/level-dedup.mjs` | 确定性离线关卡生成器与跨关 D4 画面/剪影/结构/题材轮换去重引擎 |
-| `tools/verify-levels.mjs` & `tools/verify-minigame.mjs` | L3 全 50 关紧界与去重门禁 + L4 微信包/版本号/双配置/字库/压缩清单/安全 API 静态门禁 |
+| `tools/verify-levels.mjs` & `tools/verify-minigame.mjs` | L3 全 100 关紧界与去重门禁 + L4 微信包/版本号/双配置/字库/压缩清单/方案 B 图集一致性/安全 API 静态门禁 |
 | `tests/core.test.mjs` & `tests/cloud.test.mjs` | 28 项自动化测试（含动态萌宠、CloudBase 防作弊/OPENID 脱敏/强制联网签到/精确排名、开放数据域、去重与严格 iOS 微信冒烟测试） |
 | `.github/workflows/ci.yml` & `wx-upload.yml` | PR 全量验证 CI + 推送 `main` 时自动验证并经锁定版本 `miniprogram-ci` 上传微信开发版 |

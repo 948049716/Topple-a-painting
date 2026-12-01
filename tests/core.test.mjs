@@ -597,6 +597,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const app = await bootstrap(adapter);
     assert.equal(cloudInitCalls, 1, 'wx.cloud.init must run at boot when available');
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
+    assert.equal(app.levelArt.loaded, true, 'LevelArtAtlas (Scheme B 4x4) must load cleanly at WeChat boot');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', 'assets', 'game_font.ttf')), 'Subset rounded font must exist in minigame/assets/');
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
@@ -810,14 +811,18 @@ test('Hint: turn domino hint direction always matches the arrow tile direction a
     }
   }
 
-  // Explicitly verify the two previously mismatched levels (Lv.5 & Lv.13)
-  engine.loadLevelById(5, false);
-  assert.equal(engine.requestHint(), 'SHOWN');
-  assert.deepEqual(engine.activeHint, { y: 2, x: 2, dir: '^' });
-
-  engine.loadLevelById(13, false);
-  assert.equal(engine.requestHint(), 'SHOWN');
-  assert.deepEqual(engine.activeHint, { y: 4, x: 8, dir: '<' });
+  // Explicitly verify Lv.5 & Lv.13 first-step hints align with their standard solution and turn-tile arrows
+  for (const id of [5, 13]) {
+    engine.loadLevelById(id, false);
+    const lv = engine.currentLevel();
+    const [sy, sx, sdir] = lv.def.sol[0];
+    assert.equal(engine.requestHint(), 'SHOWN');
+    assert.deepEqual(engine.activeHint, { y: sy, x: sx, dir: sdir });
+    const tp = lv.types[sy * lv.W + sx];
+    if (tp && tp !== '.' && tp !== '+') {
+      assert.equal(engine.activeHint?.dir, tp);
+    }
+  }
 
   // 2) Defensive check: evaluateHint resolves to turn domino arrow even if raw sol has a mismatched dir
   const synthetic = compileLevel({
@@ -974,7 +979,7 @@ test('Level deduplication & rotation gate catches name, D4 art/layout/sol duplic
 
   // 4) Near-duplicate art (1 pixel edited from Lv.10) rejected by silhouette/color similarity threshold
   const lv10 = LEVELS[9];
-  const tweakedArt = lv10.art.map((r, y) => (y === 0 ? r.replace('R', '.') : r));
+  const tweakedArt = lv10.art.map((r, y) => (y === 0 ? r.replace(/[^.]/, '.') : r));
   const fuzzyDup = checkCandidateAgainstCorpus({
     levelId: 99, name: '相似气球', theme: '日常', art: tweakedArt
   }, baseCorpus);
@@ -1415,6 +1420,118 @@ test('PagerPhysics: flick-velocity album page flip, rubber-band edge drag & spri
   for (let i = 0; i < 60; i++) pager.step(1 / 60);
   assert.equal(pager.pos, 0);
 });
+
+test('Scheme B LevelArtAtlas: loads packed 4x4 sprites, enforces dimension guards & renders with nearest-neighbor', async () => {
+  const { LevelArtAtlas } = await import('../minigame/src/renderer/level-art-atlas.js');
+  const { drawCellTile, ensureFusedCache } = await import('../minigame/src/renderer/board-renderer.js');
+  const { drawMiniArt } = await import('../minigame/src/renderer/ui-widgets.js');
+
+  const manifestPath = path.join(ROOT, 'minigame', 'assets', 'level_art_4x4.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const fakeImg = { width: manifest.meta.width, height: manifest.meta.height };
+  const fakePlatform = /** @type {any} */ ({
+    async loadJson(rel) {
+      return JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame', rel), 'utf8'));
+    },
+    async loadImage() {
+      return fakeImg;
+    },
+    createOffscreenCanvas(w, h) {
+      return { width: w, height: h, getContext: () => makeRecCtx() };
+    }
+  });
+
+  const drawCalls = [];
+  function makeRecCtx() {
+    let smooth = true;
+    return /** @type {any} */ ({
+      get imageSmoothingEnabled() { return smooth; },
+      set imageSmoothingEnabled(v) { smooth = v; },
+      save() {},
+      restore() {},
+      scale() {},
+      clearRect() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      arcTo() {},
+      closePath() {},
+      stroke() {},
+      fill() {},
+      fillRect() {},
+      drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh) {
+        drawCalls.push({ img, sx, sy, sw, sh, dx, dy, dw, dh, smooth });
+      }
+    });
+  }
+
+  const levelArt = new LevelArtAtlas(fakePlatform);
+  await levelArt.load();
+  assert.equal(levelArt.loaded, true, 'LevelArtAtlas must load real level_art_4x4.json + png');
+
+  const lv54 = compileLevel(LEVELS.find(l => l.levelId === 54));
+  const lv100 = compileLevel(LEVELS.find(l => l.levelId === 100));
+  const lv1 = compileLevel(LEVELS.find(l => l.levelId === 1));
+
+  const batch1Ids = [3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20];
+  for (const id of batch1Ids) {
+    const lv = compileLevel(LEVELS.find(l => l.levelId === id));
+    assert.equal(levelArt.hasLevel(lv), true, `Batch 1 Lv.${id} must be present in Scheme B atlas`);
+  }
+  assert.equal(levelArt.hasLevel(lv54), true, 'Lv.54 redesigned castle must be present in Scheme B atlas');
+  assert.equal(levelArt.hasLevel(lv100), true, 'Lv.100 unicorn must be present in Scheme B atlas');
+  assert.equal(levelArt.hasLevel(lv1), false, 'Un-upgraded level must cleanly return false for graceful 2x2 fallback');
+
+  // Dimension mismatch guard: altered gridW must reject sprite instead of drawing shifted tiles
+  const wrongDimLv = { ...lv54, W: lv54.W + 1 };
+  assert.equal(levelArt.hasLevel(wrongDimLv), false, 'Dimension mismatch must reject Scheme B sprite');
+
+  // Verify drawCellTile, ensureFusedCache, and drawMiniArt all draw crisp (imageSmoothingEnabled=false) with positive dimensions
+  const mockRenderer = /** @type {any} */ ({
+    platform: fakePlatform,
+    levelArt,
+    hdArtEnabled: true,
+    vp: { dpr: 2 },
+    scale: 1,
+    board: { cellSize: 27, gap: 3 },
+    fusedCache: null,
+    fusedCacheKey: '',
+    hasSpriteArt(lv) { return Boolean(this.hdArtEnabled && lv && this.levelArt && this.levelArt.hasLevel(lv)); },
+    isHdMode(lv) { return Boolean(this.hdArtEnabled && lv && (this.hasSpriteArt(lv) || lv.hdScale === 2)); }
+  });
+
+  const ctx = makeRecCtx();
+  drawCellTile(mockRenderer, ctx, lv54, 5, 10, 20, 27, 0);
+  assert.equal(drawCalls.length, 1);
+  assert.equal(drawCalls[0].smooth, false, 'Scheme B tile must render with imageSmoothingEnabled=false');
+  assert.equal(drawCalls[0].sw, 4);
+  assert.equal(drawCalls[0].sh, 4);
+  assert.ok(drawCalls[0].dw > 0 && drawCalls[0].dh > 0, 'drawImage target dimensions must be strictly > 0');
+
+  drawCalls.length = 0;
+  ensureFusedCache(mockRenderer, lv54);
+  assert.equal(drawCalls.length, 1, 'ensureFusedCache should draw full 4x4 sprite in single pass');
+  assert.equal(drawCalls[0].sw, lv54.W * 4);
+  assert.equal(drawCalls[0].sh, lv54.H * 4);
+  assert.equal(drawCalls[0].smooth, false);
+
+  drawCalls.length = 0;
+  drawMiniArt(mockRenderer, ctx, lv100, 0, 0, 64, 64);
+  assert.equal(drawCalls.length, 1, 'drawMiniArt should draw Scheme B full sprite for gallery/splash/collage');
+  assert.equal(drawCalls[0].sw, lv100.W * 4);
+  assert.equal(drawCalls[0].sh, lv100.H * 4);
+  assert.equal(drawCalls[0].smooth, false);
+
+  // Graceful fallback when atlas fails to load
+  const brokenAtlas = new LevelArtAtlas(/** @type {any} */ ({
+    async loadJson() { throw new Error('missing'); },
+    async loadImage() { throw new Error('missing'); }
+  }));
+  await brokenAtlas.load();
+  assert.equal(brokenAtlas.loaded, false);
+  assert.equal(brokenAtlas.hasLevel(lv54), false);
+});
+
 
 
 

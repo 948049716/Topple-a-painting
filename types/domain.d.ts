@@ -32,6 +32,27 @@ export interface CompiledLevel {
   total: number;
 }
 
+export interface LevelArtFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  gridW: number;
+  gridH: number;
+  scale: number;
+}
+
+export interface LevelArtManifest {
+  schemaVersion: number;
+  subScale: number;
+  meta: {
+    width: number;
+    height: number;
+    count: number;
+  };
+  levels: Record<string, LevelArtFrame>;
+}
+
 export interface CascadeEvent {
   cellIndex: number;
   y: number;

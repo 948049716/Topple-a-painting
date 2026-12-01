@@ -1,0 +1,32 @@
+{
+  "sheetImage": "design/level-art/sheets/batch_01_4x4.jpg",
+  "gridCols": 4,
+  "gridRows": 4,
+  "subScale": 4,
+  "defaultMaxColors": 40,
+  "defaultBgTolerance": 26,
+  "defaultInteriorBgTolerance": 18,
+  "defaultMinCellCoverage": 4,
+  "qaOut": "design/level-art/qa/batch_01_qa.png",
+  "items": [
+    { "levelId": 3,  "name": "蘑菇",     "row": 0, "col": 0, "gridW": 9,  "gridH": 8,  "insetRatio": 0.02, "padPx": 0 },
+    { "levelId": 4,  "name": "小猫",     "row": 0, "col": 1, "gridW": 9,  "gridH": 9,  "insetRatio": 0.02, "padPx": 0 },
+    { "levelId": 5,  "name": "蝴蝶",     "row": 0, "col": 2, "gridW": 10, "gridH": 8,  "insetRatio": 0.02, "padPx": 0 },
+    { "levelId": 7,  "name": "草莓",     "row": 0, "col": 3, "gridW": 8,  "gridH": 9,  "insetRatio": 0.02, "padPx": 0 },
+
+    { "levelId": 8,  "name": "小鸭子",   "row": 1, "col": 0, "gridW": 10, "gridH": 10, "insetRatio": 0.02, "padPx": 0, "keepComponents": 2 },
+    { "levelId": 9,  "name": "小房子",   "row": 1, "col": 1, "gridW": 10, "gridH": 10, "insetRatio": 0.015, "padPx": 0 },
+    { "levelId": 10, "name": "热气球",   "row": 1, "col": 2, "gridW": 9,  "gridH": 11, "insetRatio": 0.02, "padPx": 0 },
+    { "levelId": 11, "name": "冰激凌",   "row": 1, "col": 3, "gridW": 8,  "gridH": 10, "insetRatio": 0.02, "padPx": 0 },
+
+    { "levelId": 12, "name": "小帆船",   "row": 2, "col": 0, "gridW": 10, "gridH": 10, "insetRatio": 0.01, "padPx": 0 },
+    { "levelId": 13, "name": "柴犬",     "row": 2, "col": 1, "gridW": 9,  "gridH": 10, "insetRatio": 0.02, "padPx": 0 },
+    { "levelId": 14, "name": "复古相机", "row": 2, "col": 2, "gridW": 11, "gridH": 8,  "insetRatio": 0.015, "padPx": 0 },
+    { "levelId": 16, "name": "向日葵",   "row": 2, "col": 3, "gridW": 8,  "gridH": 11, "insetRatio": 0.02, "padPx": 0 },
+
+    { "levelId": 17, "name": "甜甜圈",   "row": 3, "col": 0, "gridW": 10, "gridH": 10, "insetRatio": 0.015, "padPx": 0 },
+    { "levelId": 18, "name": "小企鹅",   "row": 3, "col": 1, "gridW": 10, "gridH": 10, "insetRatio": 0.015, "padPx": 0 },
+    { "levelId": 19, "name": "小火车",   "row": 3, "col": 2, "gridW": 11, "gridH": 9,  "insetRatio": 0.015, "padPx": 0 },
+    { "levelId": 20, "name": "大皇冠",   "row": 3, "col": 3, "gridW": 11, "gridH": 9,  "insetRatio": 0.015, "padPx": 0 }
+  ]
+}

@@ -12,6 +12,7 @@ import { GameEngine } from './core/engine.js';
 import { buildCloudKVData } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
+import { LevelArtAtlas } from './renderer/level-art-atlas.js';
 import { UIAtlas, setGameFontFamily } from './renderer/ui-atlas.js';
 import { CloudSyncService } from './services/cloud-sync.js';
 
@@ -26,11 +27,13 @@ import { CloudSyncService } from './services/cloud-sync.js';
  */
 export async function bootstrap(platform) {
   const atlas = new UIAtlas(platform);
-  const [packList, , fontFamily] = await Promise.all([
+  const levelArt = new LevelArtAtlas(platform);
+  const [packList, , , fontFamily] = await Promise.all([
     Promise.all(
       LEVEL_PACK_FILES.map(f => /** @type {Promise<LevelDef[]>} */ (platform.loadJson(f)))
     ),
     atlas.load(),
+    levelArt.load(),
     platform.loadFont ? platform.loadFont('assets/game_font.ttf').catch(() => null) : Promise.resolve(null)
   ]);
   /** @type {LevelDef[]} */
@@ -49,7 +52,7 @@ export async function bootstrap(platform) {
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
   sound.startBgm('assets/bgm_sunny_atelier.mp3');
 
-  const renderer = new CanvasRenderer(platform, engine, atlas, cloudSync);
+  const renderer = new CanvasRenderer(platform, engine, atlas, cloudSync, levelArt);
 
   const launchParams = platform.getLaunchParams
     ? platform.getLaunchParams()
@@ -257,5 +260,5 @@ export async function bootstrap(platform) {
 
   renderer.render(0, 1 / 60);
   platform.requestAnimationFrame(frame);
-  return { engine, save, sound, renderer, atlas, cloudSync };
+  return { engine, save, sound, renderer, atlas, levelArt, cloudSync };
 }

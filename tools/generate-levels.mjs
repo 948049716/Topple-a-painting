@@ -767,7 +767,8 @@ function resolveHdArt(levelId, art, handcraftedHdArt) {
  * @param {{ levelId: number; tier: '易' | '中' | '难' | '爽'; name: string; theme: string; emoji: string; limit: number; seed?: number; art: string[]; hdArt?: string[] }} src
  * @param {ReturnType<typeof computeLevelFingerprint>[]} corpusFps
  */
-export function generateOneLevel(src, corpusFps) {
+export function generateOneLevel(src, corpusFps, options = {}) {
+  const { checkRotation = true } = options;
   const profile = getTierProfile(src.tier, src.limit);
   const maxAttempts = src.limit >= 4 ? 140000 : 80000;
   const seedBase = src.seed ?? (src.levelId * 100003 + 7919);
@@ -814,7 +815,7 @@ export function generateOneLevel(src, corpusFps) {
     }
 
     // Cross-level dedup check (layout + solution canonical fingerprint)
-    const dedup = checkCandidateAgainstCorpus(def, corpusFps, { checkRotation: true });
+    const dedup = checkCandidateAgainstCorpus(def, corpusFps, { checkRotation });
     if (!dedup.ok) continue;
 
     // Score candidate quality (balanced pushes, chain depth, order dep, first-push feel)

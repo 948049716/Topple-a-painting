@@ -13,6 +13,7 @@
     "verify:all": "npm run check:types && npm run test:core && npm run verify:levels && npm run verify:wx",
     "set:version": "node tools/set-version.mjs",
     "compress:assets": "node tools/compress-assets.mjs",
+    "build:level-art": "node tools/build-level-art-atlas.mjs",
     "build:font": "node tools/build-font-subset.mjs",
     "preview": "node preview/serve.mjs"
   },

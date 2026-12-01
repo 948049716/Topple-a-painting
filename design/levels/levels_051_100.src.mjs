@@ -134,40 +134,20 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 54, tier: '难', name: '城堡', theme: '建筑', emoji: '🏰', limit: 3, seed: 1470992160,
+    levelId: 54, tier: '难', name: '城堡', theme: '建筑', emoji: '🏰', limit: 3, seed: 1752392696,
     art: [
-      '.R...RR...R',
-      '.NN..NN..NN',
-      'NNN.NNNN.NN',
-      'NNNNNNNNNNN',
-      '.NKN.NN.NKN',
-      '.NNNNNNNNN.',
-      '.NNNBKKBNN.',
-      '.NNNBKKBNN.',
-      'NNNNBKKBNNN',
-      'GGGGGGGGGGG'
-    ],
-    hdArt: [
-      '..hR......YR........hR',
-      '..Rc......RRc.......Rc',
-      '..cRr.....RRRr....cRrr',
-      '..fCCt....RRRr....fCCt',
-      '.fCkkC..fCkkCCt...fCkC',
-      '.fCaSC..fCaSCCt...fCaS',
-      'nfCCCCnfCCCCCCnfCCCCtn',
-      'kfkfkfkfkfkfkfkfkfkfkf',
-      '..fCkCCf..CCCC..fCCkCt',
-      '..fCaSCf..CCCC..fCSaCt',
-      '..fCCCCtfCCCCtfCCCCt..',
-      '..tCCffCCfCCfCCffCCt..',
-      '..fCCCtbBBBBBBbtCCCt..',
-      '..fCCtbBBTTTTBBbtCCt..',
-      '..fCCtbBTBkkBTBbtCCt..',
-      '..fCCtbBTBkkBTBbtCCt..',
-      '.nfCCtbBTBkkBTBbtCCtn.',
-      'nfCCCtbBBBBBBBBbtCCCtn',
-      'lGGPGGllGTBBTGllGGYGGg',
-      'gGGGGGGGgbbbbgGGGGGGGg'
+      '.....R....',
+      '....SS....',
+      '..RSSSSSR.',
+      '.SSSCCSSS.',
+      '.SSCYCCSS.',
+      '.CCCSSCCC.',
+      '.CYCCCCYC.',
+      'GCCCCCCCCG',
+      'GCCCBBCCCG',
+      'GCCCBBCCCG',
+      '.GGGBBGGG.',
+      '..GGSSGG..'
     ]
   },
   {

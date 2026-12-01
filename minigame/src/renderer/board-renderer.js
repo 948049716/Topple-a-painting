@@ -67,6 +67,27 @@ export function drawPixelTile(r, ctx, x, y, cs, code) {
  * @param {number} [fusionT=0]
  */
 export function drawCellTile(r, ctx, level, cellIndex, x, y, cs, fusionT = 0) {
+  if (r.hasSpriteArt(level) && r.levelArt) {
+    const gx = cellIndex % level.W;
+    const gy = Math.floor(cellIndex / level.W);
+    const expand = r.board.gap * fusionT;
+    const bx = x - expand * 0.5;
+    const by = y - expand * 0.5;
+    const bw = cs + expand;
+    const bh = cs + expand;
+    r.levelArt.drawCell(ctx, level, gx, gy, bx, by, bw, bh);
+    if (fusionT < 0.96) {
+      const rimAlpha = Math.max(0, 1 - fusionT);
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 48, 28, ${(0.22 * rimAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, bx + 0.5, by + 0.5, Math.max(1, bw - 1), Math.max(1, bh - 1), Math.max(1, 3 * rimAlpha));
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
   if (!r.isHdMode(level)) {
     drawPixelTile(r, ctx, x, y, cs, level.colors[cellIndex]);
     return;
@@ -203,7 +224,8 @@ export function ensureFusedCache(r, level) {
   const step = cellSize + gap;
   const subSize = step * 0.5;
   const dpr = r.vp.dpr * r.scale;
-  const key = `${level.def.levelId}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
+  const isSprite4 = r.hasSpriteArt(level);
+  const key = `${level.def.levelId}_${isSprite4 ? 's4' : 'h2'}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
   if (r.fusedCache && r.fusedCacheKey === key) return pad;
   r.fusedCacheKey = key;
 
@@ -217,6 +239,15 @@ export function ensureFusedCache(r, level) {
   if (!fctx) return pad;
 
   fctx.save();
+  fctx.scale(dpr, dpr);
+  fctx.clearRect(0, 0, totalW, totalH);
+
+  if (isSprite4 && r.levelArt) {
+    r.levelArt.drawFull(fctx, level, pad, pad, level.W * step, level.H * step);
+    fctx.restore();
+    return pad;
+  }
+
   fctx.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in fctx) {
     try {
@@ -225,8 +256,6 @@ export function ensureFusedCache(r, level) {
       // ignore read-only property
     }
   }
-  fctx.scale(dpr, dpr);
-  fctx.clearRect(0, 0, totalW, totalH);
 
   /** @type {number[]} */
   const px = [];
@@ -553,17 +582,22 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
             const expand = gap * fusionT;
             const bw = cellSize + expand;
             const bh = cellSize + expand;
-            const halfW = bw * 0.5;
-            const halfH = bh * 0.5;
             const bx = -bw * 0.5;
             const by = -bh * 0.5;
-            const baseX = gx * 2;
-            const baseY = gy * 2;
-            ctx.fillStyle = `rgba(255, 250, 214, ${flash.toFixed(3)})`;
-            for (let dy = 0; dy < 2; dy++) {
-              for (let dx = 0; dx < 2; dx++) {
-                if (level.hdColors[(baseY + dy) * level.hdW + (baseX + dx)]) {
-                  ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.4, halfH + 0.4);
+            if (r.hasSpriteArt(level)) {
+              ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.52).toFixed(3)})`;
+              ctx.fillRect(bx, by, bw, bh);
+            } else {
+              const halfW = bw * 0.5;
+              const halfH = bh * 0.5;
+              const baseX = gx * 2;
+              const baseY = gy * 2;
+              ctx.fillStyle = `rgba(255, 250, 214, ${flash.toFixed(3)})`;
+              for (let dy = 0; dy < 2; dy++) {
+                for (let dx = 0; dx < 2; dx++) {
+                  if (level.hdColors[(baseY + dy) * level.hdW + (baseX + dx)]) {
+                    ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.4, halfH + 0.4);
+                  }
                 }
               }
             }

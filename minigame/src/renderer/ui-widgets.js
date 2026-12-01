@@ -543,6 +543,22 @@ export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
  * @param {number} h
  */
 export function drawMiniArt(r, ctx, lv, x, y, w, h) {
+  if (r.hasSpriteArt(lv) && r.levelArt) {
+    const frame = r.levelArt.getFrame(lv.def.levelId, lv.W, lv.H);
+    if (frame) {
+      const availW = Math.max(1, w - 2);
+      const availH = Math.max(1, h - 2);
+      const sc = Math.min(availW / frame.w, availH / frame.h);
+      if (sc > 0) {
+        const dw = Math.max(1, Math.round(frame.w * sc));
+        const dh = Math.max(1, Math.round(frame.h * sc));
+        const ox = Math.round(x + (w - dw) * 0.5);
+        const oy = Math.round(y + (h - dh) * 0.5);
+        r.levelArt.drawFull(ctx, lv, ox, oy, dw, dh);
+        return;
+      }
+    }
+  }
   if (r.isHdMode(lv)) {
     const sub = Math.min((w - 2) / lv.hdW, (h - 2) / lv.hdH);
     if (sub < 1) return;

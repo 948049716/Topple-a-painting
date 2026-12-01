@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "pipeline": "scheme-b-4x4-stratified-batch",
+  "subScale": 4,
+  "sheetLayout": {
+    "gridCols": 4,
+    "gridRows": 4,
+    "cellsPerSheet": 16,
+    "backgroundHex": "#dce6cc",
+    "defaultMaxColors": 40,
+    "defaultMinCellCoverage": 4
+  },
+  "tiers": {
+    "simple": "Geometric / iconic levels (~30%): procedural 4x4 crisp pixel scripts (0 AI image calls)",
+    "sheet_4x4": "Complex figurative levels (~60%): 4x4 (16-in-1) AI batch sheets -> tools/extract-level-art-sheet.py",
+    "hero": "Milestone signature levels (~10%): AI concept + hand-polished 4x4 sprites"
+  },
+  "batches": {
+    "batch_01": {
+      "sheet": "design/level-art/sheets/batch_01_4x4.jpg",
+      "spec": "design/level-art/sheets/batch_01.spec.json",
+      "qa": "design/level-art/qa/batch_01_qa.png",
+      "levelIds": [3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20]
+    }
+  },
+  "levels": {
+    "3":   { "name": "蘑菇",     "tier": "sheet_4x4", "batch": "batch_01", "gridW": 9,  "gridH": 8,  "sprite": "design/level-art/sprites/lv003.png" },
+    "4":   { "name": "小猫",     "tier": "sheet_4x4", "batch": "batch_01", "gridW": 9,  "gridH": 9,  "sprite": "design/level-art/sprites/lv004.png" },
+    "5":   { "name": "蝴蝶",     "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 8,  "sprite": "design/level-art/sprites/lv005.png" },
+    "7":   { "name": "草莓",     "tier": "sheet_4x4", "batch": "batch_01", "gridW": 8,  "gridH": 9,  "sprite": "design/level-art/sprites/lv007.png" },
+    "8":   { "name": "小鸭子",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 10, "sprite": "design/level-art/sprites/lv008.png" },
+    "9":   { "name": "小房子",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 10, "sprite": "design/level-art/sprites/lv009.png" },
+    "10":  { "name": "热气球",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 9,  "gridH": 11, "sprite": "design/level-art/sprites/lv010.png" },
+    "11":  { "name": "冰激凌",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 8,  "gridH": 10, "sprite": "design/level-art/sprites/lv011.png" },
+    "12":  { "name": "小帆船",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 10, "sprite": "design/level-art/sprites/lv012.png" },
+    "13":  { "name": "柴犬",     "tier": "sheet_4x4", "batch": "batch_01", "gridW": 9,  "gridH": 10, "sprite": "design/level-art/sprites/lv013.png" },
+    "14":  { "name": "复古相机", "tier": "sheet_4x4", "batch": "batch_01", "gridW": 11, "gridH": 8,  "sprite": "design/level-art/sprites/lv014.png" },
+    "16":  { "name": "向日葵",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 8,  "gridH": 11, "sprite": "design/level-art/sprites/lv016.png" },
+    "17":  { "name": "甜甜圈",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 10, "sprite": "design/level-art/sprites/lv017.png" },
+    "18":  { "name": "小企鹅",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 10, "gridH": 10, "sprite": "design/level-art/sprites/lv018.png" },
+    "19":  { "name": "小火车",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 11, "gridH": 9,  "sprite": "design/level-art/sprites/lv019.png" },
+    "20":  { "name": "大皇冠",   "tier": "sheet_4x4", "batch": "batch_01", "gridW": 11, "gridH": 9,  "sprite": "design/level-art/sprites/lv020.png" },
+    "54":  { "name": "城堡",     "tier": "hero",      "gridW": 10, "gridH": 12, "sprite": "design/level-art/sprites/lv054.png" },
+    "100": { "name": "独角兽",   "tier": "hero",      "gridW": 12, "gridH": 12, "sprite": "design/level-art/sprites/lv100.png" }
+  }
+}

@@ -229,10 +229,56 @@ if (missingCjk.length > 0) {
   );
 }
 
+// 5) Enforce Scheme B 4x4 level art atlas manifest consistency against runtime level packs
+const levelArtJsonPath = path.join(MG_DIR, 'assets', 'level_art_4x4.json');
+const levelArtPngPath = path.join(MG_DIR, 'assets', 'level_art_4x4.png');
+let schemeBCount = 0;
+if (fs.existsSync(levelArtJsonPath) || fs.existsSync(levelArtPngPath)) {
+  if (!fs.existsSync(levelArtJsonPath) || !fs.existsSync(levelArtPngPath)) {
+    throw new Error('Incomplete Scheme B level art atlas: both level_art_4x4.json and level_art_4x4.png must exist. Run `npm run build:level-art`.');
+  }
+  const levelArtManifest = JSON.parse(fs.readFileSync(levelArtJsonPath, 'utf8'));
+  const metaW = Number(levelArtManifest?.meta?.width || 0);
+  const metaH = Number(levelArtManifest?.meta?.height || 0);
+  const frames = levelArtManifest?.levels && typeof levelArtManifest.levels === 'object' ? levelArtManifest.levels : {};
+  if (metaW <= 0 || metaH <= 0) {
+    throw new Error('Invalid meta dimensions in minigame/assets/level_art_4x4.json. Run `npm run build:level-art`.');
+  }
+  const { LEVEL_PACK_FILES } = await import('../minigame/src/core/constants.js');
+  /** @type {Map<number, { W: number; H: number }>} */
+  const levelDims = new Map();
+  for (const rel of LEVEL_PACK_FILES) {
+    const pack = JSON.parse(fs.readFileSync(path.join(MG_DIR, rel), 'utf8'));
+    for (const lv of pack) {
+      levelDims.set(lv.levelId, { W: lv.art[0].length, H: lv.art.length });
+    }
+  }
+  for (const [idStr, f] of Object.entries(frames)) {
+    const lid = Number(idStr);
+    const dims = levelDims.get(lid);
+    if (!dims) {
+      throw new Error(`level_art_4x4.json references unknown levelId ${idStr}`);
+    }
+    const scale = Number(f.scale || 0);
+    if (scale !== 4) {
+      throw new Error(`level_art_4x4.json Lv.${idStr} scale=${scale} (Scheme B requires scale=4)`);
+    }
+    if (f.gridW !== dims.W || f.gridH !== dims.H || f.w !== dims.W * scale || f.h !== dims.H * scale) {
+      throw new Error(
+        `level_art_4x4.json Lv.${idStr} dimensions (${f.gridW}x${f.gridH} -> ${f.w}x${f.h}) mismatch level (${dims.W}x${dims.H}). Run \`npm run build:level-art\`.`
+      );
+    }
+    if (f.x < 0 || f.y < 0 || f.x + f.w > metaW || f.y + f.h > metaH) {
+      throw new Error(`level_art_4x4.json Lv.${idStr} frame out of atlas bounds (${metaW}x${metaH})`);
+    }
+    schemeBCount++;
+  }
+}
+
 if (totalBytes > MAX_MAIN_BYTES) {
   throw new Error(`minigame/ size (${totalBytes} B) exceeds 4 MB WeChat limit`);
 }
 
 console.log(
-  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, SchemeB=${schemeBCount}, MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
 );
