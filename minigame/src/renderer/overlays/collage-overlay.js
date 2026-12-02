@@ -50,7 +50,8 @@ export function getCollageSets(r) {
 }
 
 /**
- * Open the graduation collage poster modal, selecting either the requested page or the latest unlocked set.
+ * Open the graduation collage poster modal, selecting either the requested page, the latest unlocked set,
+ * or the player's current in-progress set when no set is fully unlocked yet.
  * @param {CanvasRenderer} r
  * @param {number} [pageIndex]
  * @param {boolean} [animated=false]
@@ -62,11 +63,16 @@ export function openCollage(r, pageIndex, animated = false) {
   if (typeof pageIndex === 'number' && pageIndex >= 0 && pageIndex < sets.length) {
     targetIdx = pageIndex;
   } else {
-    let latestUnlocked = 0;
+    let latestUnlocked = -1;
     for (let i = 0; i < sets.length; i++) {
       if (sets[i].unlocked) latestUnlocked = i;
     }
-    targetIdx = latestUnlocked;
+    if (latestUnlocked >= 0) {
+      targetIdx = latestUnlocked;
+    } else {
+      const progId = r.getCurrentProgressLevelId();
+      targetIdx = Math.max(0, Math.min(sets.length - 1, Math.floor((progId - 1) / COLLAGE_MILESTONE_STEP)));
+    }
   }
   if (animated && r.overlay === 'collage') {
     r.collagePager.animateToPage(targetIdx);
@@ -81,6 +87,7 @@ export function openCollage(r, pageIndex, animated = false) {
 
 /**
  * Draw a single collage milestone page inside the clipped album frame.
+ * Supports both completed posters and live in-progress collection-wall previews.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReturnType<typeof getCollageSets>[number]} set
@@ -104,28 +111,51 @@ function drawCollagePageCells(r, ctx, set, pageX, fy, fw, fh, scrollY, pad, gap,
     const x = pageX + pad + (i % cols) * (cw + gap);
     const y = fy + topOffset + Math.floor(i / cols) * (ch + gap) - scrollY;
     if (y + ch < fy - 2 || y > fy + fh + 2) continue;
-    const isCleared = Boolean(clearedMap[lv.def.levelId]);
+    const rec = clearedMap[lv.def.levelId];
+    const isCleared = Boolean(rec);
+    const isGold = Boolean(rec && rec.perfect);
     ctx.save();
-    ctx.fillStyle = isCleared ? 'rgba(255, 251, 240, 0.24)' : 'rgba(60, 48, 32, 0.16)';
-    roundRectPath(ctx, x, y, cw, ch, 6);
-    ctx.fill();
     if (isCleared) {
+      ctx.fillStyle = isGold ? 'rgba(255, 249, 224, 0.34)' : 'rgba(255, 251, 240, 0.24)';
+      roundRectPath(ctx, x, y, cw, ch, 6);
+      ctx.fill();
+      if (isGold) {
+        ctx.strokeStyle = 'rgba(242, 186, 48, 0.72)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
       drawMiniArt(r, ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
       ctx.font = fontSpec(count <= 12 ? 10 : 8.5, 'bold');
       drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
     } else {
-      ctx.fillStyle = 'rgba(255, 249, 236, 0.72)';
-      ctx.font = fontSpec(11, '900');
+      // Cozy unlit picture frame slot waiting to be illuminated on the collection wall
+      ctx.fillStyle = 'rgba(54, 42, 26, 0.16)';
+      roundRectPath(ctx, x, y, cw, ch, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 244, 218, 0.28)';
+      ctx.lineWidth = 1;
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 3]);
+      roundRectPath(ctx, x + 3, y + 3, cw - 6, ch - 6, 4.5);
+      ctx.stroke();
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+      if (r.atlas.has('icon_lock_wood')) {
+        const lsz = Math.min(18, Math.round(cw * 0.28));
+        ctx.globalAlpha = 0.65;
+        r.atlas.drawSprite(ctx, 'icon_lock_wood', x + (cw - lsz) / 2, y + (ch - lsz) * 0.38, lsz, lsz);
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = 'rgba(255, 249, 236, 0.80)';
+      ctx.font = fontSpec(9.5, '900');
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`第${lv.def.levelId}关`, x + cw / 2, y + ch / 2);
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`第${lv.def.levelId}关`, x + cw / 2, y + ch - 6);
     }
     ctx.restore();
   }
 }
 
 /**
- * 09 Milestone Graduation Collage Poster Modal (every 20 paintings per docs/02 §7.2).
+ * 09 Milestone Graduation Collage Poster & Live Collection Wall Modal (every 20 paintings).
  * Supports continuous horizontal inertia album swiping between milestone sets and
  * vertical momentum scrolling when compact viewports overflow.
  * @param {CanvasRenderer} r
@@ -148,7 +178,7 @@ export function drawCollageOverlay(r, ctx, _skin) {
   drawModalBackdrop(
     r,
     ctx,
-    set ? set.title : '画作全家福',
+    set ? set.title : '全家福画册',
     set
       ? (set.unlocked
         ? `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set.goldCount}/${count} 完美金框`
@@ -193,9 +223,11 @@ export function drawCollageOverlay(r, ctx, _skin) {
     fy += tabH + 8;
   }
 
+  const canExport = Boolean(set && set.unlocked);
+  const lockHintH = !canExport && set ? 16 : 0;
   const btnY = my + mh - 54;
   const dotsH = sets.length > 1 ? 14 : 0;
-  const fh = Math.max(210, btnY - 10 - dotsH - fy);
+  const fh = Math.max(200, btnY - 8 - lockHintH - dotsH - fy);
   r.collageListRect = { x: fx, y: fy, w: fw, h: fh };
 
   ctx.save();
@@ -211,7 +243,7 @@ export function drawCollageOverlay(r, ctx, _skin) {
     const cw = (fw - pad * 2 - (cols - 1) * gap) / cols;
     const fitCh = (fh - pad * 2 - (rows - 1) * gap) / rows;
     // Keep square-ish painting proportions: scroll vertically on compact screens, center neatly on tall screens
-    const ch = Math.max(66, Math.min(90, fitCh));
+    const ch = Math.max(64, Math.min(90, fitCh));
     const totalContentH = pad * 2 + rows * ch + (rows - 1) * gap;
     const maxScrollY = Math.max(0, totalContentH - fh);
     r.collageScroll.setBounds(maxScrollY);
@@ -271,8 +303,19 @@ export function drawCollageOverlay(r, ctx, _skin) {
     ctx.restore();
   }
 
+  // Friendly progress nudge when viewing an incomplete milestone set
+  if (!canExport && set) {
+    const rem = Math.max(1, count - set.clearedCount);
+    ctx.save();
+    ctx.fillStyle = '#8d5b2d';
+    ctx.font = fontSpec(9.8, 'bold');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`再推倒 ${rem} 幅点亮整套即可保存海报`, r.logicalW / 2, btnY - 10);
+    ctx.restore();
+  }
+
   const halfW = (fw - 8) / 2;
-  const canExport = Boolean(set && set.unlocked);
   drawWoodBtn(r, ctx, fx, btnY, halfW, 38, '保存海报', 'save_collage', {
     variant: 'wood',
     disabled: !canExport,
@@ -286,7 +329,25 @@ export function drawCollageOverlay(r, ctx, _skin) {
 }
 
 /**
+ * Format collector date string `YYYY.MM.DD` using authoritative cloud date key when available.
+ * @param {CanvasRenderer} r
+ * @returns {string}
+ */
+function formatCollectorDate(r) {
+  const key = r.getTodayDateKey();
+  if (key && /^\d{4}-\d{2}-\d{2}$/.test(key)) {
+    return key.replace(/-/g, '.');
+  }
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}.${mm}.${dd}`;
+}
+
+/**
  * Generate an offscreen high-res Graduation Collage canvas for the active milestone set ready for saving to photo album.
+ * Includes player collector signature, completion date, and vermilion studio seal stamp.
  * @param {CanvasRenderer} r
  * @returns {CanvasLike}
  */
@@ -295,6 +356,7 @@ export function renderCollageExportCanvas(r) {
   const set = sets[Math.max(0, Math.min(sets.length - 1, r.collagePageIndex))] || sets[0];
   const items = set ? set.levels : r.engine.levels;
   const count = items.length;
+  const allGoldInSet = Boolean(set && set.goldCount >= count && count > 0);
 
   const W = 750;
   const H = 1000;
@@ -308,22 +370,22 @@ export function renderCollageExportCanvas(r) {
   ctx.font = fontSpec(34, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`《推出一幅画》${set ? set.title : '全家福'}`, W / 2, 134);
+  ctx.fillText(`《推出一幅画》${set ? set.title : '全家福'}`, W / 2, 132);
   drawRichText(
     r,
     ctx,
     `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set ? set.goldCount : r.engine.save.countGoldFrames()}/${count} 完美金框`,
     W / 2,
-    172,
+    168,
     20,
     '#8b6340',
     'center'
   );
 
   const fx = 66;
-  const fy = 204;
+  const fy = 196;
   const fw = W - 132;
-  const fh = 708;
+  const fh = 664;
   ctx.fillStyle = '#92ab78';
   roundRectPath(ctx, fx, fy, fw, fh, 20);
   ctx.fill();
@@ -348,5 +410,46 @@ export function renderCollageExportCanvas(r) {
     ctx.font = fontSpec(count <= 12 ? 18 : 15, 'bold');
     drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, '#fff9ec', '#3d4c2a', 2.8);
   }
+
+  // Ceremonial collector signature & vermilion studio seal stamp at bottom of poster
+  const footY = fy + fh + 38;
+  const rawNick = (r.engine.save.data.profile && r.engine.save.data.profile.nickname || '').trim();
+  const nick = rawNick ? rawNick.slice(0, 12) : '暖心画师';
+  const dateStr = formatCollectorDate(r);
+
+  ctx.save();
+  ctx.fillStyle = '#5a361d';
+  ctx.font = fontSpec(20, '900');
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`画师：${nick}`, fx + 4, footY - 10);
+
+  ctx.fillStyle = '#926944';
+  ctx.font = fontSpec(15, 'bold');
+  ctx.fillText(`${dateStr} · 推出一幅画`, fx + 4, footY + 14);
+
+  // Classic vermilion-red square collector seal stamp (rotated subtly -4 deg)
+  const sealSz = 56;
+  const sealCx = fx + fw - sealSz / 2 - 4;
+  const sealCy = footY + 2;
+  ctx.translate(sealCx, sealCy);
+  ctx.rotate(-0.07);
+  ctx.fillStyle = '#c83c28';
+  roundRectPath(ctx, -sealSz / 2, -sealSz / 2, sealSz, sealSz, 9);
+  ctx.fill();
+  ctx.strokeStyle = '#faf0dc';
+  ctx.lineWidth = 2.5;
+  roundRectPath(ctx, -sealSz / 2 + 4.5, -sealSz / 2 + 4.5, sealSz - 9, sealSz - 9, 5.5);
+  ctx.stroke();
+  ctx.fillStyle = '#faf0dc';
+  ctx.font = fontSpec(18, '900');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const sealTop = allGoldInSet ? '完美' : '推出';
+  const sealBot = allGoldInSet ? '金框' : '画室';
+  ctx.fillText(sealTop, 0, -10.5);
+  ctx.fillText(sealBot, 0, 11.5);
+  ctx.restore();
+
   return c;
 }

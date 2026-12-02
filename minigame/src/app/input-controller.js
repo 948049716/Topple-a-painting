@@ -18,6 +18,7 @@ import { SWIPE_THRESHOLD_PX } from '../core/constants.js';
  *   totalLevels: number;
  *   getNowMs: () => number;
  *   dispatchAction: (id: string, payload?: any) => void;
+ *   speedUpCascade?: () => void;
  * }} InputControllerContext
  */
 
@@ -28,11 +29,13 @@ import { SWIPE_THRESHOLD_PX } from '../core/constants.js';
  * @returns {{ syncNativeButtons: () => void }}
  */
 export function bindInputController(ctx) {
-  const { platform, engine, sound, renderer, cloudSync, totalLevels, getNowMs, dispatchAction } = ctx;
+  const { platform, engine, sound, renderer, cloudSync, totalLevels, getNowMs, dispatchAction, speedUpCascade } = ctx;
 
   // Gesture state machine (docs/04 §3.2)
   /** @type {{ cellIndex: number; x0: number; y0: number; dir: Dir | null } | null} */
   let boardDrag = null;
+  /** @type {{ id: string; payload?: any; x: number; y: number; w: number; h: number; inside: boolean } | null} */
+  let activeBtnPress = null;
   /** @type {{ lastY: number; isFriends: boolean } | null} */
   let rankDrag = null;
   /** @type {{ startY: number; lastY: number; moved: boolean; wasFlinging: boolean; hit: { id: string; payload?: any } | null } | null} */
@@ -46,9 +49,10 @@ export function bindInputController(ctx) {
   /**
    * @param {{ x: number; y: number }} pt
    * @param {{ x: number; y: number; w: number; h: number }} rect
+   * @param {number} [pad=0]
    */
-  const inRect = (pt, rect) =>
-    pt.x >= rect.x && pt.x <= rect.x + rect.w && pt.y >= rect.y && pt.y <= rect.y + rect.h;
+  const inRect = (pt, rect, pad = 0) =>
+    pt.x >= rect.x - pad && pt.x <= rect.x + rect.w + pad && pt.y >= rect.y - pad && pt.y <= rect.y + rect.h + pad;
 
   platform.onPointerDown(p => {
     sound.ensureReady();
@@ -61,22 +65,52 @@ export function bindInputController(ctx) {
       if (inRect(pt, renderer.galleryListRect) && (!hit || hit.id === 'select_level' || hit.id === 'locked_level')) {
         const wasFlinging = renderer.galleryScroll.beginDrag(now);
         galleryDrag = { startY: pt.y, lastY: pt.y, moved: false, wasFlinging, hit };
+        renderer.pressedHit = (!wasFlinging && hit) ? { id: hit.id, payload: hit.payload } : null;
         return;
       }
     }
 
-    // Inside the skins list viewport: defer card action button until pointerUp so vertical drags work smoothly
+    // Inside the skins list viewport: defer card action button / audition tap until pointerUp so vertical drags work smoothly
     if (renderer.overlay === 'skins' && inRect(pt, renderer.skinsListRect)) {
-      if (!hit || hit.id === 'equip_skin' || hit.id === 'claim_free_skin' || hit.id === 'checkin_skin' || hit.id === 'goto_skin_level') {
+      if (
+        !hit ||
+        hit.id === 'equip_skin' ||
+        hit.id === 'claim_free_skin' ||
+        hit.id === 'checkin_skin' ||
+        hit.id === 'goto_skin_level' ||
+        hit.id === 'preview_skin_sound' ||
+        hit.id === 'trial_skin'
+      ) {
         const wasFlinging = renderer.skinsScroll.beginDrag(now);
         skinsDrag = { startY: pt.y, lastY: pt.y, moved: false, wasFlinging, hit };
+        renderer.pressedHit = (!wasFlinging && hit) ? { id: hit.id, payload: hit.payload } : null;
         return;
       }
     }
 
     if (hit) {
-      dispatchAction(hit.id, hit.payload);
+      if (renderer.legendTipOpen && hit.id !== 'toggle_legend_tip') {
+        renderer.legendTipOpen = false;
+      }
+      if (hit.id === 'skip_splash') {
+        dispatchAction(hit.id, hit.payload);
+        return;
+      }
+      activeBtnPress = {
+        id: hit.id,
+        payload: hit.payload,
+        x: hit.x,
+        y: hit.y,
+        w: hit.w,
+        h: hit.h,
+        inside: true
+      };
+      renderer.pressedHit = { id: hit.id, payload: hit.payload };
       return;
+    }
+
+    if (renderer.legendTipOpen) {
+      renderer.legendTipOpen = false;
     }
 
     if (renderer.overlay === 'collage') {
@@ -101,11 +135,17 @@ export function bindInputController(ctx) {
     if (renderer.overlay !== 'none' || renderer.screen !== 'play') return;
 
     const snap = engine.getSnapshot();
-    if (snap.busy || snap.ended !== 'playing') return;
+    if (snap.busy) {
+      const bf = { x: renderer.board.frameX, y: renderer.board.frameY, w: renderer.board.frameW, h: renderer.board.frameH };
+      if (inRect(pt, bf) && speedUpCascade) {
+        speedUpCascade();
+      }
+      return;
+    }
+    if (snap.ended !== 'playing') return;
 
-    const cellIndex = renderer.hitTestCell(pt.x, pt.y);
+    const cellIndex = renderer.hitTestStandingCell(pt.x, pt.y);
     if (cellIndex < 0) return;
-    if (!snap.level.present[cellIndex] || snap.fallen[cellIndex]) return;
 
     boardDrag = { cellIndex, x0: pt.x, y0: pt.y, dir: null };
     renderer.dragVisual = { cellIndex, dir: null };
@@ -114,11 +154,18 @@ export function bindInputController(ctx) {
   platform.onPointerMove(p => {
     const now = Date.now();
     const pt = renderer.screenToLogical(p.x, p.y);
+    if (activeBtnPress) {
+      const inside = inRect(pt, activeBtnPress, 10);
+      activeBtnPress.inside = inside;
+      renderer.pressedHit = inside ? { id: activeBtnPress.id, payload: activeBtnPress.payload } : null;
+      return;
+    }
     if (galleryDrag) {
       const dy = galleryDrag.lastY - pt.y;
       galleryDrag.lastY = pt.y;
       if (!galleryDrag.moved && Math.abs(pt.y - galleryDrag.startY) >= 6) {
         galleryDrag.moved = true;
+        renderer.pressedHit = null;
         renderer.galleryNeedsAutoScroll = false;
         renderer.galleryScroll.moveDrag(galleryDrag.startY - pt.y, now);
         renderer.galleryScrollY = renderer.galleryScroll.offset;
@@ -136,6 +183,7 @@ export function bindInputController(ctx) {
       skinsDrag.lastY = pt.y;
       if (!skinsDrag.moved && Math.abs(pt.y - skinsDrag.startY) >= 6) {
         skinsDrag.moved = true;
+        renderer.pressedHit = null;
         renderer.skinsScroll.moveDrag(skinsDrag.startY - pt.y, now);
         return;
       }
@@ -199,9 +247,10 @@ export function bindInputController(ctx) {
     }
 
     const tp = engine.currentLevel().types[boardDrag.cellIndex];
+    const isTurn = tp === '^' || tp === '>' || tp === 'v' || tp === '<';
     /** @type {Dir} */
-    const dir = (tp && tp !== '.' && tp !== '+')
-      ? tp
+    const dir = isTurn
+      ? /** @type {Dir} */ (tp)
       : (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '>' : '<') : (dy > 0 ? 'v' : '^'));
     boardDrag.dir = dir;
     renderer.dragVisual = { cellIndex: boardDrag.cellIndex, dir };
@@ -209,9 +258,19 @@ export function bindInputController(ctx) {
 
   platform.onPointerUp(() => {
     const now = Date.now();
+    if (activeBtnPress) {
+      const btn = activeBtnPress;
+      activeBtnPress = null;
+      renderer.pressedHit = null;
+      if (btn.inside) {
+        dispatchAction(btn.id, btn.payload);
+      }
+      return;
+    }
     if (galleryDrag) {
       const gd = galleryDrag;
       galleryDrag = null;
+      renderer.pressedHit = null;
       if (gd.moved) {
         renderer.galleryScroll.endDrag(now);
       } else {
@@ -225,6 +284,7 @@ export function bindInputController(ctx) {
     if (skinsDrag) {
       const sd = skinsDrag;
       skinsDrag = null;
+      renderer.pressedHit = null;
       if (sd.moved) {
         renderer.skinsScroll.endDrag(now);
       } else {
@@ -312,6 +372,8 @@ export function bindInputController(ctx) {
     sound.onLifecycle(state);
     if (state === 'hide') {
       const now = Date.now();
+      activeBtnPress = null;
+      renderer.pressedHit = null;
       if (galleryDrag) { galleryDrag = null; renderer.galleryScroll.endDrag(now); }
       if (skinsDrag) { skinsDrag = null; renderer.skinsScroll.endDrag(now); }
       if (collageDrag) {

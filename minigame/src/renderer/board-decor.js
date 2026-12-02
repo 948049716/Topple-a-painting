@@ -407,7 +407,7 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
   roundRectPath(ctx, x + 2 * k, y + 9 * k, w, h, 34 * k);
   ctx.fill();
 
-  const style = innerBgOverride ? 'warm_wood' : skin.id;
+  const style = skin.id;
   if (style === 'sakura_cat') {
     const pad = 24 * k;
     ctx.fillStyle = '#995e25';
@@ -435,10 +435,14 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
     roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 20 * k);
     ctx.fill();
 
-    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-    bg.addColorStop(0, skin.feltBg || '#ba8f96');
-    bg.addColorStop(1, skin.feltBgBot || '#a37881');
-    ctx.fillStyle = bg;
+    if (innerBgOverride) {
+      ctx.fillStyle = innerBgOverride;
+    } else {
+      const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+      bg.addColorStop(0, skin.feltBg || '#ba8f96');
+      bg.addColorStop(1, skin.feltBgBot || '#a37881');
+      ctx.fillStyle = bg;
+    }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16 * k);
     ctx.fill();
     ctx.strokeStyle = 'rgba(72, 34, 46, 0.32)';
@@ -482,10 +486,14 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
     ctx.lineWidth = Math.max(0.7, 2 * k);
     ctx.stroke();
 
-    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-    bg.addColorStop(0, skin.feltBg || '#7080b0');
-    bg.addColorStop(1, skin.feltBgBot || '#5b6a99');
-    ctx.fillStyle = bg;
+    if (innerBgOverride) {
+      ctx.fillStyle = innerBgOverride;
+    } else {
+      const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+      bg.addColorStop(0, skin.feltBg || '#7080b0');
+      bg.addColorStop(1, skin.feltBgBot || '#5b6a99');
+      ctx.fillStyle = bg;
+    }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 15 * k);
     ctx.fill();
     ctx.strokeStyle = 'rgba(18, 26, 62, 0.36)';
@@ -522,10 +530,14 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
     roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 18 * k);
     ctx.fill();
 
-    const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-    bg.addColorStop(0, skin.feltBg || '#89b3a7');
-    bg.addColorStop(1, skin.feltBgBot || '#749e92');
-    ctx.fillStyle = bg;
+    if (innerBgOverride) {
+      ctx.fillStyle = innerBgOverride;
+    } else {
+      const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
+      bg.addColorStop(0, skin.feltBg || '#89b3a7');
+      bg.addColorStop(1, skin.feltBgBot || '#749e92');
+      ctx.fillStyle = bg;
+    }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 14 * k);
     ctx.fill();
     ctx.strokeStyle = 'rgba(26, 58, 50, 0.30)';
@@ -591,6 +603,131 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
     ctx.stroke();
   }
 
+  ctx.restore();
+}
+
+/**
+ * Zero-asset procedural ambient atmosphere veil & drifting seasonal motes tailored to all 4 skins.
+ * Strictly zero `createRadialGradient`, zero `shadowBlur`, and zero per-frame allocations.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} w
+ * @param {number} h
+ * @param {number} nowMs
+ * @param {number} [intensity=1]
+ */
+export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
+  if (w <= 0 || h <= 0 || intensity <= 0.01) return;
+  const tSec = nowMs * 0.001;
+
+  ctx.save();
+  // 1) Subtle atmospheric tint veil harmonizing the shared night-village backdrop with active skin
+  const veil = ctx.createLinearGradient(0, 0, 0, h);
+  if (skin.id === 'sakura_cat') {
+    veil.addColorStop(0.0, `rgba(255, 178, 204, ${(0.16 * intensity).toFixed(3)})`);
+    veil.addColorStop(0.55, `rgba(196, 114, 152, ${(0.10 * intensity).toFixed(3)})`);
+    veil.addColorStop(1.0, `rgba(74, 34, 66, ${(0.14 * intensity).toFixed(3)})`);
+  } else if (skin.id === 'starlight_whale') {
+    veil.addColorStop(0.0, `rgba(22, 48, 124, ${(0.22 * intensity).toFixed(3)})`);
+    veil.addColorStop(0.5, `rgba(42, 86, 168, ${(0.12 * intensity).toFixed(3)})`);
+    veil.addColorStop(1.0, `rgba(12, 22, 58, ${(0.20 * intensity).toFixed(3)})`);
+  } else if (skin.id === 'bamboo_panda') {
+    veil.addColorStop(0.0, `rgba(78, 164, 122, ${(0.16 * intensity).toFixed(3)})`);
+    veil.addColorStop(0.55, `rgba(44, 118, 94, ${(0.10 * intensity).toFixed(3)})`);
+    veil.addColorStop(1.0, `rgba(20, 56, 48, ${(0.16 * intensity).toFixed(3)})`);
+  } else {
+    veil.addColorStop(0.0, `rgba(255, 204, 134, ${(0.08 * intensity).toFixed(3)})`);
+    veil.addColorStop(0.55, `rgba(232, 164, 92, ${(0.04 * intensity).toFixed(3)})`);
+    veil.addColorStop(1.0, `rgba(28, 20, 42, ${(0.06 * intensity).toFixed(3)})`);
+  }
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2) Lightweight drifting ambient motes (14 deterministic golden-ratio seeds)
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const seedX = ((i * 0.6180339) % 1);
+    const seedY = ((i * 0.381966 + 0.17) % 1);
+    const speed = 0.018 + (i % 4) * 0.006;
+
+    if (skin.id === 'sakura_cat') {
+      // Drifting gently tumbling sakura petals
+      const py = ((seedY + tSec * speed) % 1.08 - 0.04) * h;
+      const px = ((seedX + tSec * 0.014 + Math.sin(tSec * 0.9 + i * 1.3) * 0.04) % 1.08 + 1.08) % 1.08 * w - w * 0.04;
+      const sz = 3.2 + (i % 3) * 1.1;
+      const alpha = (0.36 + 0.24 * Math.sin(tSec * 1.6 + i)) * intensity;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.translate(px, py);
+      ctx.rotate(tSec * (0.65 + (i % 3) * 0.25) + i);
+      ctx.scale(sz * 1.15, sz * 0.58);
+      ctx.fillStyle = i % 2 === 0 ? '#ffd0e0' : '#ffb2ca';
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (skin.id === 'starlight_whale') {
+      // Soft twinkling starlight sparkles floating across upper & side sky
+      const px = seedX * w;
+      const py = seedY * h;
+      const twinkle = 0.5 + 0.5 * Math.sin(tSec * (1.8 + (i % 4) * 0.55) + i * 2.1);
+      const alpha = (0.14 + 0.52 * twinkle) * intensity;
+      const arm = (2.8 + (i % 3) * 1.3) * (0.75 + 0.35 * twinkle);
+      const waist = arm * 0.28;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.translate(px, py);
+      ctx.fillStyle = i % 3 === 0 ? '#9ce6ff' : (i % 3 === 1 ? '#fff4c4' : '#d8e8ff');
+      ctx.beginPath();
+      ctx.moveTo(0, -arm);
+      ctx.lineTo(waist, -waist);
+      ctx.lineTo(arm, 0);
+      ctx.lineTo(waist, waist);
+      ctx.lineTo(0, arm);
+      ctx.lineTo(-waist, waist);
+      ctx.lineTo(-arm, 0);
+      ctx.lineTo(-waist, -waist);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (skin.id === 'bamboo_panda') {
+      // Swaying courtyard bamboo leaves & pale jade fireflies
+      const py = ((seedY + tSec * speed * 0.85) % 1.08 - 0.04) * h;
+      const px = ((seedX + Math.sin(tSec * 1.1 + i * 1.7) * 0.05) % 1.06 + 1.06) % 1.06 * w - w * 0.03;
+      const alpha = (0.28 + 0.26 * Math.sin(tSec * 1.4 + i * 1.5)) * intensity;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.translate(px, py);
+      if (i % 3 === 0) {
+        ctx.fillStyle = '#e8ffba';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const len = 4.0 + (i % 3) * 1.2;
+        ctx.rotate(Math.sin(tSec * 1.2 + i) * 0.65 - 0.35);
+        ctx.scale(len, len * 0.36);
+        ctx.fillStyle = i % 2 === 0 ? '#a8e27d' : '#7ec868';
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      // Warm sunlit atelier golden dust motes drifting gently upward
+      const py = ((seedY - tSec * speed * 0.65) % 1 + 1) % 1 * h;
+      const px = ((seedX + Math.sin(tSec * 0.75 + i * 1.9) * 0.03) % 1 + 1) % 1 * w;
+      const pulse = 0.5 + 0.5 * Math.sin(tSec * 1.5 + i * 2.3);
+      const rad = 1.6 + (i % 3) * 0.7;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (0.14 + 0.26 * pulse) * intensity);
+      ctx.fillStyle = i % 2 === 0 ? '#ffe59c' : '#ffd27a';
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 

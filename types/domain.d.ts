@@ -1,6 +1,6 @@
 export type Dir = '^' | '>' | 'v' | '<';
 
-export type DominoCellType = '.' | '^' | '>' | 'v' | '<' | '+' | null;
+export type DominoCellType = '.' | '^' | '>' | 'v' | '<' | '+' | '2' | '=' | null;
 
 export type LevelTier = '易' | '中' | '难' | '爽';
 
@@ -13,7 +13,6 @@ export interface LevelDef {
   emoji: string;
   limit: number;
   art: string[];
-  hdArt?: string[];
   types: string[];
   sol: [number, number, Dir][];
 }
@@ -25,31 +24,9 @@ export interface CompiledLevel {
   present: Uint8Array;
   types: DominoCellType[];
   colors: (string | null)[];
-  hdScale: 1 | 2;
-  hdW: number;
-  hdH: number;
-  hdColors: (string | null)[];
   total: number;
-}
-
-export interface LevelArtFrame {
-  gridW: number;
-  gridH: number;
-  w: number;
-  h: number;
-  scale: number;
-  pal: string;
-  rle: string;
-}
-
-export interface LevelArtManifest {
-  schemaVersion: number;
-  renderMode: 'vector-rle';
-  subScale: number;
-  meta: {
-    count: number;
-  };
-  levels: Record<string, LevelArtFrame>;
+  hasHeavy: boolean;
+  hasBridge: boolean;
 }
 
 export interface CascadeEvent {
@@ -58,6 +35,7 @@ export interface CascadeEvent {
   x: number;
   fallDir: Dir;
   layer: number;
+  kind?: 'fall' | 'crack' | 'bridge';
 }
 
 export interface SimulateResult {
@@ -77,6 +55,14 @@ export interface LevelProgressRecord {
   bestPushes: number;
 }
 
+export interface DailyChallengeRecord {
+  levelId: number;
+  bestPushes: number;
+  bestChain: number;
+  perfect: boolean;
+  completedAt: number;
+}
+
 /** `level_clear`: unlocked permanently once level `unlockTarget` is cleared (e.g. 翠竹熊猫院 = Lv.30). */
 export type SkinUnlockType = 'default' | 'free_gift' | 'checkin' | 'level_clear';
 
@@ -91,6 +77,7 @@ export interface PlayerSaveV1 {
   highestUnlockedLevel: number;
   currentLevelId: number;
   clearedLevels: Record<number, LevelProgressRecord>;
+  dailyRecords: Record<string, DailyChallengeRecord>;
   globalBestChain: number;
   unlockedSkins: string[];
   equippedSkinId: string;
@@ -156,10 +143,11 @@ export interface EngineSnapshot {
   remainingStanding: number;
   showFtueHand: boolean;
   activeHint: { y: number; x: number; dir: Dir } | null;
+  dailyDateKey: string | null;
 }
 
 export type GameDomainEvent =
-  | { type: 'LEVEL_LOADED'; levelId: number }
+  | { type: 'LEVEL_LOADED'; levelId: number; dailyDateKey?: string | null }
   | { type: 'CASCADE_STARTED'; pushIndex: number; events: CascadeEvent[]; maxLayer: number }
   | { type: 'CASCADE_FINISHED'; chainSize: number; remainingStanding: number }
   | { type: 'TAP_NEED_SWIPE'; cellIndex: number }
@@ -169,7 +157,7 @@ export type GameDomainEvent =
   | { type: 'HINT_EMPTY'; canWatchAd: boolean }
   | { type: 'EXTRA_PUSH_GRANTED'; newLimit: number }
   | { type: 'EXTRA_HINTS_GRANTED'; hintsLeft: number }
-  | { type: 'LEVEL_WON'; levelId: number; pushesUsed: number; bestChain: number; isPerfect: boolean; newlyUnlockedSkins: string[]; isAllCleared: boolean }
+  | { type: 'LEVEL_WON'; levelId: number; pushesUsed: number; bestChain: number; isPerfect: boolean; newlyUnlockedSkins: string[]; isAllCleared: boolean; dailyDateKey?: string | null; dailyStreak?: number }
   | { type: 'LEVEL_FAILED'; remainingStanding: number; canWatchAd: boolean }
   | { type: 'SKIN_CHANGED'; skinId: string }
   | { type: 'SKIN_UNLOCKED'; skinId: string; method: SkinUnlockType | 'redeem' }
@@ -198,6 +186,7 @@ export interface CloudUserRecord {
   highestUnlockedLevel?: number;
   currentLevelId?: number;
   clearedLevels?: Record<number, LevelProgressRecord>;
+  dailyRecords?: Record<string, DailyChallengeRecord>;
   globalBestChain?: number;
   unlockedSkins?: string[];
   equippedSkinId?: string;

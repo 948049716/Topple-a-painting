@@ -90,43 +90,6 @@ export function drawPixelTile(_r, ctx, x, y, cs, code, fusionT = 0, gap = 0) {
  * @param {number} [fusionT=0]
  */
 export function drawCellTile(r, ctx, level, cellIndex, x, y, cs, fusionT = 0) {
-  if (r.hasSpriteArt(level) && r.levelArt) {
-    const gx = cellIndex % level.W;
-    const gy = Math.floor(cellIndex / level.W);
-    const expand = r.board.gap * fusionT;
-    const bx = x - expand * 0.5;
-    const by = y - expand * 0.5;
-    const bw = cs + expand;
-    const bh = cs + expand;
-    r.levelArt.drawCell(ctx, level, gx, gy, bx, by, bw, bh, fusionT);
-    return;
-  }
-
-  if (level.hdScale === 2 && r.hdArtEnabled) {
-    // Compatibility path if a legacy 2x2 test fixture is passed directly
-    const gx = cellIndex % level.W;
-    const gy = Math.floor(cellIndex / level.W);
-    const expand = r.board.gap * fusionT;
-    const bx = x - expand * 0.5;
-    const by = y - expand * 0.5;
-    const bw = cs + expand;
-    const bh = cs + expand;
-    const halfW = bw * 0.5;
-    const halfH = bh * 0.5;
-    const baseX = gx * 2;
-    const baseY = gy * 2;
-    const hdW = level.hdW;
-    for (let dy = 0; dy < 2; dy++) {
-      for (let dx = 0; dx < 2; dx++) {
-        const ch = level.hdColors[(baseY + dy) * hdW + (baseX + dx)];
-        if (!ch) continue;
-        ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
-        ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.45, halfH + 0.45);
-      }
-    }
-    return;
-  }
-
   drawPixelTile(r, ctx, x, y, cs, level.colors[cellIndex], fusionT, r.board.gap);
 }
 
@@ -156,7 +119,7 @@ export function rebuildSettledCache(r) {
   r.settledCtx.scale(dpr, dpr);
   r.settledCtx.clearRect(0, 0, gridW, gridH);
   for (let i = 0; i < W * H; i++) {
-    if (present[i] && r.visualDown[i]) {
+    if (present[i] && r.visualDown[i] === 1) {
       const x = (i % W) * (cellSize + gap);
       const y = Math.floor(i / W) * (cellSize + gap);
       drawCellTile(r, r.settledCtx, level, i, x, y, cellSize, 0);
@@ -184,7 +147,7 @@ export function stampSettledTile(r, cellIndex) {
 }
 
 /**
- * Pre-bake seamless fused HD pixel painting with storybook dark-brown contour and soft drop shadow (Scheme B).
+ * Pre-bake seamless fused 1x1 pixel painting with storybook dark-brown contour and soft drop shadow.
  * @param {CanvasRenderer} r
  * @param {CompiledLevel} level
  * @returns {number} logical padding around seamless grid box
@@ -193,10 +156,8 @@ export function ensureFusedCache(r, level) {
   const pad = 12;
   const { cellSize, gap } = r.board;
   const step = cellSize + gap;
-  const subSize = step / Math.max(1, level.hdScale || 1);
   const dpr = r.vp.dpr * r.scale;
-  const isSprite4 = r.hasSpriteArt(level);
-  const key = `${level.def.levelId}_${isSprite4 ? 's4' : 'p' + level.hdScale}_${level.hdW}x${level.hdH}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
+  const key = `${level.def.levelId}_${level.W}x${level.H}_${cellSize}_${gap}_${dpr.toFixed(3)}`;
   if (r.fusedCache && r.fusedCacheKey === key) return pad;
   r.fusedCacheKey = key;
 
@@ -213,12 +174,6 @@ export function ensureFusedCache(r, level) {
   fctx.scale(dpr, dpr);
   fctx.clearRect(0, 0, totalW, totalH);
 
-  if (isSprite4 && r.levelArt) {
-    r.levelArt.drawFull(fctx, level, pad, pad, level.W * step, level.H * step);
-    fctx.restore();
-    return pad;
-  }
-
   fctx.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in fctx) {
     try {
@@ -232,21 +187,21 @@ export function ensureFusedCache(r, level) {
   const px = [];
   /** @type {number[]} */
   const py = [];
-  for (let i = 0; i <= level.hdW; i++) px[i] = Math.round(pad + i * subSize);
-  for (let j = 0; j <= level.hdH; j++) py[j] = Math.round(pad + j * subSize);
+  for (let i = 0; i <= level.W; i++) px[i] = Math.round(pad + i * step);
+  for (let j = 0; j <= level.H; j++) py[j] = Math.round(pad + j * step);
 
-  const outPx = Math.max(1.5, Math.min(4, Math.round(subSize * 0.16)));
+  const outPx = Math.max(1.5, Math.min(4, Math.round(step * 0.16)));
 
   fctx.fillStyle = 'rgba(34, 20, 10, 0.24)';
-  for (let hy = 0; hy < level.hdH; hy++) {
-    for (let hx = 0; hx < level.hdW; hx++) {
-      if (!level.hdColors[hy * level.hdW + hx]) continue;
+  for (let gy = 0; gy < level.H; gy++) {
+    for (let gx = 0; gx < level.W; gx++) {
+      if (!level.colors[gy * level.W + gx]) continue;
       roundRectPath(
         fctx,
-        px[hx] - outPx + 1,
-        py[hy] - outPx + 4,
-        (px[hx + 1] - px[hx]) + outPx * 2,
-        (py[hy + 1] - py[hy]) + outPx * 2,
+        px[gx] - outPx + 1,
+        py[gy] - outPx + 4,
+        (px[gx + 1] - px[gx]) + outPx * 2,
+        (py[gy + 1] - py[gy]) + outPx * 2,
         outPx + 1
       );
       fctx.fill();
@@ -254,52 +209,52 @@ export function ensureFusedCache(r, level) {
   }
 
   fctx.fillStyle = '#3b2216';
-  for (let hy = 0; hy < level.hdH; hy++) {
-    for (let hx = 0; hx < level.hdW; hx++) {
-      if (!level.hdColors[hy * level.hdW + hx]) continue;
+  for (let gy = 0; gy < level.H; gy++) {
+    for (let gx = 0; gx < level.W; gx++) {
+      if (!level.colors[gy * level.W + gx]) continue;
       roundRectPath(
         fctx,
-        px[hx] - outPx,
-        py[hy] - outPx,
-        (px[hx + 1] - px[hx]) + outPx * 2,
-        (py[hy + 1] - py[hy]) + outPx * 2,
+        px[gx] - outPx,
+        py[gy] - outPx,
+        (px[gx + 1] - px[gx]) + outPx * 2,
+        (py[gy + 1] - py[gy]) + outPx * 2,
         Math.max(2, outPx)
       );
       fctx.fill();
     }
   }
 
-  for (let hy = 0; hy < level.hdH; hy++) {
-    for (let hx = 0; hx < level.hdW; hx++) {
-      const ch = level.hdColors[hy * level.hdW + hx];
+  for (let gy = 0; gy < level.H; gy++) {
+    for (let gx = 0; gx < level.W; gx++) {
+      const ch = level.colors[gy * level.W + gx];
       if (!ch) continue;
-      const rightFilled = hx + 1 < level.hdW && Boolean(level.hdColors[hy * level.hdW + (hx + 1)]);
-      const botFilled = hy + 1 < level.hdH && Boolean(level.hdColors[(hy + 1) * level.hdW + hx]);
+      const rightFilled = gx + 1 < level.W && Boolean(level.colors[gy * level.W + (gx + 1)]);
+      const botFilled = gy + 1 < level.H && Boolean(level.colors[(gy + 1) * level.W + gx]);
       fctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
       fctx.fillRect(
-        px[hx],
-        py[hy],
-        (px[hx + 1] - px[hx]) + (rightFilled ? 0.65 : 0),
-        (py[hy + 1] - py[hy]) + (botFilled ? 0.65 : 0)
+        px[gx],
+        py[gy],
+        (px[gx + 1] - px[gx]) + (rightFilled ? 0.65 : 0),
+        (py[gy + 1] - py[gy]) + (botFilled ? 0.65 : 0)
       );
     }
   }
 
-  for (let hy = 0; hy < level.hdH; hy++) {
-    for (let hx = 0; hx < level.hdW; hx++) {
-      if (!level.hdColors[hy * level.hdW + hx]) continue;
-      const w = px[hx + 1] - px[hx];
-      const h = py[hy + 1] - py[hy];
-      const topEmpty = hy === 0 || !level.hdColors[(hy - 1) * level.hdW + hx];
-      const botEmpty = hy === level.hdH - 1 || !level.hdColors[(hy + 1) * level.hdW + hx];
+  for (let gy = 0; gy < level.H; gy++) {
+    for (let gx = 0; gx < level.W; gx++) {
+      if (!level.colors[gy * level.W + gx]) continue;
+      const w = px[gx + 1] - px[gx];
+      const h = py[gy + 1] - py[gy];
+      const topEmpty = gy === 0 || !level.colors[(gy - 1) * level.W + gx];
+      const botEmpty = gy === level.H - 1 || !level.colors[(gy + 1) * level.W + gx];
       if (topEmpty) {
         fctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-        fctx.fillRect(px[hx], py[hy], w, Math.max(1.5, Math.min(2.5, h * 0.16)));
+        fctx.fillRect(px[gx], py[gy], w, Math.max(1.5, Math.min(2.5, h * 0.16)));
       }
       if (botEmpty) {
         fctx.fillStyle = 'rgba(38, 12, 16, 0.16)';
         const bh = Math.max(1.5, Math.min(2.5, h * 0.16));
-        fctx.fillRect(px[hx], py[hy + 1] - bh, w, bh);
+        fctx.fillRect(px[gx], py[gy + 1] - bh, w, bh);
       }
     }
   }
@@ -376,15 +331,50 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
     return true;
   });
 
+  const introElapsed = r.boardIntroStartMs >= 0 ? (nowMs - r.boardIntroStartMs) : -1;
+  const introActive = introElapsed >= 0 && introElapsed < 340 && snap.used === 0 && !snap.busy && !r.dragVisual;
+  if (r.boardIntroStartMs >= 0 && (!introActive || snap.used > 0 || snap.busy || r.dragVisual)) {
+    r.boardIntroStartMs = -9999;
+  }
+  const maxDiag = Math.max(1, (W - 1) + (H - 1));
+
   for (let i = 0; i < W * H; i++) {
-    if (!present[i] || r.visualDown[i]) continue;
-    const x = gridX + (i % W) * step;
-    const y = gridY + Math.floor(i / W) * step;
+    if (!present[i] || r.visualDown[i] === 1) continue;
+    const tp = types[i];
+    // Once victory wave/fusion takes over, melt Bridge tiles seamlessly into the revealed artwork
+    if (tp === '=' && snap.ended === 'won' && (r.winWaveStartMs > 0 || r.winFusionComplete)) {
+      continue;
+    }
+    const gx = i % W;
+    const gy = Math.floor(i / W);
+    const x = gridX + gx * step;
+    const y = gridY + gy * step;
 
     let sx = 1;
     let sy = 1;
     let ox = 0;
     let oy = 0;
+    let alpha = 1;
+
+    if (introActive) {
+      const delay = ((gx + gy) / maxDiag) * 145;
+      const local = introElapsed - delay;
+      if (local <= 0) {
+        sx = 0.55;
+        sy = 0.55;
+        oy += 4;
+        alpha = 0.25;
+      } else if (local < 170) {
+        const t = local / 170;
+        const u = t - 1;
+        const back = 1 + 2.3 * u * u * u + 1.3 * u * u;
+        const sc = 0.55 + 0.45 * back;
+        sx = sc;
+        sy = sc;
+        oy += (1 - t) * 3.5;
+        alpha = Math.min(1, 0.25 + t * 0.95);
+      }
+    }
 
     if (undoScale.has(i)) {
       const sc = undoScale.get(i) || 1;
@@ -415,7 +405,25 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
       ctx.restore();
     }
 
-    r.dominoCache.draw(ctx, types[i], x, y, sx, sy, ox, oy, 1);
+    const drawTp = (tp === '2' && r.visualDown[i] === 2) ? '2c' : tp;
+    r.dominoCache.draw(ctx, drawTp, x, y, sx, sy, ox, oy, alpha);
+
+    // Bright sunlit shimmer ring when a domino wave crosses a Bridge ('=')
+    if (tp === '=' && r.bridgeFlashes.has(i)) {
+      const startMs = r.bridgeFlashes.get(i) || 0;
+      const flashEl = nowMs - startMs;
+      if (flashEl >= 0 && flashEl < 300) {
+        const p = 1 - flashEl / 300;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 240, 148, ${(0.85 * p).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        roundRectPath(ctx, x - 1.5, y - 1.5, cellSize + 3, cellSize + 3, Math.max(4, cellSize * 0.22));
+        ctx.stroke();
+        ctx.restore();
+      } else if (flashEl >= 300) {
+        r.bridgeFlashes.delete(i);
+      }
+    }
   }
 }
 
@@ -458,7 +466,7 @@ export function drawFallingAnims(r, ctx, nowMs) {
       const domSy = dy ? Math.max(0.15, 1 - dt * 0.78) : 1;
       r.dominoCache.draw(
         ctx,
-        a.tp,
+        a.tp === '2' ? '2c' : a.tp,
         x,
         y,
         domSx,
@@ -487,7 +495,7 @@ export function drawFallingAnims(r, ctx, nowMs) {
  */
 export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
   const level = snap.level;
-  const { W, H, present, colors } = level;
+  const { W, H, present, types, colors } = level;
   const { gridX, gridY, cellSize, gap, frameX, frameY, frameW, frameH } = r.board;
   const step = cellSize + gap;
   const el = nowMs - r.winWaveStartMs;
@@ -528,7 +536,7 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
     const cellFadeOut = Math.max(0, Math.min(1, 1 - (el - (cellsDoneMs - 80)) / 180));
     if (cellFadeOut > 0.01) {
       for (let i = 0; i < W * H; i++) {
-        if (!present[i] || !r.visualDown[i]) continue;
+        if (!present[i] || (types[i] !== '=' && r.visualDown[i] !== 1)) continue;
         const gx = i % W;
         const gy = Math.floor(i / W);
         const delay = (gx + gy) * waveStepMs;
@@ -553,25 +561,8 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
             const expand = gap * fusionT;
             const bw = cellSize + expand;
             const bh = cellSize + expand;
-            const bx = -bw * 0.5;
-            const by = -bh * 0.5;
-            if (r.hasSpriteArt(level) || level.hdScale === 1) {
-              ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.65).toFixed(3)})`;
-              ctx.fillRect(bx, by, bw, bh);
-            } else {
-              const halfW = bw * 0.5;
-              const halfH = bh * 0.5;
-              const baseX = gx * 2;
-              const baseY = gy * 2;
-              ctx.fillStyle = `rgba(255, 250, 214, ${flash.toFixed(3)})`;
-              for (let dy = 0; dy < 2; dy++) {
-                for (let dx = 0; dx < 2; dx++) {
-                  if (level.hdColors[(baseY + dy) * level.hdW + (baseX + dx)]) {
-                    ctx.fillRect(bx + dx * halfW, by + dy * halfH, halfW + 0.4, halfH + 0.4);
-                  }
-                }
-              }
-            }
+            ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.65).toFixed(3)})`;
+            ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
           }
         }
         ctx.restore();
@@ -606,7 +597,7 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
 
   let anyActive = false;
   for (let i = 0; i < W * H; i++) {
-    if (!present[i] || !r.visualDown[i]) continue;
+    if (!present[i] || (types[i] !== '=' && r.visualDown[i] !== 1)) continue;
     const gx = i % W;
     const gy = Math.floor(i / W);
     const delay = (gx + gy) * 32;
@@ -641,10 +632,13 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
  */
 export function drawSwipePreview(r, ctx, snap) {
   if (!r.dragVisual) return;
-  const { W, H, present } = snap.level;
+  const { W, H, present, types } = snap.level;
   const { gridX, gridY, cellSize, gap } = r.board;
   const step = cellSize + gap;
   const i = r.dragVisual.cellIndex;
+  const tp = types[i];
+  if (tp === '=') return;
+
   const gx = i % W;
   const gy = Math.floor(i / W);
   const bx = gridX + gx * step;
@@ -652,38 +646,44 @@ export function drawSwipePreview(r, ctx, snap) {
   const cx = bx + cellSize / 2;
   const cy = by + cellSize / 2;
 
+  const isTurnTile = tp === '^' || tp === '>' || tp === 'v' || tp === '<';
+  /** @type {Dir | null} */
+  const previewDir = r.dragVisual.dir || (isTurnTile ? /** @type {Dir} */ (tp) : null);
+
   ctx.save();
   // Crisp highlight around pressed domino so player immediately verifies contact tile
-  ctx.strokeStyle = '#ff6b22';
+  ctx.strokeStyle = isTurnTile ? '#3fa9ff' : '#ff6b22';
   ctx.lineWidth = 2.4;
   roundRectPath(ctx, bx - 1.5, by - 1.5, cellSize + 3, cellSize + 3, Math.max(4, cellSize * 0.22));
   ctx.stroke();
 
-  if (!r.dragVisual.dir) {
+  if (!previewDir) {
     ctx.restore();
     return;
   }
 
-  const [dy, dx] = DV[r.dragVisual.dir];
-  // Subtle 2-tile initial direction preview beam
+  const [dy, dx] = DV[previewDir];
+  // Subtle 2-tile initial direction preview beam (turn tiles show immediately on press!)
   for (let s = 1; s <= 2; s++) {
     const nx = gx + dx * s;
     const ny = gy + dy * s;
     if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
     const ni = ny * W + nx;
-    if (!present[ni] || snap.fallen[ni]) break;
-    ctx.fillStyle = s === 1 ? 'rgba(255, 217, 66, 0.44)' : 'rgba(255, 217, 66, 0.22)';
+    if (!present[ni] || snap.fallen[ni] === 1) break;
+    ctx.fillStyle = isTurnTile
+      ? (s === 1 ? 'rgba(92, 192, 255, 0.42)' : 'rgba(92, 192, 255, 0.22)')
+      : (s === 1 ? 'rgba(255, 217, 66, 0.44)' : 'rgba(255, 217, 66, 0.22)');
     roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, Math.max(3, cellSize * 0.18));
     ctx.fill();
   }
 
-  // Bold golden arrow cleanly offset outside fingertip
-  const rad = DIR_RAD[r.dragVisual.dir];
+  // Bold arrow cleanly offset outside fingertip
+  const rad = DIR_RAD[previewDir];
   const offset = Math.max(16, cellSize * 0.85);
   ctx.translate(cx + dx * offset, cy + dy * offset);
   ctx.rotate(rad);
-  ctx.fillStyle = 'rgba(255, 198, 42, 0.98)';
-  ctx.strokeStyle = '#4a240a';
+  ctx.fillStyle = isTurnTile ? 'rgba(116, 208, 255, 0.98)' : 'rgba(255, 198, 42, 0.98)';
+  ctx.strokeStyle = isTurnTile ? '#143c6b' : '#4a240a';
   ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -717,7 +717,7 @@ export function drawGuideHand(r, ctx, snap, nowMs) {
 
   const tp = snap.level.types[target.y * snap.level.W + target.x];
   /** @type {Dir} */
-  const guideDir = (tp && tp !== '.' && tp !== '+') ? tp : target.dir;
+  const guideDir = (tp === '^' || tp === '>' || tp === 'v' || tp === '<') ? tp : target.dir;
 
   const { gridX, gridY, cellSize, gap } = r.board;
   const step = cellSize + gap;

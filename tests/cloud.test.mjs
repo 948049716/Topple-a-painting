@@ -444,3 +444,46 @@ test('Cloud C07: server-only check-in rejects offline/forged dates, clamps leade
   assert.notEqual(lb.myEntry.id, 'rookie_user');
 });
 
+test('Cloud C07: Daily Challenge records merge monotonically across devices and sanitize forged payloads', async () => {
+  const db = createMemoryCloudDB();
+  const clock = { now: Date.UTC(2026, 11, 2, 6, 0, 0) }; // 2026-12-02 Beijing
+
+  const devA = makeClientEnv(db, 'daily_painter', clock);
+  devA.save.recordDailyClear('2026-12-01', 42, 2, 60, false);
+  await devA.cloudSync.initAndLogin();
+
+  const devB = makeClientEnv(db, 'daily_painter', clock);
+  devB.save.recordDailyClear('2026-12-01', 42, 1, 88, true);
+  devB.save.recordDailyClear('2026-12-02', 75, 1, 120, true);
+  await devB.cloudSync.initAndLogin();
+
+  // Device B has merged best of 2026-12-01 + 2026-12-02
+  assert.equal(devB.save.data.dailyRecords['2026-12-01'].perfect, true);
+  assert.equal(devB.save.data.dailyRecords['2026-12-01'].bestPushes, 1);
+  assert.equal(devB.save.data.dailyRecords['2026-12-01'].bestChain, 88);
+  assert.equal(devB.save.data.dailyRecords['2026-12-02'].levelId, 75);
+
+  // Device A refreshes and receives union from cloud
+  await devA.cloudSync.refreshProfile(true);
+  assert.equal(devA.save.hasCompletedDaily('2026-12-02'), true);
+  assert.equal(devA.save.data.dailyRecords['2026-12-01'].perfect, true);
+  assert.equal(devA.save.data.dailyRecords['2026-12-01'].bestPushes, 1);
+
+  // Server sanitizes forged date keys and absurd chains in dailyRecords
+  const forged = await handleGameApi(db.makeStore('daily_cheater', clock.now), {
+    action: 'login',
+    localSave: {
+      dailyRecords: {
+        'bad-date': { levelId: 5, bestPushes: 1, bestChain: 10, perfect: true },
+        '2026-12-02': { levelId: 500, bestPushes: 0, bestChain: 99999, perfect: true },
+        '2026-12-01': { levelId: 12, bestPushes: 0, bestChain: 99999, perfect: true }
+      }
+    }
+  });
+  assert.equal(forged.user.dailyRecords['bad-date'], undefined);
+  assert.equal(forged.user.dailyRecords['2026-12-02'], undefined, 'Out-of-range levelId must be dropped');
+  assert.equal(forged.user.dailyRecords['2026-12-01'].bestPushes, 1);
+  assert.equal(forged.user.dailyRecords['2026-12-01'].bestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
+});
+
+

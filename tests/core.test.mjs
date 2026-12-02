@@ -222,7 +222,7 @@ test('Full 100-level playthrough earns 100 gold frames, triggers collage flag, r
       engine.completeCascade();
     }
     assert.equal(engine.ended, 'won');
-    assert.equal(countStanding(lv.present, engine.fallen), 0);
+    assert.equal(countStanding(lv.present, engine.fallen, lv.types), 0);
   }
 
   assert.equal(save.countCleared(), 100);
@@ -598,7 +598,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const app = await bootstrap(adapter);
     assert.equal(cloudInitCalls, 1, 'wx.cloud.init must run at boot when available');
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
-    assert.equal(app.levelArt.loaded, false, 'Retired Scheme B 4x4 atlas must not load at boot');
+    assert.equal(fs.existsSync(path.join(ROOT, 'minigame', 'src', 'renderer', 'level-art-atlas.js')), false, 'Retired Scheme B level-art-atlas.js must be removed');
     assert.ok(fs.existsSync(path.join(ROOT, 'minigame', 'assets', 'game_font.ttf')), 'Subset rounded font must exist in minigame/assets/');
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
@@ -720,12 +720,11 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.render(195, 0.016);
     app.engine.equipSkin('warm_wood');
 
-    // Verify all 100 levels compile as pure 1-domino=1-pixel grids (<=16x16) with seamless fusion enabled
+    // Verify all 100 levels compile as pure 1-domino=1-pixel grids (<=16x16) with zero retired hdArt fields
     for (const lv of app.engine.levels) {
-      assert.equal(lv.hdScale, 1, `Lv.${lv.def.levelId} must use pure 1x1 pixel art`);
-      assert.equal(lv.hdW, lv.W);
-      assert.equal(lv.hdH, lv.H);
+      assert.equal('hdArt' in lv.def, false, `Lv.${lv.def.levelId} must not ship retired hdArt`);
       assert.ok(lv.W <= 16 && lv.H <= 16, `Lv.${lv.def.levelId} dimensions must be <= 16x16`);
+      assert.equal(lv.colors.length, lv.W * lv.H);
     }
     app.engine.loadLevelById(7, false);
     const lv7 = app.engine.currentLevel();
@@ -1471,7 +1470,7 @@ test('Pure 1x1 Glossy Pixel Art (<=16x16): zero drawImage upscaling blur across 
   const lv100 = compileLevel(LEVELS.find(l => l.levelId === 100));
 
   assert.equal(lv1.W, 5);
-  assert.equal(lv4.W, 14);
+  assert.equal(lv4.W, 10);
   assert.equal(lv54.W, 16);
   assert.equal(lv99.W, 16);
   assert.equal(lv99.total, 244);
@@ -1479,15 +1478,12 @@ test('Pure 1x1 Glossy Pixel Art (<=16x16): zero drawImage upscaling blur across 
 
   const mockRenderer = /** @type {any} */ ({
     platform: fakePlatform,
-    levelArt: null,
-    hdArtEnabled: true,
     vp: { dpr: 3 },
     scale: 1,
     board: { cellSize: 19, gap: 1.5 },
     fusedCache: null,
     fusedCacheKey: '',
-    hasSpriteArt() { return false; },
-    isHdMode(lv) { return Boolean(this.hdArtEnabled && lv); }
+    isHdMode(lv) { return Boolean(lv); }
   });
 
   // 1) drawCellTile renders glossy 1x1 enamel pixel brick purely via vector paths (ZERO drawImage!)
@@ -1517,11 +1513,17 @@ test('DominoCache: all 4 skins preserve their bespoke AI domino emblems & palett
   const { SKINS } = await import('../minigame/src/core/constants.js');
   const { DominoCache } = await import('../minigame/src/renderer/domino-cache.js');
 
+  /** @type {string[]} */
+  const drawnTexts = [];
   const makeCtx = () => ({
+    font: '',
+    textAlign: '',
+    textBaseline: '',
     save() {},
     restore() {},
     setTransform() {},
     clearRect() {},
+    fillRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -1532,6 +1534,9 @@ test('DominoCache: all 4 skins preserve their bespoke AI domino emblems & palett
     stroke() {},
     translate() {},
     rotate() {},
+    fillText(txt) {
+      drawnTexts.push(String(txt));
+    },
     createLinearGradient() {
       return { addColorStop() {} };
     }
@@ -1564,6 +1569,7 @@ test('DominoCache: all 4 skins preserve their bespoke AI domino emblems & palett
   for (const skin of SKINS) {
     /** @type {string[]} */
     const drawnSprites = [];
+    drawnTexts.length = 0;
     const mockAtlas = /** @type {any} */ ({
       has(name) { return Boolean(name); },
       drawSprite(_ctx, name, _x, _y, w, h) {
@@ -1591,5 +1597,670 @@ test('DominoCache: all 4 skins preserve their bespoke AI domino emblems & palett
     for (const arrow of ['domino_emblem_up', 'domino_emblem_right', 'domino_emblem_down', 'domino_emblem_left']) {
       assert.ok(drawnSprites.includes(arrow), `${skin.id} must draw AI arrow ${arrow}`);
     }
+    assert.ok(drawnTexts.includes('×2') && drawnTexts.includes('1'), `${skin.id} must bake Heavy intact (×2) and cracked (1) labels`);
+    assert.ok(cache.canvas && cache.canvas.width === cache.slotPhys * 9, `${skin.id} must allocate all 9 domino cache slots`);
   }
 });
+
+test('P0-1 Live residual hint solver: solves valid off-sol branches within remaining pushes while preserving OFF_PATH on dead-ends', () => {
+  const { engine } = makeEngine();
+
+  // Find a 2-push level whose sol[1] can be pushed first and still leaves a 1-push win
+  let testedLevelId = -1;
+  for (const def of LEVELS) {
+    if (def.limit !== 2 || def.sol.length !== 2) continue;
+    const lv = compileLevel(def);
+    const [y1, x1, d1] = def.sol[1];
+    const [y0, x0, d0] = def.sol[0];
+    const r1 = simulatePush(lv.H, lv.W, lv.present, lv.types, new Uint8Array(lv.W * lv.H), y1, x1, d1);
+    if (r1.nextFallen[y0 * lv.W + x0]) continue;
+    const r2 = simulatePush(lv.H, lv.W, lv.present, lv.types, r1.nextFallen, y0, x0, d0);
+    if (countStanding(lv.present, r2.nextFallen, lv.types) === 0) {
+      testedLevelId = def.levelId;
+      break;
+    }
+  }
+  assert.ok(testedLevelId > 0, 'Expected at least one order-independent 2-push level');
+
+  engine.loadLevelById(testedLevelId, false);
+  const lv = engine.currentLevel();
+  const [y1, x1, d1] = lv.def.sol[1];
+  // Push sol[1] first (diverges from sol[0])
+  assert.equal(engine.pushCell(y1 * lv.W + x1, d1), true);
+  engine.completeCascade();
+  assert.equal(engine.ended, 'playing');
+
+  // Live residual solver should find a valid winning move instead of falsely reporting OFF_PATH
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.ok(engine.activeHint, 'Residual hint must produce an actionable move');
+  const h = /** @type {{ y: number; x: number; dir: any }} */ (engine.activeHint);
+  assert.equal(engine.pushCell(h.y * lv.W + h.x, h.dir), true);
+  engine.completeCascade();
+  assert.equal(engine.ended, 'won', 'Executing live residual hint must clear the level');
+});
+
+test('P0-3 ParticlePool ring overwrite & differentiated sparks keep late-chain bursts alive at 200+ chains', async () => {
+  const { ParticlePool } = await import('../minigame/src/renderer/particle-pool.js');
+  const pool = new ParticlePool(384);
+  for (let i = 0; i < 160; i++) {
+    pool.spawnDust(100, 100, 1, 0, ['#fff']);
+  }
+  assert.equal(pool.count, 384, 'Pool must saturate cleanly at 384 without growing');
+
+  // Late-chain split starburst (shape=1) and turn spark (shape=2) must overwrite oldest slots rather than drop
+  pool.spawnSplitBurst(150, 150, ['#ffd27a']);
+  pool.spawnTurnSpark(160, 160, 1, 0);
+  let stars = 0;
+  let circles = 0;
+  for (let i = 0; i < pool.count; i++) {
+    if (pool.shape[i] === 1) stars++;
+    if (pool.shape[i] === 2) circles++;
+  }
+  assert.ok(stars >= 6, `Expected >= 6 split star particles after saturation, got ${stars}`);
+  assert.ok(circles >= 4, `Expected >= 4 turn spark particles after saturation, got ${circles}`);
+});
+
+test('P0-4 Full 4-skin compatibility: ambient backdrop & themed innerBg panels render cleanly across all 4 skins', async () => {
+  const { SKINS } = await import('../minigame/src/core/constants.js');
+  const { drawBoardFrame, drawSkinAmbientBackdrop } = await import('../minigame/src/renderer/board-decor.js');
+
+  for (const skin of SKINS) {
+    let ops = 0;
+    const ctx = /** @type {any} */ ({
+      fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+      createLinearGradient: () => ({ addColorStop() {} }),
+      fillRect() { ops++; },
+      fill() { ops++; },
+      stroke() { ops++; }
+    });
+    drawSkinAmbientBackdrop(ctx, skin, 360, 760, 1234, 1.0);
+    assert.ok(ops >= 15, `${skin.id} ambient backdrop should draw veil and drifting motes`);
+
+    ops = 0;
+    drawBoardFrame(ctx, skin, 12, 520, 336, 84, 0.28, '#faf0dc');
+    assert.ok(ops >= 7, `${skin.id} themed innerBg panel frame must render complete layered molding`);
+  }
+});
+
+test('P0-2 & P0-5: smart standing-cell snap, instant turn-tile preview, pressed-button cancel-on-drag-out & pop animations', async () => {
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { drawSwipePreview } = await import('../minigame/src/renderer/board-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, fillText() {}, strokeText() {}, drawImage() {},
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null })
+  });
+  const { engine } = makeEngine();
+  engine.loadLevelById(54, false); // 16x16 dense board
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  const lv = engine.currentLevel();
+  const { gridX, gridY, cellSize, gap } = renderer.board;
+  const step = cellSize + gap;
+
+  // 1) Find a standing cell adjacent to an empty cell and verify tight edge snap
+  let targetIdx = -1;
+  let emptyNeighborX = 0;
+  let emptyNeighborY = 0;
+  for (let y = 0; y < lv.H && targetIdx < 0; y++) {
+    for (let x = 0; x < lv.W && targetIdx < 0; x++) {
+      const i = y * lv.W + x;
+      if (!lv.present[i]) continue;
+      if (x > 0 && !lv.present[i - 1]) {
+        targetIdx = i;
+        // Touch 3px outside the left edge of the standing cell (inside adjacent empty cell)
+        emptyNeighborX = gridX + x * step - 3;
+        emptyNeighborY = gridY + y * step + cellSize * 0.5;
+      }
+    }
+  }
+  assert.ok(targetIdx >= 0);
+  assert.equal(renderer.hitTestStandingCell(emptyNeighborX, emptyNeighborY), targetIdx, 'Near-edge miss should snap onto adjacent standing domino');
+  assert.equal(renderer.hitTestStandingCell(1, 1), -1, 'Far tap outside board must not falsely snap');
+
+  // 2) Turn domino shows directional preview arrow immediately when pressed (dir === null)
+  const turnIdx = lv.types.findIndex((t, i) => lv.present[i] && t && t !== '.' && t !== '+');
+  assert.ok(turnIdx >= 0);
+  renderer.dragVisual = { cellIndex: turnIdx, dir: null };
+  let previewStrokes = 0;
+  let previewFills = 0;
+  const pctx = /** @type {any} */ ({
+    ...makeCtx(),
+    fill() { previewFills++; },
+    stroke() { previewStrokes++; }
+  });
+  drawSwipePreview(renderer, pctx, engine.getSnapshot());
+  assert.ok(previewStrokes >= 2 && previewFills >= 1, 'Pressing a turn domino must immediately draw its fixed direction preview arrow');
+
+  // 3) Modal & end-panel elastic pop-in progression & high-combo praise tiers
+  renderer.overlayOpenMs = 1000;
+  const midPop = renderer.getModalPopState(1080);
+  assert.ok(midPop.alpha > 0 && midPop.alpha < 1 && midPop.scale > 0.92);
+  const donePop = renderer.getModalPopState(1300);
+  assert.deepEqual(donePop, { scale: 1, alpha: 1 });
+
+  renderer.onCascadeFinishedVisual(145, 2000);
+  assert.equal(renderer.comboTier, 3);
+  assert.match(renderer.comboLabel, /绝美大连锁/);
+});
+
+test('P0-2 & P0-5 InputController: pressed-button drag-out cancel, release-inside dispatch & cascade tap speedup', async () => {
+  const { bindInputController } = await import('../minigame/src/app/input-controller.js');
+  const { engine } = makeEngine();
+  engine.loadLevelById(1, false);
+
+  /** @type {((p: { x: number; y: number }) => void) | null} */
+  let onDown = null;
+  /** @type {((p: { x: number; y: number }) => void) | null} */
+  let onMove = null;
+  /** @type {(() => void) | null} */
+  let onUp = null;
+
+  const platform = /** @type {any} */ ({
+    onPointerDown(cb) { onDown = cb; },
+    onPointerMove(cb) { onMove = cb; },
+    onPointerUp(cb) { onUp = cb; },
+    onResize() {},
+    onLifecycle() {},
+    getLaunchOptions() { return {}; },
+    onAppShow() {},
+    hideNativeFeedbackButton() {},
+    hideNativeUserInfoButton() {}
+  });
+  const sound = /** @type {any} */ ({ ensureReady() {}, onLifecycle() {}, playTap() {} });
+  const cloudSync = /** @type {any} */ ({ ready: false });
+  const btnHit = { id: 'hint', x: 100, y: 620, w: 80, h: 42 };
+  const renderer = /** @type {any} */ ({
+    screen: 'play',
+    overlay: 'none',
+    pressedHit: null,
+    dragVisual: null,
+    board: { frameX: 10, frameY: 140, frameW: 340, frameH: 340 },
+    galleryListRect: { x: 0, y: 0, w: 0, h: 0 },
+    skinsListRect: { x: 0, y: 0, w: 0, h: 0 },
+    collageListRect: { x: 0, y: 0, w: 0, h: 0 },
+    rankListRect: { x: 0, y: 0, w: 0, h: 0 },
+    screenToLogical: (x, y) => ({ x, y }),
+    hitTestUI: (x, y) => (x >= btnHit.x && x <= btnHit.x + btnHit.w && y >= btnHit.y && y <= btnHit.y + btnHit.h ? btnHit : null),
+    hitTestStandingCell: () => -1,
+    resize() {}
+  });
+
+  /** @type {string[]} */
+  const dispatched = [];
+  let speedUpCount = 0;
+
+  bindInputController({
+    platform,
+    engine,
+    sound,
+    renderer,
+    cloudSync,
+    totalLevels: LEVELS.length,
+    getNowMs: () => 1000,
+    dispatchAction: id => dispatched.push(id),
+    speedUpCascade: () => { speedUpCount++; }
+  });
+
+  assert.ok(onDown && onMove && onUp);
+
+  // 1) Press inside button -> sets pressedHit without dispatching yet -> drag out & release cancels
+  onDown({ x: 140, y: 640 });
+  assert.equal(renderer.pressedHit?.id, 'hint');
+  assert.equal(dispatched.length, 0);
+  onMove({ x: 240, y: 640 });
+  assert.equal(renderer.pressedHit, null, 'Dragging outside button must clear pressed visual state');
+  onUp();
+  assert.equal(dispatched.length, 0, 'Releasing outside button must cancel action');
+
+  // 2) Press inside button and release inside -> dispatches once and clears pressedHit
+  onDown({ x: 140, y: 640 });
+  assert.equal(renderer.pressedHit?.id, 'hint');
+  onUp();
+  assert.equal(renderer.pressedHit, null);
+  assert.deepEqual(dispatched, ['hint']);
+
+  // 3) Tapping inside board while cascade is running triggers speedUpCascade
+  const lv1 = engine.currentLevel();
+  const [sy, sx, sd] = lv1.def.sol[0];
+  assert.equal(engine.pushCell(sy * lv1.W + sx, sd), true);
+  assert.equal(engine.busy, true);
+  onDown({ x: 180, y: 300 });
+  assert.equal(speedUpCount, 1, 'Tapping inside board frame during cascade should accelerate playback');
+});
+
+test('P1-1 Smooth Lv.1-10 difficulty ramp & distinct Lv.1-5 novice onboarding tips', async () => {
+  const { getLevelOnboardingTip } = await import('../minigame/src/renderer/screens/play-hud.js');
+  const first7 = LEVELS.slice(0, 7).map(compileLevel);
+  // No cliff jump between Lv.2 (34) and Lv.3 (<=70); smooth ramp through Lv.7 (<=130)
+  assert.equal(first7[0].total, 22);
+  assert.equal(first7[1].total, 34);
+  assert.ok(first7[2].total >= 45 && first7[2].total <= 75, `Lv.3 should sit gently around 60 dominoes (got ${first7[2].total})`);
+  assert.ok(first7[3].total >= 65 && first7[3].total <= 95, `Lv.4 should sit gently around 80 dominoes (got ${first7[3].total})`);
+  assert.equal(first7[4].def.limit, 1, 'Lv.5 must remain a 1-push reward stage');
+  assert.ok(first7[6].total >= 95 && first7[6].total <= 135, `Lv.7 should bridge 10x11 and 14x14+ (got ${first7[6].total})`);
+
+  const tips = [1, 2, 3, 4, 5].map(id => getLevelOnboardingTip(id));
+  assert.equal(new Set(tips).size, 5, 'Lv.1-5 must each have a distinct lightweight onboarding tip');
+});
+
+test('P1-2 & P1-4: clickable gold-frame pill, 20-level ribbons, always-openable collection wall & collector export seal', async () => {
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+  const { createActionDispatcher } = await import('../minigame/src/app/action-dispatcher.js');
+
+  /** @type {string[]} */
+  const texts = [];
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    setLineDash() {}, fillRect() {}, fill() {}, stroke() {}, strokeText() {}, drawImage() {},
+    fillText(t) { texts.push(String(t)); },
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null }),
+    reportEvent() {}
+  });
+  const { engine, save } = makeEngine();
+  save.data.profile.nickname = '星海小画师';
+  // Clear only Lv.1 (non-gold) so collage has 0 unlocked sets yet!
+  save.data.clearedLevels[1] = { bestChain: 22, perfect: false, bestPushes: 1 };
+  save.data.highestUnlockedLevel = 2;
+
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  renderer.screen = 'select';
+  renderer.render(100, 0.016);
+
+  // 1) Top-left gold pill is clickable & collage button is ALWAYS enabled even at 1/20 cleared
+  const goldHit = renderer.hitBoxes.find(b => b.id === 'jump_gold');
+  const collageHit = renderer.hitBoxes.find(b => b.id === 'open_collage');
+  assert.ok(goldHit, 'Gallery must expose clickable jump_gold pill');
+  assert.ok(collageHit && !collageHit.disabled, 'Gallery collage button must be openable as a live collection wall before 20 clears');
+  assert.ok(texts.some(t => t.includes('第 1~20 画')), 'Gallery must draw 20-level section ribbons');
+
+  // 2) Tapping jump_gold jumps straight into Lv.1 to earn missing gold frame
+  const sound = /** @type {any} */ ({ playTap() {}, playUndo() {}, ensureReady() {}, playSkinPreview() {} });
+  const dispatch = createActionDispatcher({
+    platform, engine, save, sound, renderer, cloudSync: /** @type {any} */ ({}), totalLevels: LEVELS.length, getNowMs: () => 200
+  });
+  dispatch('jump_gold');
+  assert.equal(renderer.screen, 'play');
+  assert.equal(engine.currentLevel().def.levelId, 1);
+
+  // 3) Opening collage at 1/20 renders collection wall & export canvas includes collector signature + seal stamp
+  texts.length = 0;
+  renderer.openCollage();
+  assert.equal(renderer.overlay, 'collage');
+  renderer.render(220, 0.016);
+  assert.ok(texts.some(t => t.includes('点亮整套即可保存海报')), 'Incomplete collage page should explain unlock progress');
+
+  texts.length = 0;
+  renderer.renderCollageExportCanvas();
+  assert.ok(texts.some(t => t.includes('画师：星海小画师')), 'Exported collage poster must include player collector signature');
+  assert.ok(texts.some(t => t === '推出' || t === '完美'), 'Exported collage poster must include vermilion studio seal stamp');
+});
+
+test('P1-3 Skins modal 3-domino preview & live sound/mascot audition across all 4 skins without mutating active style', async () => {
+  const { SKINS } = await import('../minigame/src/core/constants.js');
+  const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, fillText() {}, strokeText() {}, drawImage() {},
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  let audioNotes = 0;
+  const makeNode = () => ({
+    type: 'sine',
+    frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    connect() { return undefined; }, // iOS WeChat returns undefined!
+    start() { audioNotes++; },
+    stop() {}
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null }),
+    createAudioContext: () => ({
+      currentTime: 0, sampleRate: 44100, state: 'running', destination: {},
+      createOscillator: makeNode, createGain: makeNode, createBiquadFilter: makeNode,
+      createBuffer: () => ({ getChannelData: () => new Float32Array(32) })
+    }),
+    vibrateShort() {}
+  });
+  const { engine } = makeEngine();
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  renderer.overlay = 'skins';
+  renderer.render(100, 0.016);
+
+  const previewHits = renderer.hitBoxes.filter(b => b.id === 'preview_skin_sound');
+  assert.equal(previewHits.length, SKINS.length, 'Every skin card must expose a clickable sound audition preview swatch');
+
+  const sound = new SoundEngine(platform);
+  sound.ensureReady();
+  sound.soundStyle = 'wood';
+  for (const s of SKINS) {
+    const before = audioNotes;
+    sound.playSkinPreview(s.id, s.soundStyle);
+    assert.ok(audioNotes > before, `playSkinPreview must synthesize notes for ${s.id}`);
+    assert.equal(sound.soundStyle, 'wood', 'playSkinPreview must never mutate active soundStyle');
+  }
+});
+
+test('P1-5 & P1-6: compact legend on Lv.6+ reclaims board height & toggles skin-matched ? rule popover', async () => {
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+
+  /** @type {string[]} */
+  const texts = [];
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, drawImage() {}, strokeText() {},
+    fillText(t) { texts.push(String(t)); },
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  // Compact 360x640 phone screen where reclaiming ~28px directly benefits tall grids
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 640, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 640, dpr: 2, safeTop: 12, safeBottom: 10, capsuleRect: null })
+  });
+  const { engine } = makeEngine();
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  renderer.screen = 'play';
+
+  // Lv.1 (novice): legend is expanded inline, no '?' toggle button
+  engine.loadLevelById(1, false);
+  renderer.syncLevelVisuals(100);
+  renderer.render(120, 0.016);
+  assert.equal(renderer.hitBoxes.some(b => b.id === 'toggle_legend_tip'), false, 'Lv.1 should show full inline legend instead of collapsed ? toggle');
+
+  // Lv.54 (16x16 dense grid, > 5): legend collapses into '?' button & popover renders on toggle
+  engine.loadLevelById(54, false);
+  renderer.syncLevelVisuals(200);
+  texts.length = 0;
+  renderer.render(220, 0.016);
+  assert.ok(renderer.hitBoxes.some(b => b.id === 'toggle_legend_tip'), 'Lv.6+ must expose ? rule toggle on compact progress card');
+  assert.equal(texts.includes('骨牌指引'), false, 'Rule popover starts closed');
+
+  renderer.legendTipOpen = true;
+  texts.length = 0;
+  renderer.render(240, 0.016);
+  assert.ok(texts.includes('骨牌指引'), 'Opening ? toggle must render floating 骨牌指引 popover');
+});
+
+test('P2-1 Strategic puzzles: >=10 limit=3 levels in Lv.31+ & all Lv.20+ 1-push reward levels converged to <=5 solutions', async () => {
+  const { listLegalPushes } = await import('../minigame/src/core/simulator.js');
+  const limit3Late = LEVELS.filter(l => l.levelId >= 31 && l.limit === 3);
+  assert.ok(limit3Late.length >= 10, `Expected >= 10 limit=3 strategic levels in Lv.31+, found ${limit3Late.length}`);
+
+  const onePushRewards = LEVELS.filter(l => l.levelId >= 20 && l.limit === 1);
+  assert.ok(onePushRewards.length >= 10, 'Expected >= 10 one-push reward levels in Lv.20+');
+  for (const def of onePushRewards) {
+    const lv = compileLevel(def);
+    const empty = new Uint8Array(lv.W * lv.H);
+    const moves = listLegalPushes(lv.H, lv.W, lv.present, lv.types, empty);
+    let solCount = 0;
+    for (const [y, x, d] of moves) {
+      const r = simulatePush(lv.H, lv.W, lv.present, lv.types, empty, y, x, d);
+      if (countStanding(lv.present, r.nextFallen, lv.types) === 0) solCount++;
+    }
+    assert.ok(solCount >= 1 && solCount <= 5, `Lv.${def.levelId} (${def.name}) 1-push solutions = ${solCount}, expected 1..5`);
+  }
+});
+
+test('P2-2 Heavy (2) & Bridge (=) mechanics: simulator, crack->topple, dual crossing, undo restore, hint, and BFS tightness', async () => {
+  const { isSolvableWithin } = await import('../minigame/src/core/simulator.js');
+
+  // 1) Heavy ('2'): 2-hit crack then topple + undo restores exact 0 <-> 2 <-> 1 states
+  const heavyDef = /** @type {any} */ ({
+    schemaVersion: 1, levelId: 1, tier: '中', name: '重牌单测', theme: '符号', emoji: '🧪', limit: 2,
+    art: ['RRRR', 'RRRR', 'RRRR'],
+    types: ['.2..', '....', '....'],
+    sol: [[0, 0, '>'], [0, 1, '>']]
+  });
+  const sm = new SaveManager(memStorage());
+  sm.load();
+  const eng = new GameEngine([heavyDef], sm);
+  // Push (0,0) right -> hits heavy (0,1) once: cracks (state 2) and stops!
+  assert.equal(eng.pushCell(0, '>'), true);
+  assert.equal(eng.fallen[0], 1);
+  assert.equal(eng.fallen[1], 2, '1st hit on Heavy tile must crack it to state 2');
+  assert.equal(eng.fallen[2], 0, 'Cracked Heavy must absorb the 1st wave');
+  eng.completeCascade();
+  // Undo restores cracked heavy back to 0
+  assert.equal(eng.undo(), true);
+  assert.equal(eng.fallen[1], 0);
+  // Re-push (0,0) -> crack (0,1) -> push cracked (0,1) right -> topples (0,1),(0,2),(0,3)!
+  eng.pushCell(0, '>');
+  eng.completeCascade();
+  assert.equal(eng.pushCell(1, '>'), true, 'Cracked Heavy (state 2) must remain pushable');
+  assert.equal(eng.fallen[1], 1);
+  assert.equal(eng.fallen[2], 1);
+  assert.equal(eng.fallen[3], 1);
+  eng.completeCascade();
+  // Undo 2nd push restores Heavy back to state 2 (cracked, NOT 0!)
+  assert.equal(eng.undo(), true);
+  assert.equal(eng.fallen[1], 2, 'Undoing 2nd hit on Heavy must restore cracked state 2');
+  assert.equal(eng.fallen[2], 0);
+
+  // 2) Bridge ('='): unpushable directly, excluded from standing total, allows perpendicular multi-crossings
+  const bridgeDef = /** @type {any} */ ({
+    schemaVersion: 1, levelId: 1, tier: '中', name: '桥牌单测', theme: '符号', emoji: '🧪', limit: 2,
+    art: ['.R.', 'RRR', '.R.'],
+    types: [' . ', '.=.', ' . '],
+    sol: [[1, 0, '>'], [0, 1, 'v']]
+  });
+  const bLv = compileLevel(bridgeDef);
+  assert.equal(bLv.hasBridge, true);
+  assert.equal(bLv.total, 4, 'Bridge tile must be excluded from required standing total');
+  assert.equal(isSolvableWithin(bLv, new Uint8Array(9), 1), false, 'Perpendicular cross through bridge needs 2 pushes');
+  assert.equal(isSolvableWithin(bLv, new Uint8Array(9), 2), true);
+
+  const bSm = new SaveManager(memStorage());
+  bSm.load();
+  const bEng = new GameEngine([bridgeDef], bSm);
+  assert.equal(bEng.tapCell(4), false, 'Tapping Bridge directly must not push');
+  assert.equal(bEng.pushCell(4, '>'), false, 'Swiping Bridge directly must not push');
+  assert.equal(bEng.used, 0);
+  // Push horizontal across bridge, then vertical across same bridge -> 100% win!
+  assert.equal(bEng.pushCell(3, '>'), true);
+  assert.equal(bEng.fallen[4], 0, 'Bridge must never turn fallen');
+  assert.equal(bEng.fallen[5], 1, 'Wave must cross Bridge to right neighbor');
+  bEng.completeCascade();
+  const h = evaluateHint(bLv, bEng.fallen, bEng.used, 3, 2);
+  assert.equal(h.ok, true, 'Hint solver must solve remaining Bridge branch');
+  assert.equal(bEng.pushCell(1, 'v'), true);
+  bEng.completeCascade();
+  assert.equal(bEng.ended, 'won', 'Clearing all non-bridge dominoes must trigger win');
+
+  // 3) Production campaign mechanic progression: Lv.55 Heavy debut, Lv.75 Bridge debut, Lv.91+ dual finale
+  const lv55 = compileLevel(LEVELS[54]);
+  const lv75 = compileLevel(LEVELS[74]);
+  const lv91 = compileLevel(LEVELS[90]);
+  assert.equal(lv55.hasHeavy && !lv55.hasBridge, true, 'Lv.55 must debut Heavy only');
+  assert.equal(lv75.hasBridge && !lv75.hasHeavy, true, 'Lv.75 must debut Bridge only');
+  assert.equal(lv91.hasHeavy && lv91.hasBridge, true, 'Lv.91 must combine Heavy + Bridge');
+});
+
+test('P2-2 All 4 skins compatibility: DominoCache 9 slots (2/2c/=), Heavy/Bridge SFX, & ? popover advanced legend', async () => {
+  const { SKINS } = await import('../minigame/src/core/constants.js');
+  const { DominoCache } = await import('../minigame/src/renderer/domino-cache.js');
+  const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+
+  /** @type {string[]} */
+  const texts = [];
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, drawImage() {}, strokeText() {},
+    fillText(t) { texts.push(String(t)); },
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  let sfxCount = 0;
+  const makeNode = () => ({
+    type: 'sine',
+    frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    connect() { return undefined; },
+    start() { sfxCount++; },
+    stop() {}
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null }),
+    createAudioContext: () => ({
+      currentTime: 0, sampleRate: 44100, state: 'running', destination: {},
+      createOscillator: makeNode, createGain: makeNode, createBiquadFilter: makeNode,
+      createBuffer: () => ({ getChannelData: () => new Float32Array(32) })
+    }),
+    vibrateShort() {}
+  });
+
+  // 1) All 4 skins bake 9 slots (including '2', '2c', '=') at both spacious and compact 16x16 sizes
+  const cache = new DominoCache(platform);
+  const drawCtx = /** @type {any} */ (makeCtx());
+  for (const skin of SKINS) {
+    for (const cs of [34, 19]) {
+      cache.ensure(cs, 2, skin, null);
+      assert.equal(cache.canvas?.width, cache.slotPhys * 9, `DominoCache must allocate 9 slots for ${skin.id}`);
+      cache.draw(drawCtx, '2', 0, 0);
+      cache.draw(drawCtx, '2c', 20, 0);
+      cache.draw(drawCtx, '=', 40, 0);
+    }
+  }
+
+  // 2) Heavy & Bridge iOS-safe SFX
+  const sound = new SoundEngine(platform);
+  sound.ensureReady();
+  const c0 = sfxCount;
+  sound.playHeavyCrack();
+  assert.ok(sfxCount > c0, 'playHeavyCrack must trigger oscillators');
+  const c1 = sfxCount;
+  sound.playBridgePass(4);
+  assert.ok(sfxCount > c1, 'playBridgePass must trigger oscillators');
+
+  // 3) '?' popover on Dual-Mechanic Lv.91 displays Heavy & Bridge legend rows
+  const { engine } = makeEngine();
+  engine.loadLevelById(91, false);
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  renderer.screen = 'play';
+  renderer.legendTipOpen = true;
+  texts.length = 0;
+  renderer.render(100, 0.016);
+  assert.ok(texts.some(t => t.includes('重牌')), 'Dual-mechanic ? popover must show Heavy legend');
+  assert.ok(texts.some(t => t.includes('桥牌')), 'Dual-mechanic ? popover must show Bridge legend');
+});
+
+test('P2-3 Daily Challenge: deterministic global daily pick, non-repeating consecutive days, isolated progression, streak & safe-zone Row 1 button', async () => {
+  const { computeDailyStreak, pickDailyLevelId, shiftDateKey } = await import('../minigame/src/core/daily-challenge.js');
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+
+  // 1) Deterministic & consecutive days never repeat across 60 days
+  let cur = '2026-11-01';
+  let prevId = -1;
+  for (let i = 0; i < 60; i++) {
+    const id = pickDailyLevelId(cur, 100);
+    assert.equal(id, pickDailyLevelId(cur, 100), 'Daily level must be deterministic for same date');
+    assert.ok(id >= 3 && id <= 100, `Daily levelId ${id} must be in [3, 100]`);
+    assert.notEqual(id, prevId, `Consecutive daily level must not repeat on ${cur}`);
+    prevId = id;
+    cur = shiftDateKey(cur, 1);
+  }
+
+  // 2) Daily Challenge mode isolates campaign progression & tracks consecutive streak
+  const { engine, save } = makeEngine();
+  assert.equal(save.data.currentLevelId, 1);
+  assert.equal(save.data.highestUnlockedLevel, 1);
+
+  assert.equal(engine.startDailyChallenge('2026-12-01'), true);
+  assert.equal(engine.dailyDateKey, '2026-12-01');
+  assert.equal(save.data.currentLevelId, 1, 'Daily mode must not overwrite campaign currentLevelId');
+
+  // Solve daily challenge cleanly using its standard solution
+  const dailyLv = engine.currentLevel();
+  for (const [y, x, dir] of dailyLv.def.sol) {
+    assert.equal(engine.pushCell(y * dailyLv.W + x, dir), true);
+    engine.completeCascade();
+  }
+  assert.equal(engine.ended, 'won');
+  assert.equal(save.hasCompletedDaily('2026-12-01'), true);
+  assert.equal(save.data.highestUnlockedLevel, 1, 'Daily win must not unlock campaign levels');
+  assert.equal(save.countCleared(), 0, 'Daily win must remain isolated from campaign clearedLevels');
+  assert.equal(computeDailyStreak(save.data.dailyRecords, '2026-12-01'), 1);
+
+  // Reset inside daily mode preserves dailyDateKey
+  assert.equal(engine.resetLevel(), true);
+  assert.equal(engine.dailyDateKey, '2026-12-01');
+
+  // Multi-day streak check
+  save.recordDailyClear('2026-12-02', pickDailyLevelId('2026-12-02', 100), 2, 40, true);
+  save.recordDailyClear('2026-12-03', pickDailyLevelId('2026-12-03', 100), 1, 80, true);
+  assert.equal(computeDailyStreak(save.data.dailyRecords, '2026-12-03'), 3);
+  assert.equal(computeDailyStreak(save.data.dailyRecords, '2026-12-04'), 3);
+  assert.equal(computeDailyStreak(save.data.dailyRecords, '2026-12-05'), 0);
+
+  // 3) Gallery Row 1 'open_daily' button stays strictly inside left safe zone (x < 198)
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, drawImage() {}, fillText() {}, strokeText() {},
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({
+      width: 360, height: 760, dpr: 2, safeTop: 44, safeBottom: 20,
+      capsuleRect: { left: 266, top: 48, right: 353, bottom: 80, width: 87, height: 32 }
+    })
+  });
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  renderer.screen = 'select';
+  renderer.render(100, 0.016);
+  const dailyBtn = renderer.hitBoxes.find(b => b.id === 'open_daily');
+  assert.ok(dailyBtn, 'Gallery must render clickable open_daily button');
+  assert.ok(dailyBtn.x + dailyBtn.w <= 198, `open_daily right edge (${dailyBtn.x + dailyBtn.w}) must stay strictly < 198 to avoid WeChat floating pill`);
+});
+
+
+

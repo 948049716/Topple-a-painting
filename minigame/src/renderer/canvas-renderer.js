@@ -10,10 +10,9 @@ import {
 import { DominoCache } from './domino-cache.js';
 import { ParticlePool } from './particle-pool.js';
 import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
-import { LevelArtAtlas } from './level-art-atlas.js';
 import { UIAtlas } from './ui-atlas.js';
 import { drawComplianceFooter } from './ui-widgets.js';
-import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, ensureTableCache } from './board-decor.js';
+import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, drawSkinAmbientBackdrop, ensureTableCache } from './board-decor.js';
 import {
   drawLiveMascot,
   getMascotAnchor,
@@ -94,14 +93,11 @@ export class CanvasRenderer {
    * @param {GameEngine} engine
    * @param {UIAtlas} atlas
    * @param {CloudSyncService | null} [cloudSync=null]
-   * @param {LevelArtAtlas | null} [levelArt=null]
    */
-  constructor(platform, engine, atlas, cloudSync = null, levelArt = null) {
+  constructor(platform, engine, atlas, cloudSync = null) {
     this.platform = platform;
     this.engine = engine;
     this.atlas = atlas;
-    /** @type {LevelArtAtlas | null} */
-    this.levelArt = levelArt;
     /** @type {CloudSyncService | null} */
     this.cloudSync = cloudSync;
     this.canvas = platform.createMainCanvas();
@@ -111,7 +107,7 @@ export class CanvasRenderer {
     this.ctx = ctx;
 
     this.dominoCache = new DominoCache(platform);
-    this.particles = new ParticlePool(256);
+    this.particles = new ParticlePool(384);
 
     /** @type {ViewportMetrics} */
     this.vp = platform.getViewportMetrics();
@@ -141,7 +137,6 @@ export class CanvasRenderer {
     /** @type {CanvasLike | null} */
     this.fusedCache = null;
     this.fusedCacheKey = '';
-    this.hdArtEnabled = true;
 
     /** @type {Uint8Array} */
     this.visualDown = new Uint8Array(0);
@@ -151,12 +146,16 @@ export class CanvasRenderer {
     this.undoAnims = [];
     /** @type {{ cellIndex: number; startMs: number } | null} */
     this.wiggleAnim = null;
+    /** @type {Map<number, number>} */
+    this.bridgeFlashes = new Map();
+    this.boardIntroStartMs = -9999;
     this.winWaveStartMs = 0;
     this.winFusionComplete = false;
     this.shakeEndMs = 0;
 
     this.comboCount = 0;
     this.comboLabel = '';
+    this.comboTier = 0;
     this.comboHideAtMs = 0;
     this.comboBumpMs = 0;
     this.visualFallenCount = 0;
@@ -165,6 +164,17 @@ export class CanvasRenderer {
     this.preCascadeBestChain = 0;
     this.toastMsg = '';
     this.toastHideAtMs = 0;
+    this.undoGuideUntilMs = 0;
+    this.lastRenderMs = 0;
+
+    /** @type {{ id: string; payload?: any } | null} */
+    this.pressedHit = null;
+    this.overlayOpenMs = -9999;
+    /** @type {'none' | 'leaderboard' | 'skins' | 'collage' | 'info'} */
+    this._prevOverlay = 'none';
+    this.endPanelOpenMs = -9999;
+    /** @type {'playing' | 'won' | 'failed'} */
+    this._prevEnded = 'playing';
 
     /** @type {{ cellIndex: number; dir: Dir | null } | null} */
     this.dragVisual = null;
@@ -187,13 +197,14 @@ export class CanvasRenderer {
     this.rankMaxScrollY = 0;
     this.rankListRect = { x: 26, y: 174, w: 308, h: 240 };
 
-    // Vertical-scroll level gallery state (no pagination/chapters; auto-centers on current progress)
+    // Vertical-scroll level gallery state (auto-centers on current progress, 20-level milestone ribbons)
     this.galleryScroll = new ScrollPhysics();
     this.galleryScrollY = 0;
     this.galleryMaxScrollY = 0;
     this.galleryListRect = { x: 20, y: 180, w: 320, h: 360 };
     this.galleryRowPitch = 78;
     this.galleryPadTop = 6;
+    this.galleryRibbonH = 22;
     this.galleryNeedsAutoScroll = true;
 
     /** Selected collage milestone poster page index (0 = Lv.1~20, 1 = Lv.21~40, ...). */
@@ -202,9 +213,14 @@ export class CanvasRenderer {
     this.collageScroll = new ScrollPhysics();
     this.collageListRect = { x: 30, y: 170, w: 300, h: 350 };
 
-    /** Skins modal vertical momentum scroll state (active on compact screens or future packs). */
+    /** Skins modal vertical momentum scroll & live audition animation state. */
     this.skinsScroll = new ScrollPhysics();
     this.skinsListRect = { x: 29, y: 136, w: 302, h: 380 };
+    /** @type {{ skinId: string; startMs: number; untilMs: number }} */
+    this.skinPreviewAnim = { skinId: '', startMs: -9999, untilMs: -9999 };
+
+    /** P1-5: On-demand 3-domino rule legend popover when bottom legend is collapsed (Lv.6+). */
+    this.legendTipOpen = false;
 
     /** Dynamic interactive skin mascot state (4-frame cel loops + 2nd-order spring physics + particles). */
     this.mascot = {
@@ -253,9 +269,14 @@ export class CanvasRenderer {
     this.syncLevelVisuals();
   }
 
-  /** @returns {string | undefined} */
+  /** @returns {string} */
   getTodayDateKey() {
-    return this.cloudSync ? this.cloudSync.getTodayDateKey() : undefined;
+    if (this.cloudSync) return this.cloudSync.getTodayDateKey();
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
   /** @returns {boolean} */
@@ -418,7 +439,12 @@ export class CanvasRenderer {
     const isThemedMascot = this.getSkin().id !== 'warm_wood';
     // Generous vertical headroom above board so dynamic 1:1 mascots & humble wood awning clear Row 2 HUD cleanly
     const mascotGap = isThemedMascot ? (this.logicalH >= 700 ? 66 : 36) : (this.logicalH >= 700 ? 60 : 44);
-    const bottomReserve = (this.logicalH < 700 ? 136 : 152) + safeBotLogical;
+    // P1-5: Past novice Lv.1-5, the 3-domino legend folds into a '?' popover, reclaiming ~28px for a roomier board
+    const compactLegend = snap.level.def.levelId > 5;
+    const baseBottomReserve = compactLegend
+      ? (this.logicalH < 700 ? 108 : 124)
+      : (this.logicalH < 700 ? 136 : 152);
+    const bottomReserve = baseBottomReserve + safeBotLogical;
 
     const maxDim = Math.max(W, H);
     const gap = maxDim >= 15 ? 1.5 : (maxDim >= 11 ? 2 : CELL_GAP_PX);
@@ -477,6 +503,108 @@ export class CanvasRenderer {
   }
 
   /**
+   * Smart standing-domino hit-test for compact 14x14-16x16 phone grids:
+   * prefers an exact hit on a standing domino, and falls back to snapping onto the nearest
+   * standing domino within a tight edge margin (`<= 0.45 * step`) when touching gaps/corners.
+   * @param {number} lx
+   * @param {number} ly
+   * @returns {number}
+   */
+  hitTestStandingCell(lx, ly) {
+    const level = this.engine.currentLevel();
+    const { W, H, present, types } = level;
+    const fallen = this.engine.fallen;
+    const direct = this.hitTestCell(lx, ly);
+    if (direct >= 0 && present[direct] && fallen[direct] !== 1) {
+      return direct;
+    }
+
+    const { gridX, gridY, cellSize, gap } = this.board;
+    const step = cellSize + gap;
+    const maxMargin = Math.max(5, Math.min(11, step * 0.45));
+    const maxDist2 = maxMargin * maxMargin;
+    const approxX = Math.floor((lx - gridX) / step);
+    const approxY = Math.floor((ly - gridY) / step);
+    const minX = Math.max(0, approxX - 1);
+    const maxX = Math.min(W - 1, approxX + 1);
+    const minY = Math.max(0, approxY - 1);
+    const maxY = Math.min(H - 1, approxY + 1);
+
+    let bestIdx = -1;
+    let bestD2 = maxDist2 + 1;
+    for (let y = minY; y <= maxY; y++) {
+      const by = gridY + y * step;
+      const dy = ly < by ? (by - ly) : (ly > by + cellSize ? (ly - (by + cellSize)) : 0);
+      for (let x = minX; x <= maxX; x++) {
+        const idx = y * W + x;
+        if (!present[idx] || fallen[idx] === 1 || types[idx] === '=') continue;
+        const bx = gridX + x * step;
+        const dx = lx < bx ? (bx - lx) : (lx > bx + cellSize ? (lx - (bx + cellSize)) : 0);
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= maxDist2 && d2 < bestD2) {
+          bestD2 = d2;
+          bestIdx = idx;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  /**
+   * @param {string} id
+   * @param {any} [payload]
+   * @returns {boolean}
+   */
+  isHitPressed(id, payload) {
+    if (!this.pressedHit || this.pressedHit.id !== id) return false;
+    return payload === undefined ? true : this.pressedHit.payload === payload;
+  }
+
+  /**
+   * Smooth elastic BackOut pop-in state for modal overlays.
+   * @param {number} nowMs
+   * @returns {{ scale: number; alpha: number }}
+   */
+  getModalPopState(nowMs) {
+    if (this.overlayOpenMs < 0 || nowMs <= 0) return { scale: 1, alpha: 1 };
+    const el = nowMs - this.overlayOpenMs;
+    if (el < 0 || el >= 195) return { scale: 1, alpha: 1 };
+    const t = el / 195;
+    const u = t - 1;
+    const ease = 1 + 2.45 * u * u * u + 1.45 * u * u;
+    return {
+      scale: 0.92 + 0.08 * ease,
+      alpha: Math.min(1, 0.22 + 0.78 * (1 - Math.pow(1 - t, 2)))
+    };
+  }
+
+  /**
+   * Smooth slide-up pop-in state for inline win / fail panels.
+   * @param {number} nowMs
+   * @returns {{ offsetY: number; alpha: number }}
+   */
+  getEndPanelPopState(nowMs) {
+    if (this.endPanelOpenMs < 0 || nowMs <= 0) return { offsetY: 0, alpha: 1 };
+    const el = nowMs - this.endPanelOpenMs;
+    if (el < 0 || el >= 190) return { offsetY: 0, alpha: 1 };
+    const t = el / 190;
+    const u = t - 1;
+    const ease = 1 + 2.2 * u * u * u + 1.2 * u * u;
+    return {
+      offsetY: (1 - ease) * 14,
+      alpha: Math.min(1, 0.22 + 0.78 * (1 - Math.pow(1 - t, 2)))
+    };
+  }
+
+  /**
+   * Highlight the bottom Undo button briefly when hint detects a dead-end state.
+   * @param {number} nowMs
+   */
+  triggerUndoGuide(nowMs) {
+    this.undoGuideUntilMs = nowMs + 2400;
+  }
+
+  /**
    * @param {number} lx
    * @param {number} ly
    * @returns {HitBox | null}
@@ -492,37 +620,28 @@ export class CanvasRenderer {
   }
 
   /**
-   * Scheme B 4x4 sprites are retired in favor of crisp 1-domino=1-glossy-pixel art (<=16x16).
-   * Kept as a compatibility helper returning `false` unless an explicit sprite atlas is supplied.
-   * @param {CompiledLevel | null | undefined} level
-   * @returns {boolean}
-   */
-  hasSpriteArt(level) {
-    return Boolean(this.hdArtEnabled && level && this.levelArt && this.levelArt.hasLevel(level));
-  }
-
-  /**
-   * Whether seamless win fusion + storybook contour framing is active (enabled for all pure 1x1 pixel levels).
+   * Seamless win fusion + storybook contour framing is active for all pure 1x1 pixel levels.
    * @param {CompiledLevel | null | undefined} level
    * @returns {boolean}
    */
   isHdMode(level) {
-    return Boolean(this.hdArtEnabled && level);
+    return Boolean(level);
   }
 
   /**
-   * Toggle HD 2x2 sub-pixel + win fusion mode (used for live before/after previews).
-   * @param {boolean} enabled
+   * Trigger a playful visual ripple & mini-mascot bounce on a skin card while its sound preview plays.
+   * @param {string} skinId
+   * @param {number} nowMs
    */
-  setHdArtEnabled(enabled) {
-    this.hdArtEnabled = Boolean(enabled);
-    this.fusedCacheKey = '';
-    const snap = this.engine.getSnapshot();
-    this.winFusionComplete = snap.ended === 'won' && this.isHdMode(snap.level) && this.winWaveStartMs === 0;
-    this.rebuildSettledCache();
+  triggerSkinPreview(skinId, nowMs) {
+    const base = nowMs > 0 ? nowMs : this.lastRenderMs;
+    this.skinPreviewAnim = { skinId, startMs: base, untilMs: base + 650 };
   }
 
-  syncLevelVisuals() {
+  /**
+   * @param {number} [nowMs=-1]
+   */
+  syncLevelVisuals(nowMs = -1) {
     const snap = this.engine.getSnapshot();
     this.visualDown = new Uint8Array(snap.fallen);
     const liveFallen = Math.max(0, snap.level.total - snap.remainingStanding);
@@ -533,12 +652,18 @@ export class CanvasRenderer {
     this.fallAnims = [];
     this.undoAnims = [];
     this.wiggleAnim = null;
+    this.bridgeFlashes.clear();
+    const introBase = nowMs >= 0 ? nowMs : this.lastRenderMs;
+    this.boardIntroStartMs = (liveFallen === 0 && introBase > 0) ? introBase : -9999;
     this.winWaveStartMs = 0;
     this.winFusionComplete = snap.ended === 'won' && this.isHdMode(snap.level);
     this.fusedCacheKey = '';
     this.comboCount = 0;
     this.comboLabel = '';
+    this.comboTier = 0;
     this.comboHideAtMs = 0;
+    this.undoGuideUntilMs = 0;
+    this.legendTipOpen = false;
     this.dragVisual = null;
     this.particles.clear();
     this.mascot.pose = 'idle';
@@ -558,14 +683,49 @@ export class CanvasRenderer {
   }
 
   /**
+   * Visually crack a Heavy ('2') domino upon its 1st hit (switches sprite from '2' to '2c', shakes & bursts stone chips).
+   * @param {number} cellIndex
+   * @param {number} nowMs
+   */
+  triggerCrack(cellIndex, nowMs) {
+    this.boardIntroStartMs = -9999;
+    this.undoGuideUntilMs = 0;
+    this.visualDown[cellIndex] = 2;
+    this.wiggleAnim = { cellIndex, startMs: nowMs };
+    const { W } = this.engine.currentLevel();
+    const { gridX, gridY, cellSize, gap } = this.board;
+    const tileCx = gridX + (cellIndex % W) * (cellSize + gap) + cellSize / 2;
+    const tileCy = gridY + Math.floor(cellIndex / W) * (cellSize + gap) + cellSize / 2;
+    this.particles.spawnHeavyCrack(tileCx, tileCy);
+  }
+
+  /**
+   * Visually illuminate a Bridge ('=') tile as a domino wave crosses over it without stopping.
+   * @param {number} cellIndex
+   * @param {Dir} dir
+   * @param {number} nowMs
+   */
+  triggerBridgePass(cellIndex, dir, nowMs) {
+    this.bridgeFlashes.set(cellIndex, nowMs);
+    const { W } = this.engine.currentLevel();
+    const { gridX, gridY, cellSize, gap } = this.board;
+    const [dy, dx] = DV[dir];
+    const tileCx = gridX + (cellIndex % W) * (cellSize + gap) + cellSize / 2;
+    const tileCy = gridY + Math.floor(cellIndex / W) * (cellSize + gap) + cellSize / 2;
+    this.particles.spawnBridgeShimmer(tileCx, tileCy, dx, dy);
+  }
+
+  /**
    * @param {number} cellIndex
    * @param {Dir} dir
    * @param {number} comboN
    * @param {number} nowMs
    */
   triggerFall(cellIndex, dir, comboN, nowMs) {
+    this.boardIntroStartMs = -9999;
+    this.undoGuideUntilMs = 0;
     const level = this.engine.currentLevel();
-    if (!this.visualDown[cellIndex]) {
+    if (this.visualDown[cellIndex] !== 1) {
       this.visualDown[cellIndex] = 1;
       this.visualFallenCount = Math.min(level.total, this.visualFallenCount + 1);
       this.progressPulseMs = nowMs;
@@ -577,12 +737,25 @@ export class CanvasRenderer {
     const { W } = level;
     const { gridX, gridY, cellSize, gap } = this.board;
     const [dy, dx] = DV[dir];
-    const cx = gridX + (cellIndex % W) * (cellSize + gap) + cellSize / 2 + dx * cellSize * 0.45;
-    const cy = gridY + Math.floor(cellIndex / W) * (cellSize + gap) + cellSize / 2 + dy * cellSize * 0.45;
-    this.particles.spawnDust(cx, cy, dx, dy, this.getSkin().particleColors);
+    const tileCx = gridX + (cellIndex % W) * (cellSize + gap) + cellSize / 2;
+    const tileCy = gridY + Math.floor(cellIndex / W) * (cellSize + gap) + cellSize / 2;
+    const cx = tileCx + dx * cellSize * 0.45;
+    const cy = tileCy + dy * cellSize * 0.45;
+    const skinColors = this.getSkin().particleColors;
+    if (tp === '+') {
+      this.particles.spawnSplitBurst(tileCx, tileCy, skinColors);
+    } else if (tp === '^' || tp === '>' || tp === 'v' || tp === '<') {
+      this.particles.spawnTurnSpark(tileCx, tileCy, dx, dy);
+    } else if (tp === '2') {
+      this.particles.spawnHeavyCrack(tileCx, tileCy);
+      this.particles.spawnDust(cx, cy, dx, dy, skinColors);
+    } else {
+      this.particles.spawnDust(cx, cy, dx, dy, skinColors);
+    }
 
     this.comboCount = comboN;
     this.comboLabel = `×${comboN}`;
+    this.comboTier = comboN >= 130 ? 3 : (comboN >= 80 ? 2 : (comboN >= 40 ? 1 : 0));
     this.comboBumpMs = nowMs;
     this.comboHideAtMs = nowMs + 99999;
   }
@@ -596,11 +769,16 @@ export class CanvasRenderer {
     this.visualFallenCount = Math.max(0, snap.level.total - snap.remainingStanding);
     this.preCascadeBestChain = Math.max(this.preCascadeBestChain, snap.bestChainInLevel, chainSize);
     if (chainSize >= 12) {
-      const praise = chainSize >= 40 ? '超级连锁！' : (chainSize >= 25 ? '太爽了！' : '漂亮！');
+      const praise = chainSize >= 130
+        ? '绝美大连锁！'
+        : (chainSize >= 80
+          ? '超强连锁！'
+          : (chainSize >= 40 ? '超级连锁！' : (chainSize >= 25 ? '太爽了！' : '漂亮！')));
+      this.comboTier = chainSize >= 130 ? 3 : (chainSize >= 80 ? 2 : (chainSize >= 40 ? 1 : 0));
       this.comboLabel = `×${chainSize} ${praise}`;
       this.comboBumpMs = nowMs;
-      this.comboHideAtMs = nowMs + 1350;
-      this.shakeEndMs = nowMs + 220;
+      this.comboHideAtMs = nowMs + (chainSize >= 80 ? 1600 : 1350);
+      this.shakeEndMs = nowMs + (chainSize >= 80 ? 250 : 210);
     } else {
       this.comboHideAtMs = nowMs + 550;
     }
@@ -624,14 +802,16 @@ export class CanvasRenderer {
    * @param {number} nowMs
    */
   triggerUndoVisual(restoredCells, nowMs) {
+    this.undoGuideUntilMs = 0;
+    this.bridgeFlashes.clear();
     const level = this.engine.currentLevel();
     for (const i of restoredCells) {
-      this.visualDown[i] = 0;
+      this.visualDown[i] = this.engine.fallen[i] || 0;
       this.undoAnims.push({ cellIndex: i, startMs: nowMs, delayMs: Math.random() * 110 });
     }
     let cnt = 0;
     for (let i = 0; i < level.present.length; i++) {
-      if (level.present[i] && this.visualDown[i]) cnt++;
+      if (level.present[i] && level.types[i] !== '=' && this.visualDown[i] === 1) cnt++;
     }
     this.visualFallenCount = cnt;
     this.preCascadeBestChain = this.engine.bestChainInLevel;
@@ -725,6 +905,7 @@ export class CanvasRenderer {
    * @param {number} dtSec
    */
   render(nowMs, dtSec) {
+    this.lastRenderMs = nowMs;
     this.particles.update(dtSec);
     this.stepScrollPhysics(dtSec);
     this.hitBoxes = [];
@@ -754,6 +935,16 @@ export class CanvasRenderer {
     const snap = this.engine.getSnapshot();
     const dpr = this.vp.dpr;
 
+    // Track modal & end-panel transitions for smooth elastic pop-in animations
+    if (this.overlay !== this._prevOverlay) {
+      this.overlayOpenMs = this.overlay !== 'none' ? nowMs : -9999;
+      this._prevOverlay = this.overlay;
+    }
+    if (snap.ended !== this._prevEnded) {
+      this.endPanelOpenMs = snap.ended !== 'playing' ? nowMs : -9999;
+      this._prevEnded = snap.ended;
+    }
+
     // Physical backdrop
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
@@ -772,8 +963,10 @@ export class CanvasRenderer {
     ctx.translate(this.offsetX, 0);
     ctx.scale(this.scale, this.scale);
 
-    // Shared AI fairytale night village background across every screen
+    // Shared AI fairytale night village background + per-skin procedural ambient veil & motes
     this.atlas.drawBgCover(ctx, this.logicalW, this.logicalH);
+    const ambientIntensity = this.screen === 'play' ? 1.0 : (this.screen === 'select' ? 0.65 : 0.45);
+    drawSkinAmbientBackdrop(ctx, skin, this.logicalW, this.logicalH, nowMs, ambientIntensity);
 
     if (this.screen === 'splash') {
       drawSplashScreen(this, ctx, nowMs);
@@ -874,19 +1067,32 @@ export class CanvasRenderer {
       if (snap.ended === 'playing') {
         drawBottomToolbar(this, ctx, snap, skin, nowMs);
       } else if (snap.ended === 'won') {
-        drawWinPanel(this, ctx, snap, skin);
+        drawWinPanel(this, ctx, snap, skin, nowMs);
       } else {
-        drawFailPanel(this, ctx, snap, skin);
+        drawFailPanel(this, ctx, snap, skin, nowMs);
       }
 
       drawComplianceFooter(this, ctx);
     }
 
-    // Active full-canvas modal overlays
-    if (this.overlay === 'leaderboard') drawLeaderboardOverlay(this, ctx, skin);
-    else if (this.overlay === 'skins') drawSkinsOverlay(this, ctx, skin, nowMs);
-    else if (this.overlay === 'collage') drawCollageOverlay(this, ctx, skin);
-    else if (this.overlay === 'info') drawInfoOverlay(this, ctx, skin);
+    // Active full-canvas modal overlays with unified elastic pop-in & smooth backdrop dim
+    if (this.overlay !== 'none') {
+      const pop = this.getModalPopState(nowMs);
+      ctx.save();
+      ctx.fillStyle = `rgba(14, 16, 36, ${(0.64 * pop.alpha).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.logicalW, this.logicalH);
+      ctx.globalAlpha = pop.alpha;
+      if (Math.abs(pop.scale - 1) > 0.001) {
+        ctx.translate(this.logicalW * 0.5, this.logicalH * 0.5);
+        ctx.scale(pop.scale, pop.scale);
+        ctx.translate(-this.logicalW * 0.5, -this.logicalH * 0.5);
+      }
+      if (this.overlay === 'leaderboard') drawLeaderboardOverlay(this, ctx, skin);
+      else if (this.overlay === 'skins') drawSkinsOverlay(this, ctx, skin, nowMs);
+      else if (this.overlay === 'collage') drawCollageOverlay(this, ctx, skin);
+      else if (this.overlay === 'info') drawInfoOverlay(this, ctx, skin);
+      ctx.restore();
+    }
 
     drawToast(this, ctx, nowMs);
     ctx.restore();

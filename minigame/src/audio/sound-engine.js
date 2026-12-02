@@ -309,6 +309,48 @@ export class SoundEngine {
   }
 
   /**
+   * Deep resonant stone-wood thud + crisp bronze ping when a Heavy ('2') domino cracks on its 1st hit.
+   * Strictly unchained .connect() for iOS WeChat WebAudio safety.
+   */
+  playHeavyCrack() {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      safeSetAt(o.frequency, 215, t);
+      safeExpRamp(o.frequency, 118, t + 0.065);
+      const g = this.ctx.createGain();
+      safeSetAt(g.gain, 0.0008, t);
+      safeLinearRamp(g.gain, 0.145, t + 0.004);
+      safeExpRamp(g.gain, 0.0008, t + 0.12);
+      o.connect(g);
+      g.connect(this.ctx.destination);
+      o.start(t);
+      o.stop(t + 0.13);
+
+      // Warm metallic harmonic crack shimmer (D5 + A5)
+      this.spawnNote(587.33, 0.11, 0.055, 0.004, 'sine', 0.003);
+      this.spawnNote(880.0, 0.09, 0.032, 0.012, 'sine', 0.003);
+    } catch {
+      // ignore iOS WebAudio edge errors
+    }
+    if (this.haptics) this.platform.vibrateShort('medium');
+  }
+
+  /**
+   * Airy wooden-arch glint chime when a domino wave crosses over a Bridge ('=') tile.
+   * Harmonically locked to G-major pentatonic (B5 + D6).
+   * @param {number} layer
+   */
+  playBridgePass(layer) {
+    if (!this.ctx || this.muted) return;
+    const f = pentatonicFreq(Math.min(10, layer + 2));
+    this.spawnNote(f * 1.5, 0.18, 0.042, 0, 'sine', 0.004);
+    this.spawnNote(f * 2.0, 0.14, 0.022, 0.014, 'sine', 0.004);
+  }
+
+  /**
    * Throttled light haptic pulse during cascade (>= 45ms spacing).
    * @param {number} nowMs
    */
@@ -562,6 +604,52 @@ export class SoundEngine {
         this.spawnNote(1174.66, 0.20, 0.024, 0.15, 'sine', 0.005);
       }
       if (mood === 'pet' && this.haptics) this.platform.vibrateShort('light');
+    }
+  }
+
+  /**
+   * Audition a skin's signature 3-note G-major pentatonic timbre plus its mascot's playful chirp
+   * without mutating the currently equipped `this.soundStyle`.
+   * Strictly unchained .connect() for iOS WeChat WebAudio safety.
+   * @param {string} skinId
+   * @param {SkinDef['soundStyle']} soundStyle
+   */
+  playSkinPreview(skinId, soundStyle) {
+    if (!this.ctx || this.muted) return;
+    const prevStyle = this.soundStyle;
+    const layers = [0, 2, 4];
+    try {
+      for (let idx = 0; idx < layers.length; idx++) {
+        const f = pentatonicFreq(layers[idx]);
+        const d = idx * 0.095;
+        if (soundStyle === 'marimba') {
+          this.spawnNote(f, 0.36, 0.145, d, 'sine', 0.005);
+          this.spawnNote(f * 1.0018, 0.30, 0.044, d + 0.004, 'sine', 0.008);
+          this.spawnNote(f * 2.0, 0.18, 0.032, d, 'sine', 0.004);
+        } else if (soundStyle === 'musicbox') {
+          this.spawnNote(f * 2, 0.46, 0.095, d, 'sine', 0.003);
+          this.spawnNote(f * 2.0022, 0.38, 0.040, d + 0.004, 'sine', 0.006);
+          this.spawnNote(f, 0.28, 0.046, d + 0.004, 'sine', 0.006);
+        } else if (soundStyle === 'bamboo') {
+          this.spawnGlide(285, 410, 0.036, 0.075, d, 'sine');
+          this.spawnNote(f, 0.28, 0.140, d, 'sine', 0.0045);
+          this.spawnNote(f * 2.0, 0.16, 0.036, d, 'sine', 0.0035);
+        } else {
+          this.spawnNote(f, 0.36, 0.140, d, 'sine', 0.0045);
+          this.spawnNote(f * 1.0019, 0.30, 0.044, d + 0.004, 'sine', 0.007);
+          this.spawnNote(f * 2.0, 0.16, 0.034, d, 'sine', 0.0035);
+        }
+      }
+      // Schedule gentle furin echo shimmer on top of the 3rd note
+      this.spawnNote(pentatonicFreq(4) * 2, 0.32, 0.022, 0.28, 'sine', 0.010);
+      // Pair with the perched mascot's signature voice (warm_wood has no mascot)
+      if (skinId !== 'warm_wood') {
+        this.playMascotSound(skinId, 'pet');
+      } else if (this.haptics) {
+        this.platform.vibrateShort('light');
+      }
+    } finally {
+      this.soundStyle = prevStyle;
     }
   }
 

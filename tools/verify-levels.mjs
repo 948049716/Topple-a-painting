@@ -38,6 +38,8 @@ for (let idx = 0; idx < levels.length; idx++) {
   let spec = 0;
   let turns = 0;
   let splits = 0;
+  let heavies = 0;
+  let bridges = 0;
   let borderCells = 0;
   let borderDarkK = 0;
   for (let i = 0; i < lv.W * lv.H; i++) {
@@ -50,7 +52,10 @@ for (let idx = 0; idx < levels.length; idx++) {
     if (tp && tp !== '.') {
       spec++;
       if (tp === '+') splits++;
-      else turns++;
+      else if (tp === '2') heavies++;
+      else if (tp === '=') bridges++;
+      else if (tp === '^' || tp === '>' || tp === 'v' || tp === '<') turns++;
+      else throw new Error(`Lv.${def.levelId} invalid tile type "${tp}"`);
     }
     const cy = Math.floor(i / lv.W);
     const cx = i % lv.W;
@@ -96,45 +101,13 @@ for (let idx = 0; idx < levels.length; idx++) {
       'keep pixel art borderless because renderer already draws thin #3b2216 contour'
     );
   }
-
-  // Validate required 2x2 hdArt sub-pixel grid strictly matches present domino mask
   if (def.hdArt !== undefined) {
-    if (!Array.isArray(def.hdArt) || def.hdArt.length !== lv.H * 2) {
-      throw new Error(`Lv.${def.levelId} hdArt height mismatch: expected ${lv.H * 2}`);
-    }
-    for (let hy = 0; hy < lv.H * 2; hy++) {
-      if (typeof def.hdArt[hy] !== 'string' || def.hdArt[hy].length !== lv.W * 2) {
-        throw new Error(`Lv.${def.levelId} hdArt row ${hy} width mismatch: expected ${lv.W * 2}`);
-      }
-    }
-    for (let by = 0; by < lv.H; by++) {
-      for (let bx = 0; bx < lv.W; bx++) {
-        const hasDomino = Boolean(lv.present[by * lv.W + bx]);
-        let filled = 0;
-        for (let dy = 0; dy < 2; dy++) {
-          for (let dx = 0; dx < 2; dx++) {
-            const ch = def.hdArt[by * 2 + dy][bx * 2 + dx];
-            if (ch !== '.') {
-              if (!ART_PALETTE[ch]) {
-                throw new Error(`Lv.${def.levelId} hdArt invalid palette color "${ch}"`);
-              }
-              if (!hasDomino) {
-                throw new Error(`Lv.${def.levelId} hdArt pixel (${by * 2 + dy},${bx * 2 + dx}) outside domino mask`);
-              }
-              filled++;
-            }
-          }
-        }
-        if (hasDomino && filled === 0) {
-          throw new Error(`Lv.${def.levelId} hdArt domino (${by},${bx}) has 0 filled sub-pixels`);
-        }
-      }
-    }
+    throw new Error(`Lv.${def.levelId} contains retired legacy hdArt field (use pure 1x1 art only)`);
   }
 
-  const pSpec = spec / lv.total;
+  const pSpec = spec / (lv.total + bridges);
   if (pSpec < 0.08 || pSpec > 0.30 || turns < 1 || splits < 1) {
-    throw new Error(`Lv.${def.levelId} special ratio violation: ${(pSpec * 100).toFixed(1)}% (T${turns}/S${splits})`);
+    throw new Error(`Lv.${def.levelId} special ratio violation: ${(pSpec * 100).toFixed(1)}% (T${turns}/S${splits}/H${heavies}/B${bridges})`);
   }
 
   // Replay sol & assert 100% clear + min coverage
@@ -149,21 +122,25 @@ for (let idx = 0; idx < levels.length; idx++) {
       throw new Error(`Lv.${def.levelId} sol[${stepIdx}] out of bounds: (${y},${x})`);
     }
     const cellIdx = y * lv.W + x;
-    if (!lv.present[cellIdx] || fallen[cellIdx]) {
+    if (!lv.present[cellIdx] || fallen[cellIdx] === 1) {
       throw new Error(`Lv.${def.levelId} sol[${stepIdx}] targets empty or already-fallen cell (${y},${x})`);
+    }
+    const tp = lv.types[cellIdx];
+    if (tp === '=') {
+      throw new Error(`Lv.${def.levelId} sol[${stepIdx}] targets unpushable bridge cell (${y},${x})`);
     }
     if (!DIRS.includes(dir)) {
       throw new Error(`Lv.${def.levelId} sol[${stepIdx}] has invalid dir "${dir}"`);
     }
-    const tp = lv.types[cellIdx];
-    if (tp && tp !== '.' && tp !== '+' && dir !== tp) {
+    if ((tp === '^' || tp === '>' || tp === 'v' || tp === '<') && dir !== tp) {
       throw new Error(`Lv.${def.levelId} sol[${stepIdx}] dir "${dir}" mismatches turn domino "${tp}" at (${y},${x})`);
     }
     const r = simulatePush(lv.H, lv.W, lv.present, lv.types, fallen, y, x, dir);
     fallen = r.nextFallen;
-    sizes.push(r.events.length);
+    const fell = r.events.filter(ev => !ev.kind || ev.kind === 'fall').length;
+    sizes.push(fell);
   }
-  if (countStanding(lv.present, fallen) !== 0) {
+  if (countStanding(lv.present, fallen, lv.types) !== 0) {
     throw new Error(`Lv.${def.levelId} standard sol does not clear all dominoes`);
   }
   const minSz = Math.min(...sizes);
@@ -181,8 +158,8 @@ for (let idx = 0; idx < levels.length; idx++) {
       throw new Error(`Lv.${def.levelId} failed tightness proof: solvable in ${def.limit - 1} pushes!`);
     }
   }
-  const hdTag = lv.hdScale === 2 ? `, hd=${lv.hdW}x${lv.hdH}` : '';
-  console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}${hdTag}, n=${lv.total}, L=${def.limit}, ${sizes.join('+')}, L-1 proven unsolvable)`);
+  const mechTag = (heavies || bridges) ? `, H${heavies}/B${bridges}` : '';
+  console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}, n=${lv.total}, L=${def.limit}${mechTag}, ${sizes.join('+')}, L-1 proven unsolvable)`);
 }
 
 // Cross-level deduplication & rotation gate (D4 canonical art/layout/solution + fuzzy IoU + rotation)

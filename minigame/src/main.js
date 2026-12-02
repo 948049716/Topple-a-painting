@@ -12,7 +12,6 @@ import { GameEngine } from './core/engine.js';
 import { buildCloudKVData } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
-import { LevelArtAtlas } from './renderer/level-art-atlas.js';
 import { UIAtlas, setGameFontFamily } from './renderer/ui-atlas.js';
 import { CloudSyncService } from './services/cloud-sync.js';
 
@@ -27,7 +26,6 @@ import { CloudSyncService } from './services/cloud-sync.js';
  */
 export async function bootstrap(platform) {
   const atlas = new UIAtlas(platform);
-  const levelArt = new LevelArtAtlas(platform);
   const [packList, , fontFamily] = await Promise.all([
     Promise.all(
       LEVEL_PACK_FILES.map(f => /** @type {Promise<LevelDef[]>} */ (platform.loadJson(f)))
@@ -51,7 +49,7 @@ export async function bootstrap(platform) {
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
   sound.startBgm('assets/bgm_sunny_atelier.mp3');
 
-  const renderer = new CanvasRenderer(platform, engine, atlas, cloudSync, levelArt);
+  const renderer = new CanvasRenderer(platform, engine, atlas, cloudSync);
 
   const launchParams = platform.getLaunchParams
     ? platform.getLaunchParams()
@@ -86,8 +84,22 @@ export async function bootstrap(platform) {
   /** @type {{ triggerMs: number; ev: CascadeEvent; comboN: number; voiceInLayer: number }[]} */
   let pendingSteps = [];
   let cascadeEndAtMs = 0;
+  let cascadeFastForwarded = false;
   let lastFrameMs = 0;
   let currentNowMs = 0;
+
+  function speedUpCascade() {
+    if (!engine.busy || cascadeFastForwarded || pendingSteps.length < 2) return;
+    cascadeFastForwarded = true;
+    const now = currentNowMs;
+    for (let i = 0; i < pendingSteps.length; i++) {
+      const rem = Math.max(0, pendingSteps[i].triggerMs - now);
+      pendingSteps[i].triggerMs = now + rem * 0.42;
+    }
+    const lastTrigger = pendingSteps[pendingSteps.length - 1].triggerMs;
+    cascadeEndAtMs = Math.max(now + 120, lastTrigger + Math.round(CASCADE_TAIL_MS * 0.6));
+    renderer.showToast('加快播放 2×', now);
+  }
 
   // Bind engine domain events -> audio + renderer + analytics + CloudBase sync
   engine.onEvent(ev => {
@@ -95,13 +107,15 @@ export async function bootstrap(platform) {
     if (ev.type === 'LEVEL_LOADED') {
       pendingSteps = [];
       cascadeEndAtMs = 0;
+      cascadeFastForwarded = false;
       sound.setBgmDucking(false);
-      renderer.syncLevelVisuals();
+      renderer.syncLevelVisuals(now);
       platform.reportEvent('level_start', {
         level_id: ev.levelId,
         is_replay: Boolean(save.data.clearedLevels[ev.levelId])
       });
     } else if (ev.type === 'CASCADE_STARTED') {
+      cascadeFastForwarded = false;
       sound.setBgmDucking(true);
       if (ev.events.length > 0) {
         renderer.onMascotPushStart(ev.events[0].cellIndex, now);
@@ -114,12 +128,14 @@ export async function bootstrap(platform) {
       }
       /** @type {Record<number, number>} */
       const perLayer = {};
-      pendingSteps = ev.events.map((step, idx) => {
+      let fallCombo = 0;
+      pendingSteps = ev.events.map(step => {
         perLayer[step.layer] = (perLayer[step.layer] || 0) + 1;
+        if (!step.kind || step.kind === 'fall') fallCombo++;
         return {
           triggerMs: now + layerTimes[step.layer],
           ev: step,
-          comboN: idx + 1,
+          comboN: fallCombo,
           voiceInLayer: perLayer[step.layer]
         };
       });
@@ -127,9 +143,10 @@ export async function bootstrap(platform) {
       platform.reportEvent('push_executed', {
         level_id: engine.currentLevel().def.levelId,
         push_idx: ev.pushIndex,
-        chain_size: ev.events.length
+        chain_size: fallCombo
       });
     } else if (ev.type === 'CASCADE_FINISHED') {
+      cascadeFastForwarded = false;
       sound.setBgmDucking(false);
       renderer.onCascadeFinishedVisual(ev.chainSize, now);
     } else if (ev.type === 'TAP_NEED_SWIPE') {
@@ -152,6 +169,9 @@ export async function bootstrap(platform) {
         action_type: 'hint',
         hints_left: ev.hintsLeft
       });
+    } else if (ev.type === 'HINT_OFF_PATH') {
+      renderer.triggerUndoGuide(now);
+      sound.playUndo();
     } else if (ev.type === 'LEVEL_WON') {
       renderer.triggerWinCelebration(now);
       renderer.onMascotWin(now);
@@ -161,6 +181,13 @@ export async function bootstrap(platform) {
         platform.submitLeaderboardScore(buildCloudKVData(save));
       }
       cloudSync.scheduleSyncSave(300);
+      // Completing Daily Challenge gently awards today's authoritative online Beijing check-in if not yet checked in
+      if (ev.dailyDateKey && cloudSync.ready) {
+        const todayKey = cloudSync.getTodayDateKey();
+        if (todayKey && !save.hasCheckedInToday(todayKey)) {
+          void cloudSync.checkIn();
+        }
+      }
       if (ev.newlyUnlockedSkins.length) {
         const s = getSkinById(ev.newlyUnlockedSkins[0]);
         renderer.showToast(`🎉 解锁新皮肤：${s.name}！`, now);
@@ -173,6 +200,7 @@ export async function bootstrap(platform) {
         pushes_used: ev.pushesUsed,
         best_chain: ev.bestChain,
         is_perfect: ev.isPerfect,
+        is_daily: Boolean(ev.dailyDateKey),
         duration_sec: Math.round((Date.now() - engine.levelStartTs) / 1000)
       });
     } else if (ev.type === 'LEVEL_FAILED') {
@@ -224,7 +252,8 @@ export async function bootstrap(platform) {
     cloudSync,
     totalLevels: levelDefs.length,
     getNowMs,
-    dispatchAction
+    dispatchAction,
+    speedUpCascade
   });
 
   const bootEpochMs = Date.now();
@@ -239,11 +268,20 @@ export async function bootstrap(platform) {
     while (pendingSteps.length > 0 && pendingSteps[0].triggerMs <= ts) {
       const item = pendingSteps.shift();
       if (!item) break;
-      renderer.triggerFall(item.ev.cellIndex, item.ev.fallDir, item.comboN, ts);
-      sound.playClack(item.ev.layer, item.voiceInLayer);
-      sound.pulseCascadeHaptic(ts);
-      if (renderer.onMascotCascadeStep(item.ev.cellIndex, item.comboN, ts)) {
-        sound.playMascotSound(save.getActiveSkinId(), 'combo');
+      const kind = item.ev.kind;
+      if (kind === 'crack') {
+        renderer.triggerCrack(item.ev.cellIndex, ts);
+        sound.playHeavyCrack();
+      } else if (kind === 'bridge') {
+        renderer.triggerBridgePass(item.ev.cellIndex, item.ev.fallDir, ts);
+        sound.playBridgePass(item.ev.layer);
+      } else {
+        renderer.triggerFall(item.ev.cellIndex, item.ev.fallDir, item.comboN, ts);
+        sound.playClack(item.ev.layer, item.voiceInLayer);
+        sound.pulseCascadeHaptic(ts);
+        if (renderer.onMascotCascadeStep(item.ev.cellIndex, item.comboN, ts)) {
+          sound.playMascotSound(save.getActiveSkinId(), 'combo');
+        }
       }
     }
 
@@ -259,5 +297,5 @@ export async function bootstrap(platform) {
 
   renderer.render(0, 1 / 60);
   platform.requestAnimationFrame(frame);
-  return { engine, save, sound, renderer, atlas, levelArt, cloudSync };
+  return { engine, save, sound, renderer, atlas, cloudSync };
 }

@@ -148,6 +148,45 @@ function computeAuthoritativeSkins(baseUnlocked, incomingUnlocked, state) {
   return Array.from(set);
 }
 
+function sanitizeDailyRecords(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, rec] of Object.entries(raw)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !rec || typeof rec !== 'object') continue;
+    const levelId = Math.floor(Number(rec.levelId) || 0);
+    if (levelId < 1 || levelId > MAX_LEVEL_ID) continue;
+    out[k] = {
+      levelId,
+      bestPushes: Math.min(MAX_PUSHES_RECORD, Math.max(1, Math.floor(Number(rec.bestPushes) || 1))),
+      bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(rec.bestChain) || 0))),
+      perfect: Boolean(rec.perfect),
+      completedAt: typeof rec.completedAt === 'number' && Number.isFinite(rec.completedAt) ? rec.completedAt : Date.now()
+    };
+  }
+  return out;
+}
+
+function mergeDailyRecords(a, b) {
+  const left = sanitizeDailyRecords(a);
+  const right = sanitizeDailyRecords(b);
+  const merged = { ...left };
+  for (const [k, rec] of Object.entries(right)) {
+    const prev = merged[k];
+    if (!prev) {
+      merged[k] = { ...rec };
+    } else {
+      merged[k] = {
+        levelId: prev.levelId || rec.levelId,
+        bestPushes: Math.min(prev.bestPushes, rec.bestPushes),
+        bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(prev.bestChain, rec.bestChain)),
+        perfect: Boolean(prev.perfect || rec.perfect),
+        completedAt: Math.min(prev.completedAt, rec.completedAt)
+      };
+    }
+  }
+  return merged;
+}
+
 function makeDefaultUser(openid, nowMs) {
   return {
     _id: openid,
@@ -158,6 +197,7 @@ function makeDefaultUser(openid, nowMs) {
     highestUnlockedLevel: 1,
     currentLevelId: 1,
     clearedLevels: {},
+    dailyRecords: {},
     clearedCount: 0,
     goldFrames: 0,
     globalBestChain: 0,
@@ -178,6 +218,7 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
 
   if (incomingSave && typeof incomingSave === 'object') {
     next.clearedLevels = mergeClearedLevels(baseUser.clearedLevels, incomingSave.clearedLevels);
+    next.dailyRecords = mergeDailyRecords(baseUser.dailyRecords, incomingSave.dailyRecords);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;
@@ -215,6 +256,7 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
       : (next.unlockedSkins.includes(next.equippedSkinId) ? next.equippedSkinId : 'warm_wood');
   } else {
     next.clearedLevels = sanitizeClearedLevels(next.clearedLevels);
+    next.dailyRecords = sanitizeDailyRecords(next.dailyRecords);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;

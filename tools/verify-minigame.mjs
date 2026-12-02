@@ -76,6 +76,14 @@ function stripComments(raw) {
 
 let totalBytes = 0;
 let jsFiles = 0;
+const sizeBuckets = {
+  images: 0,
+  bgm: 0,
+  font: 0,
+  levels: 0,
+  code: 0,
+  other: 0
+};
 /** @type {string[]} */
 const rasterFiles = [];
 
@@ -93,12 +101,19 @@ function walk(dir) {
     if (relFromMg === 'assets/asset_compression_manifest.json') {
       throw new Error('Build-time asset_compression_manifest.json must live at design/asset_compression_manifest.json, not inside minigame/assets/.');
     }
+    const ext = path.extname(entry.name).toLowerCase();
     // WeChat DevTools & miniprogram-ci exclude project.config.json from the uploaded code package
     if (relFromMg !== 'project.config.json') {
-      totalBytes += fs.statSync(full).size;
+      const sz = fs.statSync(full).size;
+      totalBytes += sz;
+      if (RASTER_EXTS.has(ext) || relFromMg === 'assets/ui_master_atlas.json') sizeBuckets.images += sz;
+      else if (ext === '.mp3' || ext === '.m4a' || ext === '.ogg') sizeBuckets.bgm += sz;
+      else if (ext === '.ttf' || ext === '.woff2') sizeBuckets.font += sz;
+      else if (relFromMg.startsWith('levels/')) sizeBuckets.levels += sz;
+      else if (ext === '.js' || relFromMg === 'game.json') sizeBuckets.code += sz;
+      else sizeBuckets.other += sz;
     }
 
-    const ext = path.extname(entry.name).toLowerCase();
     if (RASTER_EXTS.has(ext)) {
       rasterFiles.push(full);
     }
@@ -243,6 +258,10 @@ if (totalBytes > MAX_MAIN_BYTES) {
   throw new Error(`minigame/ size (${totalBytes} B) exceeds 4 MB WeChat limit`);
 }
 
+const headroomKb = ((MAX_MAIN_BYTES - totalBytes) / 1024).toFixed(1);
 console.log(
-  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, PixelArt=1x1(<=16x16), MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB (limit: 4096 KB)`
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, PixelArt=1x1(<=16x16), MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB / 4096 KB (headroom ${headroomKb} KB)`
+);
+console.log(
+  `  PACKAGE BREAKDOWN: images=${(sizeBuckets.images / 1024).toFixed(1)} KB, bgm=${(sizeBuckets.bgm / 1024).toFixed(1)} KB, font=${(sizeBuckets.font / 1024).toFixed(1)} KB, levels=${(sizeBuckets.levels / 1024).toFixed(1)} KB, code=${(sizeBuckets.code / 1024).toFixed(1)} KB`
 );

@@ -31,19 +31,46 @@ export function getCurrentProgressLevelId(r) {
   return firstUncleared ? firstUncleared.def.levelId : total;
 }
 
+const GALLERY_COLS = 4;
+const GALLERY_ROWS_PER_SEC = Math.max(1, Math.ceil(COLLAGE_MILESTONE_STEP / GALLERY_COLS));
+
+/**
+ * Top Y (content coordinates) of a 20-level milestone section ribbon inside the gallery viewport.
+ * @param {CanvasRenderer} r
+ * @param {number} secIdx
+ * @returns {number}
+ */
+export function getGallerySectionTopY(r, secIdx) {
+  const ribbonStep = (r.galleryRibbonH || 22) + 5;
+  const secGap = 4;
+  return r.galleryPadTop + secIdx * (ribbonStep + GALLERY_ROWS_PER_SEC * r.galleryRowPitch + secGap);
+}
+
+/**
+ * Top Y (content coordinates) of a given 4-column card row, accounting for 20-level section ribbons.
+ * @param {CanvasRenderer} r
+ * @param {number} row
+ * @returns {number}
+ */
+export function getGalleryRowTopY(r, row) {
+  const secIdx = Math.floor(row / GALLERY_ROWS_PER_SEC);
+  const localRow = row % GALLERY_ROWS_PER_SEC;
+  const ribbonStep = (r.galleryRibbonH || 22) + 5;
+  return getGallerySectionTopY(r, secIdx) + ribbonStep + localRow * r.galleryRowPitch;
+}
+
 /**
  * Compute target gallery vertical scroll offset showing the current progress row with context.
  * @param {CanvasRenderer} r
  * @returns {number}
  */
 export function getProgressTargetScrollY(r) {
-  const cols = 4;
   const targetId = getCurrentProgressLevelId(r);
-  const row = Math.floor(Math.max(0, targetId - 1) / cols);
+  const row = Math.floor(Math.max(0, targetId - 1) / GALLERY_COLS);
   const viewH = Math.max(1, r.galleryListRect.h);
-  const rowTop = r.galleryPadTop + row * r.galleryRowPitch;
+  const rowTop = getGalleryRowTopY(r, row);
   // Place current progress around upper-middle (~1 row below top edge) for instant orientation
-  const desired = rowTop - Math.min(r.galleryRowPitch, Math.max(0, (viewH - r.galleryRowPitch) * 0.35));
+  const desired = rowTop - Math.min(r.galleryRowPitch + 24, Math.max(0, (viewH - r.galleryRowPitch) * 0.35));
   return Math.max(0, Math.min(r.galleryMaxScrollY, desired));
 }
 
@@ -83,10 +110,9 @@ export function scrollGallery(r, deltaY) {
  * @returns {boolean}
  */
 export function isGalleryProgressVisible(r) {
-  const cols = 4;
   const targetId = getCurrentProgressLevelId(r);
-  const row = Math.floor(Math.max(0, targetId - 1) / cols);
-  const rowTop = r.galleryPadTop + row * r.galleryRowPitch - r.galleryScrollY;
+  const row = Math.floor(Math.max(0, targetId - 1) / GALLERY_COLS);
+  const rowTop = getGalleryRowTopY(r, row) - r.galleryScrollY;
   const rowBot = rowTop + r.galleryRowPitch - 6;
   return rowTop >= 0 && rowBot <= r.galleryListRect.h;
 }
@@ -109,10 +135,27 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     ? Math.ceil(r.vp.capsuleRect.bottom / r.scale)
     : safeTop + 34;
 
-  // 1) Row 1 (LEFT ONLY): Hanging wood sign "选关画廊" — keeps top-right 100% clear of WeChat "更多游戏" + capsule!
-  drawHangingWoodSign(r, ctx, 12, capsuleMidY - 17, 134, 36, '选关画廊');
+  // 1) Row 1 (LEFT ONLY, strictly x < 198): Hanging wood sign "选关画廊" + compact "每日一画" pill — keeps top-right 100% clear of WeChat "更多游戏" + capsule!
+  drawHangingWoodSign(r, ctx, 12, capsuleMidY - 17, 102, 36, '选关画廊');
+  const todayKey = r.getTodayDateKey();
+  const dailyDone = Boolean(todayKey && r.engine.save.hasCompletedDaily(todayKey));
+  drawWoodBtn(
+    r,
+    ctx,
+    118,
+    capsuleMidY - 13,
+    78,
+    28,
+    dailyDone ? '✓ 每日画' : '每日一画',
+    'open_daily',
+    {
+      variant: dailyDone ? 'green' : 'orange',
+      redDot: !dailyDone,
+      fontSize: 10.5
+    }
+  );
 
-  // Row 2 (BELOW WeChat capsule & "更多游戏"): gold frame pill on left + 4 round utility buttons on right
+  // Row 2 (BELOW WeChat capsule & "更多游戏"): interactive gold frame pill on left + 4 round utility buttons on right
   const row2Cy = Math.max(safeTop + 56, capsuleBot + 18);
   const rad = 14;
   const btnStep = 36;
@@ -145,37 +188,60 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   );
   drawWoodCircleBtn(r, ctx, gearCx, row2Cy, rad, 'btn_circle_gear', 'open_info', '设置');
 
-  // Cozy subtle studio gold-frame pill on the left of Row 2
+  // Interactive gold-frame pill on the left of Row 2 — tapping jumps straight to the first cleared level missing a gold frame
   const cleared = r.engine.save.countCleared();
   const gold = r.engine.save.countGoldFrames();
   const totalLevels = r.engine.levels.length;
   const allCleared = cleared >= totalLevels;
+  const hasMissingGold = cleared > gold;
   const nextPlayId = Math.min(totalLevels, Math.max(1, r.engine.save.data.highestUnlockedLevel));
   const cloudProgress = r.cloudSync ? r.cloudSync.getLeaderboardData('progress') : null;
   const rankLoading = Boolean(r.cloudSync && !cloudProgress && r.cloudSync.isLeaderboardLoading('progress'));
   const rankInfo = buildLeaderboard(r.engine.save, 'progress', cloudProgress);
 
+  const goldPillX = 12;
+  const goldPillW = Math.max(126, rankCx - 30);
+  const goldPillPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('jump_gold');
+  const goldPillY = row2Cy - 12 + (goldPillPressed ? 1.2 : 0);
+
   ctx.save();
-  ctx.fillStyle = 'rgba(26, 30, 62, 0.52)';
-  roundRectPath(ctx, 12, row2Cy - 12, Math.max(118, rankCx - 30), 24, 12);
+  ctx.fillStyle = goldPillPressed ? 'rgba(38, 42, 82, 0.72)' : 'rgba(26, 30, 62, 0.56)';
+  roundRectPath(ctx, goldPillX, goldPillY, goldPillW, 24, 12);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 226, 174, 0.25)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = hasMissingGold ? 'rgba(255, 208, 92, 0.74)' : 'rgba(255, 226, 174, 0.28)';
+  ctx.lineWidth = hasMissingGold ? 1.4 : 1;
   ctx.stroke();
   ctx.restore();
+
   drawRichText(
     r,
     ctx,
-    `★ 金框 ${gold} / ${totalLevels}`,
-    22,
-    row2Cy,
-    11,
+    `★ 金框 ${gold}/${totalLevels}`,
+    goldPillX + 10,
+    goldPillY + 12,
+    10.5,
     '#ffe8b6',
     'left',
     { stroke: '#23264a', lineWidth: 2.2 }
   );
+  if (hasMissingGold) {
+    const tagW = 36;
+    const tagX = goldPillX + goldPillW - tagW - 4;
+    const tagY = goldPillY + 4;
+    ctx.save();
+    ctx.fillStyle = '#e87c1e';
+    roundRectPath(ctx, tagX, tagY, tagW, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff9ee';
+    ctx.font = fontSpec(8.5, '900');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('补框→', tagX + tagW / 2, tagY + 8.5);
+    ctx.restore();
+  }
+  r.hitBoxes.push({ id: 'jump_gold', x: goldPillX, y: row2Cy - 14, w: goldPillW, h: 28 });
 
-  // 2) Carved Wooden Progress & Quick-Start Banner
+  // 2) Carved Wooden Progress & Next-Milestone Countdown Banner (de-duplicated from Row 2 & bottom bar)
   const bx = 12;
   const by = row2Cy + 31;
   const bw = r.logicalW - 24;
@@ -192,56 +258,50 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const allGold = gold >= totalLevels;
   const collageSets = r.getCollageSets();
   const unlockedCollages = collageSets.filter(s => s.unlocked).length;
+  const bestChain = r.engine.save.data.globalBestChain;
+  const pandaUnlocked = r.engine.save.isSkinUnlocked('bamboo_panda');
+
+  let bannerTitle = `已完成 ${cleared} / ${totalLevels} 幅画`;
+  let bannerSub = '';
   if (allCleared) {
-    drawRichText(
-      r,
-      ctx,
-      `${totalLevels} 幅画全部点亮 · ★ ${gold}/${totalLevels}`,
-      bx + 12,
-      by + 16,
-      12.5,
-      '#fff8eb',
-      'left',
-      { stroke: '#3b1f0e', lineWidth: 2.6, weight: '900' }
-    );
-    drawRichText(
-      r,
-      ctx,
-      '更多画作与新机关即将上线，敬请期待',
-      bx + 12,
-      by + 33,
-      10,
-      '#ffe0a8',
-      'left',
-      { stroke: '#3b1f0e', lineWidth: 2.2 }
-    );
+    bannerTitle = `${totalLevels} 幅画全部点亮`;
+    bannerSub = allGold
+      ? `完美集齐全部金框 · 最高连 ×${bestChain}`
+      : `还有 ${totalLevels - gold} 幅待补金框 · 最高连 ×${bestChain}`;
+  } else if (cleared < COLLAGE_MILESTONE_STEP) {
+    const rem = Math.max(1, COLLAGE_MILESTONE_STEP - cleared);
+    bannerSub = `再亮 ${rem} 幅解锁全家福 · 最高连 ×${bestChain}`;
+  } else if (!pandaUnlocked && cleared < 30) {
+    const rem = Math.max(1, 30 - cleared);
+    bannerSub = `再通 ${rem} 关解锁「翠竹熊猫院」· 最高连 ×${bestChain}`;
   } else {
-    drawRichText(
-      r,
-      ctx,
-      `已完成 ${cleared} / ${totalLevels} 幅画`,
-      bx + 12,
-      by + 16,
-      12.5,
-      '#fff8eb',
-      'left',
-      { stroke: '#3b1f0e', lineWidth: 2.6, weight: '900' }
-    );
-    const subRankStr = rankLoading
-      ? `★ ${gold} 枚金框 · 最高连 ×${r.engine.save.data.globalBestChain}`
-      : `★ ${gold} 枚金框 · 最高连 ×${r.engine.save.data.globalBestChain} · 第${rankInfo.myEntry.rank}名`;
-    drawRichText(
-      r,
-      ctx,
-      subRankStr,
-      bx + 12,
-      by + 33,
-      10,
-      '#ffe0a8',
-      'left',
-      { stroke: '#3b1f0e', lineWidth: 2.2 }
-    );
+    const nextMilestone = Math.min(totalLevels, (Math.floor(cleared / COLLAGE_MILESTONE_STEP) + 1) * COLLAGE_MILESTONE_STEP);
+    const rem = Math.max(1, nextMilestone - cleared);
+    bannerSub = `再亮 ${rem} 幅解锁全家福 · 最高连 ×${bestChain}`;
   }
+
+  drawRichText(
+    r,
+    ctx,
+    bannerTitle,
+    bx + 12,
+    by + 16,
+    12.5,
+    '#fff8eb',
+    'left',
+    { stroke: '#3b1f0e', lineWidth: 2.6, weight: '900' }
+  );
+  drawRichText(
+    r,
+    ctx,
+    bannerSub,
+    bx + 12,
+    by + 33,
+    9.8,
+    '#ffe0a8',
+    'left',
+    { stroke: '#3b1f0e', lineWidth: 2.1 }
+  );
 
   const ctaW = 94;
   const ctaH = 33;
@@ -271,8 +331,8 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     );
   }
 
-  // 3) Vertically Scrollable 4-Column Scalloped-Awning Wooden Gallery Grid (no chapters / pagination)
-  const cols = 4;
+  // 3) Vertically Scrollable 4-Column Scalloped-Awning Wooden Gallery Grid with 20-level Milestone Ribbons
+  const cols = GALLERY_COLS;
   const visibleRowsTarget = 5;
   const padX = 13;
   const padTop = 26;
@@ -305,10 +365,12 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const totalRows = Math.ceil(totalLevels / cols);
   const ch = Math.max(64, Math.min(82, Math.floor((viewH - 8 - (visibleRowsTarget - 1) * gap) / visibleRowsTarget)));
   const innerPadTop = 4;
-  const innerPadBot = 6;
+  const innerPadBot = 8;
   r.galleryPadTop = innerPadTop;
+  r.galleryRibbonH = 22;
   r.galleryRowPitch = ch + gap;
-  const totalContentH = innerPadTop + innerPadBot + totalRows * ch + Math.max(0, totalRows - 1) * gap;
+  const lastRowTop = totalRows > 0 ? getGalleryRowTopY(r, totalRows - 1) : innerPadTop;
+  const totalContentH = lastRowTop + ch + innerPadBot;
   r.galleryMaxScrollY = Math.max(0, totalContentH - viewH);
   r.galleryScroll.setBounds(r.galleryMaxScrollY);
 
@@ -320,11 +382,50 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   }
 
   const scrollBarReserve = r.galleryMaxScrollY > 0 ? 7 : 0;
-  const cw = (viewW - 4 - scrollBarReserve - (cols - 1) * gap) / cols;
+  const innerW = viewW - 4 - scrollBarReserve;
+  const cw = (innerW - (cols - 1) * gap) / cols;
 
   ctx.save();
   roundRectPath(ctx, viewX, viewY, viewW, viewH, 8);
   ctx.clip();
+
+  // Draw lightweight 20-level milestone ribbons inside the scrollable canvas
+  for (let s = 0; s < collageSets.length; s++) {
+    const set = collageSets[s];
+    const ry = viewY + getGallerySectionTopY(r, s) - r.galleryScrollY;
+    const rh = r.galleryRibbonH;
+    if (ry + rh < viewY - 2 || ry > viewY + viewH + 2) continue;
+
+    ctx.save();
+    const rx = viewX + 2;
+    ctx.fillStyle = set.unlocked ? 'rgba(232, 168, 28, 0.28)' : 'rgba(64, 44, 24, 0.16)';
+    roundRectPath(ctx, rx, ry, innerW, rh, 9);
+    ctx.fill();
+    ctx.strokeStyle = set.unlocked ? 'rgba(220, 150, 20, 0.65)' : 'rgba(84, 58, 32, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = set.unlocked ? '#592e06' : '#4a311a';
+    ctx.font = fontSpec(10, '900');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`第 ${set.startId}~${set.endId} 画`, rx + 9, ry + rh / 2 + 0.5);
+
+    const statusStr = set.unlocked
+      ? `✓ 已解锁全家福 · ★ ${set.goldCount}/${set.levels.length}`
+      : `${set.clearedCount}/${set.levels.length} · 满 ${set.levels.length} 画解锁全家福`;
+    drawRichText(
+      r,
+      ctx,
+      statusStr,
+      rx + innerW - 9,
+      ry + rh / 2 + 0.5,
+      9.2,
+      set.unlocked ? '#6b3808' : '#634326',
+      'right'
+    );
+    ctx.restore();
+  }
 
   for (let idx = 0; idx < totalLevels; idx++) {
     const lv = r.engine.levels[idx];
@@ -332,7 +433,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
     const x = viewX + 2 + col * (cw + gap);
-    const y = viewY + innerPadTop + row * (ch + gap) - r.galleryScrollY;
+    const y = viewY + getGalleryRowTopY(r, row) - r.galleryScrollY;
 
     // Skip off-screen cards outside the vertical scroll viewport
     if (y + ch < viewY - 2 || y > viewY + viewH + 2) continue;
@@ -340,11 +441,20 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     const rec = r.engine.save.data.clearedLevels[def.levelId];
     const unlocked = r.engine.isLevelUnlocked(def.levelId);
     const isNextPlayable = !rec && def.levelId === nextPlayId;
+    const cardHitId = unlocked ? 'select_level' : 'locked_level';
+    const cardPressed = typeof r.isHitPressed === 'function' && r.isHitPressed(cardHitId, def.levelId);
+    const drawY = cardPressed ? y + 1.6 : y;
 
     const isGold = Boolean(rec && rec.perfect);
     const cardSp = rec
       ? (isGold && r.atlas.has('card_level_gold') ? 'card_level_gold' : 'card_level_cleared')
       : (isNextPlayable ? 'card_level_next' : 'card_level_locked');
+    ctx.save();
+    if (cardPressed) {
+      ctx.translate(x + cw / 2, drawY + ch / 2);
+      ctx.scale(0.97, 0.97);
+      ctx.translate(-(x + cw / 2), -(y + ch / 2));
+    }
     if (!r.atlas.drawSprite(ctx, cardSp, x - 1, y - 1, cw + 2, ch + 3)) {
       ctx.save();
       ctx.fillStyle = isGold ? '#fff8df' : (rec ? '#fcf4e5' : (isNextPlayable ? '#fff3dc' : '#eae0cd'));
@@ -471,6 +581,28 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       ctx.restore();
     }
 
+    // Lv.30 milestone badge: highlight the permanent "翠竹熊猫院" skin unlock reward until unlocked
+    if (def.levelId === 30 && !pandaUnlocked) {
+      const bW = 36;
+      const bH = 14;
+      const bX = x + cw - bW - 1;
+      const bY = y + 1;
+      ctx.save();
+      ctx.fillStyle = '#2f8f4e';
+      roundRectPath(ctx, bX, bY, bW, bH, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#dcffd6';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = fontSpec(8, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('送皮肤', bX + bW / 2, bY + bH / 2 + 0.5);
+      ctx.restore();
+    }
+    ctx.restore();
+
     // Register clipped visible hit-box inside the viewport so scrolled-out cards never capture taps
     const hitTop = Math.max(viewY, y);
     const hitBot = Math.min(viewY + viewH, y + ch);
@@ -503,7 +635,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
 
   ctx.restore();
 
-  // 4) Bottom 3 wooden pills: 回到进度 | 排行榜 | 全家福海报
+  // 4) Bottom 3 wooden pills: 回到进度 | 排行榜 | 全家福画册 (always previewable per P1-4)
   const bGap = 6;
   const totalBarW = r.logicalW - 24;
   const wProgress = Math.floor((totalBarW - bGap * 2) * 0.29);
@@ -547,7 +679,6 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     {
       variant: hasAnyCollage ? 'orange' : 'wood',
       iconSprite: hasAnyCollage ? 'icon_star_gold' : undefined,
-      disabled: !hasAnyCollage,
       fontSize: 11.5
     }
   );

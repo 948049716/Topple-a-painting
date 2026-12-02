@@ -1,5 +1,5 @@
 // @ts-check
-import { SKINS } from '../../core/constants.js';
+import { FeatureFlags, SKINS } from '../../core/constants.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { selectMascotFrame } from '../mascot-controller.js';
@@ -11,7 +11,7 @@ import { drawMiniDominoIcon, drawModalBackdrop, drawWoodBtn } from '../ui-widget
 
 /**
  * 08 Skins & Sound Packs Modal.
- * Shows themed mini-board + mascot swatches and per-skin unlock flows:
+ * Shows themed mini-board + 3-domino complete preview (normal / turn / split) + live mascot & tap-to-audition sound:
  * - Default: 暖木绿呢
  * - Free Gift: 星海小鲸鱼 (免费领取)
  * - 3-Day Check-in: 粉樱猫猫屋 (今日签到 / 3-day stamps)
@@ -25,15 +25,16 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
   r.hitBoxes = [];
   const unlockedCount = r.engine.save.data.unlockedSkins.length;
   const activeId = r.engine.save.getActiveSkinId();
+  const trial = r.engine.save.data.skinTrial;
   const checkInCount = r.engine.save.getCheckInCount();
   const checkedToday = r.engine.save.hasCheckedInToday(r.getTodayDateKey());
   const clearedLevels = r.engine.save.data.clearedLevels;
 
   const mx = 14;
-  const mh = Math.min(r.logicalH - 96, 494);
+  const mh = Math.min(r.logicalH - 96, 502);
   const my = Math.max(54, Math.round((r.logicalH - mh) * 0.46));
   const mw = r.logicalW - 28;
-  drawModalBackdrop(r, ctx, '骨牌皮肤与音色', `已收集 ${unlockedCount}/${SKINS.length} 套 · 换上喜欢的主题棋盘与治愈音色`, my, mh);
+  drawModalBackdrop(r, ctx, '骨牌皮肤与音色', `已收集 ${unlockedCount}/${SKINS.length} 套 · 点画框试音 · 换上喜欢的棋盘与音色`, my, mh);
 
   const listX = mx + 15;
   const listY = my + 78;
@@ -41,7 +42,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
   const listH = Math.max(180, my + mh - 14 - listY);
   r.skinsListRect = { x: listX, y: listY, w: listW, h: listH };
 
-  const cardH = 88;
+  const cardH = 92;
   const gap = 8;
   const padTop = 4;
   const padBot = 6;
@@ -63,7 +64,19 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
       continue;
     }
     const unlocked = r.engine.save.isSkinUnlocked(s.id);
+    const isTrialActive = Boolean(!unlocked && trial && trial.skinId === s.id && trial.remainingLevels > 0);
     const isActive = activeId === s.id;
+    const isAuditioning = Boolean(
+      r.skinPreviewAnim &&
+      r.skinPreviewAnim.skinId === s.id &&
+      nowMs >= r.skinPreviewAnim.startMs &&
+      nowMs < r.skinPreviewAnim.untilMs
+    );
+    const audT = isAuditioning
+      ? Math.max(0, Math.min(1, (nowMs - r.skinPreviewAnim.startMs) / Math.max(1, r.skinPreviewAnim.untilMs - r.skinPreviewAnim.startMs)))
+      : 0;
+    const swatchPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('preview_skin_sound', s.id);
+
     const cardSp = isActive ? 'card_rank_row_me' : 'card_rank_row_normal';
     if (!r.atlas.drawNineSlice(ctx, cardSp, listX - 1, cy - 1, cardW + 2, cardH + 2, 0.35)) {
       ctx.fillStyle = isActive ? '#fff2d4' : '#f4e6ce';
@@ -71,28 +84,41 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
       ctx.fill();
     }
 
-    // Miniature themed board + mascot awning + hero domino swatch
-    const sx = listX + 9;
-    const sw = 62;
-    const sh = 58;
-    const sy = cy + 20;
+    // Miniature themed board + mascot awning + complete 3-domino preview (normal / turn / split)
+    const sx = listX + 8;
+    const sw = 78;
+    const sh = 62;
+    const sy = cy + 20 + (swatchPressed ? 1.2 : 0);
     ctx.save();
     drawBoardFrame(ctx, s, sx, sy, sw, sh, 0.16);
+
+    // Audition golden highlight pulse around the preview board while playing timbre
+    if (isAuditioning) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 206, 74, ${(0.88 * (1 - audT * 0.7)).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      roundRectPath(ctx, sx - 1.5, sy - 1.5, sw + 3, sh + 3, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Mini themed awning (exact natural aspect) + 1:1 living mini mascot perched cleanly on top
     if (s.id !== 'warm_wood' && r.atlas.has(s.awningSprite)) {
       const af = r.atlas.frames[s.awningSprite];
       const aw = sw + 4;
       const ah = Math.round(aw * (af.h / af.w));
       r.atlas.drawSprite(ctx, s.awningSprite, sx - 2, sy + 11 - ah, aw, ah);
-      const idleIdx = selectMascotFrame(s.id, 'idle', nowMs);
-      const mascotSp = r.atlas.has(`mascot_${s.id}_idle_${idleIdx}`)
-        ? `mascot_${s.id}_idle_${idleIdx}`
+      const pose = isAuditioning ? 'pet' : 'idle';
+      const frameIdx = selectMascotFrame(s.id, pose, nowMs);
+      const mascotSp = r.atlas.has(`mascot_${s.id}_${pose}_${frameIdx}`)
+        ? `mascot_${s.id}_${pose}_${frameIdx}`
         : `mascot_${s.id}_idle_0`;
       if (r.atlas.has(mascotSp)) {
         const msz = 23;
+        const hopOffset = isAuditioning ? Math.sin(audT * Math.PI) * 5.5 : 0;
         const breath = Math.sin(nowMs * 0.003 + cy * 0.05) * 0.03;
-        const mCx = sx + sw * (s.id === 'sakura_cat' ? 0.50 : 0.44);
-        const mBaseY = sy + (s.id === 'bamboo_panda' ? 3 : 2);
+        const mCx = sx + sw * (s.id === 'sakura_cat' ? 0.50 : 0.45);
+        const mBaseY = sy + (s.id === 'bamboo_panda' ? 3 : 2) - hopOffset;
         ctx.save();
         ctx.translate(mCx, mBaseY);
         ctx.scale(1 + breath, 1 - breath);
@@ -124,26 +150,74 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
       r.atlas.drawSprite(ctx, 'awning_strip_red_cream', sx + 4, sy - 2, sw - 8, 10);
     }
 
-    // Centered miniature normal domino of this skin
-    const ds = 28;
-    const dx = sx + (sw - ds) / 2;
-    const dy = sy + 14 + (sh - 16 - ds) / 2;
-    drawMiniDominoIcon(r, ctx, dx, dy, ds, '.', s);
+    // Complete 3-domino side-by-side preview (normal '.', turn '>', split '+')
+    const ds = 18.5;
+    const dGap = 2;
+    const trioW = ds * 3 + dGap * 2;
+    const startDx = sx + (sw - trioW) / 2;
+    const baseDy = sy + 17;
+    /** @type {readonly ('.' | '>' | '+')[]} */
+    const trio = ['.', '>', '+'];
+    for (let ti = 0; ti < trio.length; ti++) {
+      // Gentle wave bounce across the 3 dominoes during sound audition
+      const notePhase = isAuditioning ? Math.max(0, Math.min(1, (audT - ti * 0.14) / 0.36)) : 0;
+      const bounceY = (isAuditioning && notePhase > 0 && notePhase < 1) ? -Math.sin(notePhase * Math.PI) * 3.5 : 0;
+      drawMiniDominoIcon(r, ctx, startDx + ti * (ds + dGap), baseDy + bounceY, ds, trio[ti], s);
+    }
+
+    // Compact bottom-center "试音" pill with crisp vector soundwave bars (zero Unicode tofu risk)
+    const pillW = 38;
+    const pillH = 13;
+    const pillX = sx + (sw - pillW) / 2;
+    const pillY = sy + sh - pillH - 4;
+    ctx.fillStyle = isAuditioning ? '#f08624' : 'rgba(42, 26, 16, 0.72)';
+    roundRectPath(ctx, pillX, pillY, pillW, pillH, 6.5);
+    ctx.fill();
+    ctx.fillStyle = '#fff9ec';
+    const barHeights = isAuditioning
+      ? [3.5 + Math.sin(audT * 18) * 1.5, 6.2, 4.2 + Math.cos(audT * 18) * 1.5]
+      : [3.2, 5.6, 3.8];
+    for (let bi = 0; bi < 3; bi++) {
+      const bhBar = barHeights[bi];
+      ctx.fillRect(pillX + 6 + bi * 2.5, pillY + (pillH - bhBar) * 0.5, 1.5, bhBar);
+    }
+    ctx.font = fontSpec(8, '900');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('试音', pillX + 15, pillY + pillH / 2 + 0.5);
+
+    // Register clipped audition hit-box over the preview board
+    const swTop = Math.max(listY, cy + 4);
+    const swBot = Math.min(listY + listH, cy + cardH - 4);
+    if (swBot > swTop + 6) {
+      r.hitBoxes.push({
+        id: 'preview_skin_sound',
+        x: sx - 2,
+        y: swTop,
+        w: sw + 4,
+        h: swBot - swTop,
+        payload: s.id
+      });
+    }
 
     // Skin title & sound label
-    const infoX = sx + sw + 10;
+    const infoX = sx + sw + 9;
     ctx.fillStyle = '#422613';
-    ctx.font = fontSpec(13.5, '900');
+    ctx.font = fontSpec(13, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(s.name, infoX, cy + 23);
 
     ctx.fillStyle = '#855c39';
-    ctx.font = fontSpec(10, 'bold');
-    ctx.fillText(`音色：${s.soundName}`, infoX, cy + 43);
+    ctx.font = fontSpec(9.8, 'bold');
+    ctx.fillText(`音色：${s.soundName}`, infoX, cy + 44);
 
     // Unlock status / progress row
-    if (unlocked) {
+    if (isTrialActive && trial) {
+      ctx.fillStyle = '#d45a0a';
+      ctx.font = fontSpec(9.8, '900');
+      ctx.fillText(`试用中 · 试用剩 ${trial.remainingLevels} 关`, infoX, cy + 66);
+    } else if (unlocked) {
       const doneLabel = s.unlockType === 'default'
         ? '✓ 默认已拥有'
         : (s.unlockType === 'free_gift'
@@ -152,34 +226,34 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
             ? (checkInCount >= s.unlockTarget ? '✓ 签到满 3 天已解锁' : '✓ 已通过兑换码解锁')
             : (clearedLevels[s.unlockTarget] ? `✓ 通关第 ${s.unlockTarget} 关已解锁` : '✓ 已通过兑换码解锁')));
       ctx.fillStyle = '#3f8f4d';
-      ctx.font = fontSpec(10, 'bold');
-      ctx.fillText(doneLabel, infoX, cy + 64);
+      ctx.font = fontSpec(9.8, 'bold');
+      ctx.fillText(doneLabel, infoX, cy + 66);
     } else if (s.unlockType === 'free_gift') {
       ctx.fillStyle = '#d45a0a';
-      ctx.font = fontSpec(10, 'bold');
-      ctx.fillText('限时福利 · 直接免费送', infoX, cy + 64);
+      ctx.font = fontSpec(9.8, 'bold');
+      ctx.fillText('限时福利 · 直接免费送', infoX, cy + 66);
     } else if (s.unlockType === 'checkin') {
       const shown = Math.min(s.unlockTarget, checkInCount);
       const label = `签到 ${shown}/${s.unlockTarget} 天`;
       ctx.fillStyle = '#b86c14';
-      ctx.font = fontSpec(10, 'bold');
-      ctx.fillText(label, infoX, cy + 64);
+      ctx.font = fontSpec(9.8, 'bold');
+      ctx.fillText(label, infoX, cy + 66);
       const labelW = ctx.measureText(label).width;
       // 3 mini check-in stamp dots right beside the label
       for (let d = 0; d < s.unlockTarget; d++) {
-        const dotX = infoX + labelW + 10 + d * 14;
-        const dotY = cy + 64;
+        const dotX = infoX + labelW + 9 + d * 13;
+        const dotY = cy + 66;
         const done = d < shown;
         ctx.fillStyle = done ? '#52b362' : '#e6d4b5';
         ctx.strokeStyle = done ? '#2c6e37' : '#a8895e';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(dotX, dotY, 5.2, 0, Math.PI * 2);
+        ctx.arc(dotX, dotY, 4.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         if (done) {
           ctx.fillStyle = '#fff';
-          ctx.font = fontSpec(7.5, '900');
+          ctx.font = fontSpec(7, '900');
           ctx.textAlign = 'center';
           ctx.fillText('✓', dotX, dotY + 0.5);
           ctx.textAlign = 'left';
@@ -187,19 +261,34 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
       }
     } else {
       ctx.fillStyle = '#b86c14';
-      ctx.font = fontSpec(10, 'bold');
-      ctx.fillText(`通关第 ${s.unlockTarget} 关解锁`, infoX, cy + 64);
+      ctx.font = fontSpec(9.8, 'bold');
+      ctx.fillText(`通关第 ${s.unlockTarget} 关解锁`, infoX, cy + 66);
     }
     ctx.restore();
 
-    // Right action button (only register clickable hitBox inside visible list viewport)
-    const bw = 74;
-    const bh = 32;
-    const bx = listX + cardW - bw - 8;
-    const by = cy + (cardH - bh) / 2;
+    // Right action button(s) clipped cleanly to visible list viewport
+    const bw = 72;
+    const bx = listX + cardW - bw - 7;
+    const showTrialBtn = Boolean(FeatureFlags.adEnabled && !unlocked && !isTrialActive && s.unlockType !== 'free_gift');
+    const bh = showTrialBtn ? 28 : 32;
+    const by = showTrialBtn ? (cy + 14) : (cy + (cardH - bh) / 2);
+
+    const clipLastHit = prevCount => {
+      if (r.hitBoxes.length <= prevCount) return;
+      const hb = r.hitBoxes[r.hitBoxes.length - 1];
+      const top = Math.max(listY, hb.y);
+      const bot = Math.min(listY + listH, hb.y + hb.h);
+      if (bot <= top + 4) {
+        r.hitBoxes.pop();
+      } else {
+        hb.y = top;
+        hb.h = bot - top;
+      }
+    };
+
     const prevHitCount = r.hitBoxes.length;
-    if (unlocked) {
-      drawWoodBtn(r, ctx, bx, by, bw, bh, isActive ? '使用中' : '使用', 'equip_skin', {
+    if (unlocked || isTrialActive) {
+      drawWoodBtn(r, ctx, bx, by, bw, bh, isTrialActive ? '试用中' : (isActive ? '使用中' : '使用'), 'equip_skin', {
         variant: isActive ? 'green' : 'orange',
         disabled: isActive,
         fontSize: 11,
@@ -216,7 +305,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
       drawWoodBtn(r, ctx, bx, by, bw, bh, checkedToday ? '明日再来' : '今日签到', 'checkin_skin', {
         variant: checkedToday ? 'wood' : 'orange',
         redDot: !checkedToday,
-        fontSize: 11,
+        fontSize: 10.5,
         payload: s.id
       });
     } else {
@@ -226,17 +315,20 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         payload: s.unlockTarget
       });
     }
-    if (r.hitBoxes.length > prevHitCount) {
-      const hb = r.hitBoxes[r.hitBoxes.length - 1];
-      const top = Math.max(listY, hb.y);
-      const bot = Math.min(listY + listH, hb.y + hb.h);
-      if (bot <= top + 4) {
-        r.hitBoxes.pop();
-      } else {
-        hb.y = top;
-        hb.h = bot - top;
-      }
+    clipLastHit(prevHitCount);
+
+    // Optional A3 rewarded-ad skin trial CTA when traffic-master ads are enabled
+    if (showTrialBtn) {
+      const prev2 = r.hitBoxes.length;
+      drawWoodBtn(r, ctx, bx, by + bh + 6, bw, 26, '试用', 'trial_skin', {
+        variant: 'orange',
+        iconSprite: 'icon_play',
+        fontSize: 10.5,
+        payload: s.id
+      });
+      clipLastHit(prev2);
     }
+
     cy += cardH + gap;
   }
 

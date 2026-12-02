@@ -1,7 +1,7 @@
 // @ts-check
 import { ART_PALETTE, GAME_VERSION, getSkinById } from '../core/constants.js';
 import { drawBoardFrame, drawFallbackAwning } from './board-decor.js';
-import { roundRectPath } from './domino-cache.js';
+import { getSpecialTilePalette, roundRectPath } from './domino-cache.js';
 import { drawOutlinedText, fontSpec } from './ui-atlas.js';
 
 export { drawFallbackAwning };
@@ -152,7 +152,14 @@ export function drawHangingWoodSign(r, ctx, x, y, w, h, title, subtitle) {
  * @param {boolean} [redDot=false]
  */
 export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel, redDot = false) {
+  const pressed = typeof r.isHitPressed === 'function' && r.isHitPressed(id);
   const size = rad * 2 + 4;
+  ctx.save();
+  if (pressed) {
+    ctx.translate(cx, cy + 1.8);
+    ctx.scale(0.93, 0.93);
+    ctx.translate(-cx, -cy);
+  }
   if (!r.atlas.drawSprite(ctx, spriteName, cx - size / 2, cy - size / 2 + 1, size, size * 1.05)) {
     ctx.save();
     ctx.fillStyle = '#8b512c';
@@ -174,6 +181,7 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
       ctx.restore();
     }
   }
+  ctx.restore();
   if (subLabel) {
     ctx.font = fontSpec(9, 'bold');
     drawOutlinedText(ctx, subLabel, cx, cy + rad + 8, '#e8e2ff', '#25294c', 2.2);
@@ -183,6 +191,7 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
 
 /**
  * Seamless vector wooden capsule button strictly synced to `design/ui-screens/00_style_reference.jpeg`.
+ * Supports a tactile physical pressed state (`pressed = true`) that compresses the 3D underside lip.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
  * @param {number} y
@@ -190,9 +199,11 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
  * @param {number} h
  * @param {'wood' | 'orange' | 'green'} variant
  * @param {boolean} disabled
+ * @param {boolean} [pressed=false]
  */
-export function drawStorybookPill(ctx, x, y, w, h, variant, disabled) {
+export function drawStorybookPill(ctx, x, y, w, h, variant, disabled, pressed = false) {
   const isDis = disabled && variant !== 'green';
+  const isPressed = Boolean(pressed && !disabled);
   const pal = variant === 'orange' && !isDis
     ? {
         out: '#4a1e08',
@@ -225,72 +236,78 @@ export function drawStorybookPill(ctx, x, y, w, h, variant, disabled) {
         spec: 'rgba(255, 224, 196, 0.36)'
       };
 
-  const rad = Math.min(w / 2, h / 2);
-  const lip = Math.max(2.6, Math.min(4.2, h * 0.105));
-  const faceH = Math.max(12, h - lip);
+  const baseLip = Math.max(2.6, Math.min(4.2, h * 0.105));
+  const pressShift = isPressed ? Math.min(2.1, baseLip * 0.58) : 0;
+  const drawY = y + pressShift;
+  const drawH = Math.max(14, h - pressShift * 0.55);
+  const rad = Math.min(w / 2, drawH / 2);
+  const lip = isPressed ? Math.max(1.2, baseLip * 0.44) : baseLip;
+  const faceH = Math.max(12, drawH - lip);
   const faceR = Math.min(w / 2, faceH / 2);
 
   ctx.save();
-  ctx.fillStyle = 'rgba(18, 16, 40, 0.34)';
-  roundRectPath(ctx, x + 0.5, y + 3.2, w - 1, h, rad);
+  ctx.fillStyle = isPressed ? 'rgba(18, 16, 40, 0.22)' : 'rgba(18, 16, 40, 0.34)';
+  roundRectPath(ctx, x + 0.5, drawY + (isPressed ? 1.5 : 3.2), w - 1, drawH, rad);
   ctx.fill();
 
-  const lipG = ctx.createLinearGradient(0, y + faceH - 2, 0, y + h);
+  const lipG = ctx.createLinearGradient(0, drawY + faceH - 2, 0, drawY + drawH);
   lipG.addColorStop(0, pal.lipTop);
   lipG.addColorStop(1, pal.lipBot);
   ctx.fillStyle = lipG;
-  roundRectPath(ctx, x, y, w, h, rad);
+  roundRectPath(ctx, x, drawY, w, drawH, rad);
   ctx.fill();
 
   ctx.fillStyle = pal.crease;
-  roundRectPath(ctx, x + 0.8, y + 1.2, w - 1.6, faceH + 0.8, faceR);
+  roundRectPath(ctx, x + 0.8, drawY + 1.2, w - 1.6, faceH + 0.8, faceR);
   ctx.fill();
 
-  const faceG = ctx.createLinearGradient(0, y, 0, y + faceH);
-  faceG.addColorStop(0.00, pal.top);
-  faceG.addColorStop(0.24, pal.upper);
+  const faceG = ctx.createLinearGradient(0, drawY, 0, drawY + faceH);
+  faceG.addColorStop(0.00, isPressed ? pal.upper : pal.top);
+  faceG.addColorStop(0.24, isPressed ? pal.mid : pal.upper);
   faceG.addColorStop(0.64, pal.mid);
   faceG.addColorStop(1.00, pal.bot);
   ctx.fillStyle = faceG;
-  roundRectPath(ctx, x + 0.6, y + 0.5, w - 1.2, faceH - 0.5, faceR);
+  roundRectPath(ctx, x + 0.6, drawY + 0.5, w - 1.2, faceH - 0.5, faceR);
   ctx.fill();
 
   ctx.save();
-  roundRectPath(ctx, x + 1.2, y + 1.1, w - 2.4, faceH - 1.7, Math.max(2, faceR - 0.8));
+  roundRectPath(ctx, x + 1.2, drawY + 1.1, w - 2.4, faceH - 1.7, Math.max(2, faceR - 0.8));
   ctx.clip();
 
   ctx.strokeStyle = pal.rimTop;
   ctx.lineWidth = Math.max(1.5, Math.min(2.1, faceH * 0.052));
-  roundRectPath(ctx, x + 2.0, y + 2.0, w - 4.0, faceH - 1.2, Math.max(2, faceR - 1.6));
+  roundRectPath(ctx, x + 2.0, drawY + 2.0, w - 4.0, faceH - 1.2, Math.max(2, faceR - 1.6));
   ctx.stroke();
 
   ctx.strokeStyle = pal.rimBot;
   ctx.lineWidth = 1.4;
-  roundRectPath(ctx, x + 1.6, y + 0.4, w - 3.2, faceH - 1.8, Math.max(2, faceR - 1.2));
+  roundRectPath(ctx, x + 1.6, drawY + 0.4, w - 3.2, faceH - 1.8, Math.max(2, faceR - 1.2));
   ctx.stroke();
 
-  const capR = Math.max(6, faceR - 4.4);
-  const capCx = x + faceR;
-  const capCy = y + faceR + 0.4;
-  const specW = Math.max(1.8, Math.min(2.6, faceH * 0.068));
-  ctx.strokeStyle = pal.spec;
-  ctx.lineWidth = specW;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(capCx, capCy, capR, Math.PI * 1.16, Math.PI * 1.29);
-  ctx.stroke();
+  if (!isPressed) {
+    const capR = Math.max(6, faceR - 4.4);
+    const capCx = x + faceR;
+    const capCy = drawY + faceR + 0.4;
+    const specW = Math.max(1.8, Math.min(2.6, faceH * 0.068));
+    ctx.strokeStyle = pal.spec;
+    ctx.lineWidth = specW;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(capCx, capCy, capR, Math.PI * 1.16, Math.PI * 1.29);
+    ctx.stroke();
 
-  const dotAng = Math.PI * 1.07;
-  ctx.fillStyle = pal.spec;
-  ctx.beginPath();
-  ctx.arc(capCx + Math.cos(dotAng) * capR, capCy + Math.sin(dotAng) * capR, specW * 0.42, 0, Math.PI * 2);
-  ctx.fill();
+    const dotAng = Math.PI * 1.07;
+    ctx.fillStyle = pal.spec;
+    ctx.beginPath();
+    ctx.arc(capCx + Math.cos(dotAng) * capR, capCy + Math.sin(dotAng) * capR, specW * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.restore();
 
   ctx.strokeStyle = pal.out;
   ctx.lineWidth = 1.85;
-  roundRectPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, rad);
+  roundRectPath(ctx, x + 0.5, drawY + 0.5, w - 1, drawH - 1, rad);
   ctx.stroke();
   ctx.restore();
 }
@@ -308,9 +325,10 @@ export function drawStorybookPill(ctx, x, y, w, h, variant, disabled) {
  */
 export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
   const { variant = 'wood', iconSprite, redDot = false, disabled = false, fontSize = 13, payload } = opts;
+  const pressed = !disabled && typeof r.isHitPressed === 'function' && r.isHitPressed(id, payload);
 
   ctx.save();
-  drawStorybookPill(ctx, x, y, w, h, variant, disabled);
+  drawStorybookPill(ctx, x, y, w, h, variant, disabled, pressed);
 
   ctx.font = fontSpec(fontSize, '900');
   const textW = ctx.measureText(label).width;
@@ -319,7 +337,7 @@ export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
   const totalW = icSize + icGap + textW;
   const startX = x + (w - totalW) / 2;
   const lip = Math.max(2.6, Math.min(4.2, h * 0.105));
-  const cy = y + (h - lip) * 0.5 + 0.5;
+  const cy = y + (h - lip) * 0.5 + 0.5 + (pressed ? Math.min(1.8, lip * 0.5) : 0);
 
   if (iconSprite) {
     r.atlas.drawSprite(ctx, iconSprite, startX, cy - icSize / 2, icSize, icSize);
@@ -329,10 +347,10 @@ export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
   drawOutlinedText(ctx, label, startX + icSize + icGap + textW / 2, cy + 0.5, textCol, strokeCol, 2.8);
 
   if (redDot && !disabled) {
-    if (!r.atlas.drawSprite(ctx, 'badge_red_dot', x + w - 14, y - 4, 16, 16)) {
+    if (!r.atlas.drawSprite(ctx, 'badge_red_dot', x + w - 14, y - 4 + (pressed ? 1.5 : 0), 16, 16)) {
       ctx.fillStyle = '#e63329';
       ctx.beginPath();
-      ctx.arc(x + w - 6, y + 4, 5, 0, Math.PI * 2);
+      ctx.arc(x + w - 6, y + 4 + (pressed ? 1.5 : 0), 5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -357,6 +375,7 @@ export function drawComplianceFooter(r, ctx) {
 
 /**
  * Shared Awning Carved-Wood Modal Backdrop matching 07-10 design mockups.
+ * (Full-screen dimming veil is painted by CanvasRenderer so elastic pop-in scales only the modal frame.)
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {string} title
@@ -365,10 +384,12 @@ export function drawComplianceFooter(r, ctx) {
  * @param {number} [mh]
  */
 export function drawModalBackdrop(r, ctx, title, subtitle, my = 58, mh = r.logicalH - 96) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(14, 16, 36, 0.64)';
-  ctx.fillRect(0, 0, r.logicalW, r.logicalH);
-  ctx.restore();
+  if (r.overlay === 'none') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(14, 16, 36, 0.64)';
+    ctx.fillRect(0, 0, r.logicalW, r.logicalH);
+    ctx.restore();
+  }
 
   const mx = 14;
   const mw = r.logicalW - 28;
@@ -440,23 +461,60 @@ export function drawCircularAvatar(r, ctx, cx, cy, rad, avatarUrl, fallbackColor
 
 /**
  * Draw a crisp miniature Plan B matte domino tile (used in bottom legend, level-select cards, and skin swatches).
+ * Supports base 3 types ('.' | '>' | '+') as well as P2-2 Heavy ('2') and Bridge ('=').
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
  * @param {number} y
  * @param {number} size
- * @param {'.' | '>' | '+'} tp
+ * @param {'.' | '>' | '+' | '2' | '='} tp
  * @param {SkinDef} skin
  */
 export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
   const depth = Math.max(1.5, Math.min(2.6, size * 0.11));
   const h = Math.max(8, size - depth * 0.6);
   const rad = Math.max(3, size * 0.23);
+  const specPal = getSpecialTilePalette(skin);
+
+  if (tp === '=') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 26, 44, 0.22)';
+    roundRectPath(ctx, x + 0.5, y + depth + 0.8, size - 1, h, rad);
+    ctx.fill();
+    const deckG = ctx.createLinearGradient(x, y, x, y + h);
+    deckG.addColorStop(0, specPal.bridgeDeckTop);
+    deckG.addColorStop(1, specPal.bridgeDeckBot);
+    ctx.fillStyle = deckG;
+    roundRectPath(ctx, x + 0.8, y + h * 0.14, size - 1.6, h * 0.74, Math.max(2, rad * 0.6));
+    ctx.fill();
+    const railH = Math.max(2.2, h * 0.23);
+    ctx.fillStyle = specPal.bridgeRail;
+    roundRectPath(ctx, x, y + 0.4, size, railH, railH * 0.45);
+    ctx.fill();
+    roundRectPath(ctx, x, y + h - railH + 0.4, size, railH, railH * 0.45);
+    ctx.fill();
+    ctx.strokeStyle = specPal.bridgeRail;
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
+    const cx = x + size / 2;
+    const cy = y + h / 2 + 0.2;
+    const ar = size * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(cx - ar, cy);
+    ctx.lineTo(cx + ar, cy);
+    ctx.moveTo(cx, cy - ar * 0.8);
+    ctx.lineTo(cx, cy + ar * 0.8);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const isHeavy = tp === '2';
   const isSplit = tp === '+';
   const isTurn = tp === '>';
-  const topCol = isSplit ? skin.splitTop : (isTurn ? skin.turnTop : skin.normalTop);
-  const botCol = isSplit ? skin.splitBot : (isTurn ? skin.turnBot : skin.normalBot);
-  const edgeCol = isSplit ? skin.splitEdge : (isTurn ? skin.turnEdge : skin.normalEdge);
+  const topCol = isHeavy ? specPal.heavyTop : (isSplit ? skin.splitTop : (isTurn ? skin.turnTop : skin.normalTop));
+  const botCol = isHeavy ? specPal.heavyBot : (isSplit ? skin.splitBot : (isTurn ? skin.turnBot : skin.normalBot));
+  const edgeCol = isHeavy ? specPal.heavyEdge : (isSplit ? skin.splitEdge : (isTurn ? skin.turnEdge : skin.normalEdge));
 
   ctx.save();
   ctx.fillStyle = edgeCol;
@@ -471,13 +529,24 @@ export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
   ctx.fill();
 
   ctx.strokeStyle = edgeCol;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = isHeavy ? 1.3 : 1;
   roundRectPath(ctx, x + 0.5, y + 0.5, size - 1, h - 1, rad);
   ctx.stroke();
 
   const cx = x + size / 2;
   const cy = y + h / 2;
-  if (tp === '.') {
+  if (isHeavy) {
+    const pw = Math.max(9, size * 0.70);
+    const ph = Math.max(8, h * 0.62);
+    ctx.fillStyle = specPal.badgeBg;
+    roundRectPath(ctx, cx - pw / 2, cy - ph / 2, pw, ph, ph * 0.4);
+    ctx.fill();
+    ctx.fillStyle = specPal.badgeText;
+    ctx.font = fontSpec(Math.max(7.5, Math.round(size * 0.44)), '900');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×2', cx, cy + 0.5);
+  } else if (tp === '.') {
     const normalSp = skin.normalEmblem;
     const em = size * 0.78;
     if (!normalSp || !r.atlas.drawSprite(ctx, normalSp, cx - em / 2, cy - em / 2, em, em)) {
@@ -543,71 +612,38 @@ export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
  * @param {number} h
  */
 export function drawMiniArt(r, ctx, lv, x, y, w, h) {
-  if (r.hasSpriteArt(lv) && r.levelArt) {
-    const frame = r.levelArt.getFrame(lv.def.levelId, lv.W, lv.H);
-    if (frame) {
-      const availW = Math.max(1, w - 2);
-      const availH = Math.max(1, h - 2);
-      const sc = Math.min(availW / frame.w, availH / frame.h);
-      if (sc > 0) {
-        const dw = Math.max(1, Math.round(frame.w * sc));
-        const dh = Math.max(1, Math.round(frame.h * sc));
-        const ox = Math.round(x + (w - dw) * 0.5);
-        const oy = Math.round(y + (h - dh) * 0.5);
-        r.levelArt.drawMini(ctx, lv, ox, oy, dw, dh, r.vp.dpr * r.scale);
-        return;
-      }
+  const sub = Math.min((w - 2) / lv.W, (h - 2) / lv.H);
+  if (sub < 0.8) return;
+  const ox = x + (w - sub * lv.W) / 2;
+  const oy = y + (h - sub * lv.H) / 2;
+  const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
+  ctx.save();
+  ctx.fillStyle = '#3b2216';
+  for (let gy = 0; gy < lv.H; gy++) {
+    for (let gx = 0; gx < lv.W; gx++) {
+      if (!lv.colors[gy * lv.W + gx]) continue;
+      ctx.fillRect(
+        ox + gx * sub - out,
+        oy + gy * sub - out,
+        sub + out * 2 + 0.3,
+        sub + out * 2 + 0.3
+      );
     }
   }
-  if (r.isHdMode(lv)) {
-    const sub = Math.min((w - 2) / lv.hdW, (h - 2) / lv.hdH);
-    if (sub < 0.8) return;
-    const ox = x + (w - sub * lv.hdW) / 2;
-    const oy = y + (h - sub * lv.hdH) / 2;
-    const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
-    ctx.save();
-    ctx.fillStyle = '#3b2216';
-    for (let hy = 0; hy < lv.hdH; hy++) {
-      for (let hx = 0; hx < lv.hdW; hx++) {
-        if (!lv.hdColors[hy * lv.hdW + hx]) continue;
-        ctx.fillRect(
-          ox + hx * sub - out,
-          oy + hy * sub - out,
-          sub + out * 2 + 0.3,
-          sub + out * 2 + 0.3
-        );
-      }
-    }
-    for (let hy = 0; hy < lv.hdH; hy++) {
-      for (let hx = 0; hx < lv.hdW; hx++) {
-        const ch = lv.hdColors[hy * lv.hdW + hx];
-        if (!ch) continue;
-        const rightFilled = hx + 1 < lv.hdW && Boolean(lv.hdColors[hy * lv.hdW + (hx + 1)]);
-        const botFilled = hy + 1 < lv.hdH && Boolean(lv.hdColors[(hy + 1) * lv.hdW + hx]);
-        ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
-        ctx.fillRect(
-          ox + hx * sub,
-          oy + hy * sub,
-          sub + (rightFilled ? 0.55 : 0),
-          sub + (botFilled ? 0.55 : 0)
-        );
-      }
-    }
-    ctx.restore();
-    return;
-  }
-
-  const cs = Math.floor(Math.min(w / lv.W, h / lv.H));
-  if (cs < 2) return;
-  const ox = x + (w - cs * lv.W) / 2;
-  const oy = y + (h - cs * lv.H) / 2;
   for (let gy = 0; gy < lv.H; gy++) {
     for (let gx = 0; gx < lv.W; gx++) {
       const ch = lv.colors[gy * lv.W + gx];
       if (!ch) continue;
+      const rightFilled = gx + 1 < lv.W && Boolean(lv.colors[gy * lv.W + (gx + 1)]);
+      const botFilled = gy + 1 < lv.H && Boolean(lv.colors[(gy + 1) * lv.W + gx]);
       ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
-      roundRectPath(ctx, ox + gx * cs, oy + gy * cs, Math.max(1, cs - 0.6), Math.max(1, cs - 0.6), Math.max(1, cs * 0.16));
-      ctx.fill();
+      ctx.fillRect(
+        ox + gx * sub,
+        oy + gy * sub,
+        sub + (rightFilled ? 0.55 : 0),
+        sub + (botFilled ? 0.55 : 0)
+      );
     }
   }
+  ctx.restore();
 }

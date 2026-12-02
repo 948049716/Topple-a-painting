@@ -1,5 +1,6 @@
 // @ts-check
-import { FeatureFlags, getSkinById } from '../../core/constants.js';
+import { FeatureFlags } from '../../core/constants.js';
+import { computeDailyStreak, formatShortDateKey } from '../../core/daily-challenge.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
@@ -41,8 +42,11 @@ export function drawTopHud(r, ctx, snap, _skin) {
 
   const def = snap.level.def;
   const cleared = Boolean(r.engine.save.data.clearedLevels[def.levelId]);
-  const nameShown = (snap.ended === 'won' || cleared) ? def.name : '??';
-  const titleStr = `第${def.levelId}关 · ${nameShown}`;
+  const titleStr = snap.dailyDateKey
+    ? (snap.ended === 'won'
+      ? `每日一画 · ${def.name}`
+      : `每日一画 · ${formatShortDateKey(snap.dailyDateKey)}`)
+    : `第${def.levelId}关 · ${(snap.ended === 'won' || cleared) ? def.name : '??'}`;
   ctx.save();
   ctx.font = fontSpec(13.5, '900');
   const neededW = Math.ceil(ctx.measureText(titleStr).width) + 28;
@@ -104,6 +108,18 @@ export function drawTopHud(r, ctx, snap, _skin) {
 }
 
 /**
+ * Harmonized high-contrast parchment interior tint per skin so HUD cards match active skin frames.
+ * @param {SkinDef} skin
+ * @returns {string}
+ */
+function getSkinPanelPaper(skin) {
+  if (skin.id === 'sakura_cat') return '#fff3f5';
+  if (skin.id === 'starlight_whale') return '#f3f7ff';
+  if (skin.id === 'bamboo_panda') return '#f3faef';
+  return '#faf0dc';
+}
+
+/**
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} nowMs
@@ -113,13 +129,26 @@ export function drawComboBanner(r, ctx, nowMs) {
     const rem = r.comboHideAtMs - nowMs;
     const alpha = rem < 300 ? rem / 300 : 1;
     const bump = Math.max(0, 1 - (nowMs - r.comboBumpMs) / 140);
-    const sc = 1 + bump * 0.28;
+    const tier = r.comboTier || 0;
+    const sc = (tier >= 2 ? 1.06 : 1) + bump * 0.28;
+    const isWarmWood = r.getSkin().id === 'warm_wood';
+    // Avoid covering top domino row & stay clear of perched skin mascots
+    const bannerY = isWarmWood ? Math.max(106, r.board.frameY - 12) : (r.board.frameY + 14);
+    const fillCol = tier >= 3 ? '#fff7ba' : (tier === 2 ? '#ffefb0' : (tier === 1 ? '#fff5cc' : '#fffaf0'));
+    const strokeCol = tier >= 3 ? '#8c1c0c' : (tier === 2 ? '#a83406' : (tier === 1 ? '#b84408' : '#c45208'));
+
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(r.logicalW / 2, r.board.frameY + 26);
+    ctx.translate(r.logicalW / 2, bannerY);
     ctx.scale(sc, sc);
-    ctx.font = fontSpec(24, '900');
-    drawOutlinedText(ctx, r.comboLabel, 0, 0, '#fffaf0', '#c45208', 5.5);
+    ctx.font = fontSpec(tier >= 2 ? 25 : 23, '900');
+    drawOutlinedText(ctx, r.comboLabel, 0, 0, fillCol, strokeCol, 5.5);
+    if (tier >= 2 && r.atlas.has('icon_star_gold')) {
+      const tw = ctx.measureText(r.comboLabel).width;
+      const stSz = tier >= 3 ? 20 : 16;
+      r.atlas.drawSprite(ctx, 'icon_star_gold', -tw / 2 - stSz - 4, -stSz / 2, stSz, stSz);
+      r.atlas.drawSprite(ctx, 'icon_star_gold', tw / 2 + 4, -stSz / 2, stSz, stSz);
+    }
     ctx.restore();
   }
 }
@@ -157,8 +186,98 @@ export function drawToast(r, ctx, nowMs) {
 }
 
 /**
- * Gameplay Bottom Zone: adaptive Wooden Progress & Mini-Legend Card + Thumb-Zone 3 Carved Pill Buttons.
- * Automatically adapts cleanly across tall phones (390x780 / 390x844) and compact screens (360x640).
+ * Lightweight 1-line mechanism onboarding tips for Lv.1-5, Heavy/Bridge debuts, and Daily Challenge.
+ * @param {number} levelId
+ * @param {boolean} [hasHeavy=false]
+ * @param {boolean} [hasBridge=false]
+ * @param {string | null} [dailyDateKey=null]
+ * @returns {string}
+ */
+export function getLevelOnboardingTip(levelId, hasHeavy = false, hasBridge = false, dailyDateKey = null) {
+  if (dailyDateKey) return '每日一画 · 全服同题挑战，独立记录不改主线进度';
+  if (hasHeavy && hasBridge) return '重牌需撞 2 次 · 桥牌直穿不断链 · 撤销免费';
+  if (hasHeavy) return '重骨牌 ×2：需两路或两次撞击，先裂开再倒下';
+  if (hasBridge) return '桥牌：连锁直穿跨过不断链 · 桥牌不可直接推';
+  if (levelId === 1) return '按住骨牌朝方向滑动，一推点亮首幅画 · 撤销免费';
+  if (levelId === 2) return '分岔牌三路同倒 · 箭头牌按方向自动转向';
+  if (levelId === 3) return '已倒骨牌会挡住后续连锁 · 换个顺序试试';
+  if (levelId === 4) return '轻点箭头牌可直接按方向推倒 · 撤销永久免费';
+  if (levelId === 5) return '1 推爽关！选好起点一推全部点亮';
+  return '已倒骨牌会挡住后续连锁 · 撤销永久免费';
+}
+
+/**
+ * Draw the 3-domino rule legend strip styled with the active skin's bespoke emblems.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} innerX
+ * @param {number} innerW
+ * @param {number} legendCy
+ * @param {number} icSize
+ */
+function drawDominoLegendRow(r, ctx, skin, innerX, innerW, legendCy, icSize) {
+  /** @type {readonly { tp: '.' | '>' | '+'; label: string; color: string }[]} */
+  const legendItems = [
+    { tp: '.', label: '四向滑推', color: '#5c3e24' },
+    { tp: '>', label: '强制转向', color: '#1b5a96' },
+    { tp: '+', label: '三路分岔', color: '#9a4604' }
+  ];
+  const slotW = innerW / 3;
+  ctx.save();
+  ctx.font = fontSpec(10.5, 'bold');
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (let idx = 0; idx < legendItems.length; idx++) {
+    const item = legendItems[idx];
+    const textW = ctx.measureText(item.label).width;
+    const itemTotalW = icSize + 5 + textW;
+    const ix = innerX + idx * slotW + (slotW - itemTotalW) / 2;
+    drawMiniDominoIcon(r, ctx, ix, legendCy - icSize / 2, icSize, item.tp, skin);
+    ctx.fillStyle = item.color;
+    ctx.fillText(item.label, ix + icSize + 5, legendCy + 0.5);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw advanced mechanic legend row (Heavy '2' and/or Bridge '=') inside the '?' popover.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {SkinDef} skin
+ * @param {number} innerX
+ * @param {number} innerW
+ * @param {number} legendCy
+ * @param {number} icSize
+ * @param {boolean} hasHeavy
+ * @param {boolean} hasBridge
+ */
+function drawSpecialMechanicLegendRow(r, ctx, skin, innerX, innerW, legendCy, icSize, hasHeavy, hasBridge) {
+  /** @type {{ tp: '2' | '='; label: string; color: string }[]} */
+  const items = [];
+  if (hasHeavy) items.push({ tp: '2', label: hasBridge ? '重牌撞2次' : '重骨牌 · 需撞击 2 次', color: '#6b3b1e' });
+  if (hasBridge) items.push({ tp: '=', label: hasHeavy ? '桥牌跨过不断链' : '桥牌 · 跨过不断链', color: '#24587e' });
+  if (!items.length) return;
+  const slotW = innerW / items.length;
+  ctx.save();
+  ctx.font = fontSpec(10.5, 'bold');
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx];
+    const textW = ctx.measureText(item.label).width;
+    const itemTotalW = icSize + 5 + textW;
+    const ix = innerX + idx * slotW + (slotW - itemTotalW) / 2;
+    drawMiniDominoIcon(r, ctx, ix, legendCy - icSize / 2, icSize, item.tp, skin);
+    ctx.fillStyle = item.color;
+    ctx.fillText(item.label, ix + icSize + 5, legendCy + 0.5);
+  }
+  ctx.restore();
+}
+
+/**
+ * Gameplay Bottom Zone: adaptive Skin-Matched Progress Card (full 3-domino legend on Lv.1-5;
+ * compact card + on-demand '?' rule popover on Lv.6+ to reclaim ~28px for larger grids) + 3 Carved Pill Buttons.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {EngineSnapshot} snap
@@ -187,50 +306,85 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     : snap.bestChainInLevel;
   const pulseAge = nowMs - r.progressPulseMs;
   const pulseAmt = (pulseAge >= 0 && pulseAge < 420) ? (1 - pulseAge / 420) : 0;
+  const levelId = snap.level.def.levelId;
+  const compactLegend = levelId > 5;
+  const hasAdvanced = Boolean(snap.level.hasHeavy || snap.level.hasBridge);
 
   let barY = boardBottom + 14;
   let tipY = -1;
+  let cardAnchorX = padX;
+  let cardAnchorY = boardBottom + 10;
+  let cardAnchorW = r.logicalW - padX * 2;
+  let drewCard = false;
 
-  if (availBelow >= 136) {
-    // Wooden Progress & Mini-Legend Card + thumb-anchored action buttons
-    const isTall = availBelow >= 182;
-    const cardH = isTall ? 84 : 76;
+  const minCardAvail = compactLegend ? 104 : 136;
+
+  if (availBelow >= minCardAvail) {
+    drewCard = true;
+    const isTall = availBelow >= (compactLegend ? 150 : 182);
+    const cardH = compactLegend
+      ? (isTall ? 52 : 48)
+      : (isTall ? 84 : 76);
     const topGap = isTall
-      ? Math.min(20, Math.max(14, Math.round((availBelow - 164) * 0.28)))
-      : Math.max(8, Math.round((availBelow - cardH - bh - 12) * 0.45));
+      ? Math.min(20, Math.max(12, Math.round((availBelow - cardH - bh - 34) * 0.32)))
+      : Math.max(7, Math.round((availBelow - cardH - bh - 12) * 0.44));
     const botMargin = isTall ? 14 : 8;
     const cardX = padX;
     const cardW = r.logicalW - padX * 2;
     const cardY = boardBottom + topGap;
+    cardAnchorX = cardX;
+    cardAnchorY = cardY;
+    cardAnchorW = cardW;
     barY = Math.max(cardY + cardH + 10, footerTop - botMargin - bh);
 
-    // Carved wooden parchment container
-    drawBoardFrame(ctx, getSkinById('warm_wood'), cardX, cardY, cardW, cardH, 0.28, '#faf0dc');
+    // Skin-harmonized outer frame + crisp light parchment card interior
+    drawBoardFrame(ctx, skin, cardX, cardY, cardW, cardH, 0.28, getSkinPanelPaper(skin));
 
     const innerX = cardX + 14;
     const innerW = cardW - 28;
-    const row1Y = cardY + (isTall ? 20 : 18);
-    const trackY = cardY + (isTall ? 31 : 28);
+    const row1Y = cardY + (compactLegend ? (isTall ? 18 : 16.5) : (isTall ? 20 : 18));
+    const trackY = cardY + (compactLegend ? (isTall ? 31 : 28.5) : (isTall ? 31 : 28));
     const trackH = isTall ? 10 : 9;
-    const legendCy = cardY + (isTall ? 60 : 54);
 
     ctx.save();
-    // Row 1: Painting progress stats + live best chain (ticks up synchronously with falling dominoes)
+    // Row 1: Painting progress stats + live best chain (plus '?' rule toggle when compactLegend is active)
     ctx.fillStyle = pulseAmt > 0.25 ? '#9c4308' : '#4a2b17';
     ctx.font = fontSpec(11, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(`成画进度 ${fallenCount} / ${snap.level.total} · ${pct}%`, innerX, row1Y);
 
+    const helpReserve = compactLegend ? 24 : 0;
     ctx.textAlign = 'right';
     if (liveBestChain > 0) {
       ctx.fillStyle = '#c75e0c';
       ctx.font = fontSpec(11, '900');
-      ctx.fillText(`最长连 ×${liveBestChain}`, innerX + innerW, row1Y);
+      ctx.fillText(`最长连 ×${liveBestChain}`, innerX + innerW - helpReserve, row1Y);
     } else {
       ctx.fillStyle = '#8a623c';
       ctx.font = fontSpec(10.5, 'bold');
-      ctx.fillText(`剩 ${liveRemaining} 块待推`, innerX + innerW, row1Y);
+      ctx.fillText(`剩 ${liveRemaining} 块待推`, innerX + innerW - helpReserve, row1Y);
+    }
+
+    // Mini '?' button on compact progress card to toggle the skin-matched rule popover
+    if (compactLegend) {
+      const qCx = innerX + innerW - 9;
+      const qCy = row1Y;
+      const qR = 8.5;
+      const qPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('toggle_legend_tip');
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#e87c1e' : (hasAdvanced ? '#f3c368' : '#e6d3b3');
+      ctx.beginPath();
+      ctx.arc(qCx, qCy + (qPressed ? 0.8 : 0), qR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = (r.legendTipOpen || qPressed) ? '#6e3208' : (hasAdvanced ? '#995314' : '#8a623c');
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#fffaf0' : '#5e3b1e';
+      ctx.font = fontSpec(10, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', qCx, qCy + 0.5 + (qPressed ? 0.8 : 0));
+      r.hitBoxes.push({ id: 'toggle_legend_tip', x: qCx - 16, y: cardY + 2, w: 32, h: 30 });
     }
 
     // Row 2: Warm tactile progress bar with smooth sub-pixel growth & cascade sheen
@@ -280,49 +434,44 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     }
     ctx.restore();
 
-    // Row 3: 3 Plan B mini domino legends matching current skin
-    /** @type {readonly { tp: '.' | '>' | '+'; label: string; color: string }[]} */
-    const legendItems = [
-      { tp: '.', label: '四向滑推', color: '#5c3e24' },
-      { tp: '>', label: '强制转向', color: '#1b5a96' },
-      { tp: '+', label: '三路分岔', color: '#9a4604' }
-    ];
-    const slotW = innerW / 3;
-    const icSize = isTall ? 17 : 15;
-    ctx.save();
-    ctx.font = fontSpec(10.5, 'bold');
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    for (let idx = 0; idx < legendItems.length; idx++) {
-      const item = legendItems[idx];
-      const textW = ctx.measureText(item.label).width;
-      const itemTotalW = icSize + 5 + textW;
-      const ix = innerX + idx * slotW + (slotW - itemTotalW) / 2;
-      drawMiniDominoIcon(r, ctx, ix, legendCy - icSize / 2, icSize, item.tp, skin);
-      ctx.fillStyle = item.color;
-      ctx.fillText(item.label, ix + icSize + 5, legendCy + 0.5);
+    // Row 3 (Lv.1-5 novice onboarding only): always-visible 3-domino legend matching current skin
+    if (!compactLegend) {
+      const legendCy = cardY + (isTall ? 60 : 54);
+      drawDominoLegendRow(r, ctx, skin, innerX, innerW, legendCy, isTall ? 17 : 15);
     }
-    ctx.restore();
 
-    // When extra vertical breathing room exists on tall screens, place a soft 1-line tip between card & buttons
-    if (barY - (cardY + cardH) >= 34) {
+    // Show novice / mechanic / daily onboarding tip when breathing room exists
+    const highlightTip = levelId <= 5 || hasAdvanced || Boolean(snap.dailyDateKey);
+    const minTipGap = highlightTip ? 18 : 28;
+    if (barY - (cardY + cardH) >= minTipGap) {
       tipY = Math.round((cardY + cardH + barY) * 0.5);
     }
   } else {
-    // Ultra-compact fallback (< 136px below tall-ratio grid): vertically center buttons + progress caption
+    // Ultra-compact fallback: vertically center buttons + progress caption
     barY = Math.max(boardBottom + 10, boardBottom + Math.round((availBelow - bh - 22) * 0.45));
     tipY = barY + bh + 15;
   }
 
   const undoDisabled = !snap.canUndo || snap.busy;
+  const undoGuided = !undoDisabled && nowMs > 0 && nowMs < r.undoGuideUntilMs;
   const hintCanRefill = snap.hintsLeft <= 0 && r.engine.canOfferExtraHints();
   const hintLabel = snap.hintsLeft > 0
     ? `提示 ${snap.hintsLeft}`
     : (hintCanRefill ? (FeatureFlags.adEnabled ? '视频+2' : '补提示') : '提示 0');
   const hintDisabled = snap.busy || (snap.hintsLeft <= 0 && !hintCanRefill);
 
+  if (undoGuided) {
+    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.012);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 214, 72, ${(0.55 + pulse * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    roundRectPath(ctx, padX - 2.5, barY - 2.5, bw + 5, bh + 5, bh / 2 + 2.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   drawWoodBtn(r, ctx, padX, barY, bw, bh, '撤销', 'undo', {
-    variant: 'wood',
+    variant: undoGuided ? 'orange' : 'wood',
     iconSprite: 'icon_undo',
     disabled: undoDisabled
   });
@@ -339,41 +488,122 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
   });
 
   if (tipY > 0) {
-    ctx.font = fontSpec(11, 'bold');
-    const tipText = availBelow < 136
+    const highlightTip = levelId <= 5 || hasAdvanced || Boolean(snap.dailyDateKey);
+    ctx.font = fontSpec(highlightTip ? 10.8 : 10.5, 'bold');
+    const tipText = !drewCard
       ? `进度 ${fallenCount}/${snap.level.total} (${pct}%) · 撤销永久免费`
-      : (snap.level.def.levelId === 1
-          ? '按住一块骨牌朝方向滑动推倒 · 撤销永久免费'
-          : '已倒骨牌会挡住后续连锁 · 撤销永久免费');
-    drawOutlinedText(ctx, tipText, r.logicalW / 2, tipY, '#d4d8f8', '#22264a', 2.4);
+      : getLevelOnboardingTip(levelId, snap.level.hasHeavy, snap.level.hasBridge, snap.dailyDateKey);
+    const tipColor = highlightTip ? '#ffe8b6' : '#d4d8f8';
+    const tipCx = (!drewCard && compactLegend) ? (r.logicalW / 2 - 12) : (r.logicalW / 2);
+    drawOutlinedText(ctx, tipText, tipCx, tipY, tipColor, '#22264a', 2.4);
+
+    if (!drewCard && compactLegend) {
+      const qCx = r.logicalW - padX - 10;
+      const qCy = tipY;
+      const qR = 8.5;
+      const qPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('toggle_legend_tip');
+      ctx.save();
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#e87c1e' : (hasAdvanced ? '#f3c368' : '#e6d3b3');
+      ctx.beginPath();
+      ctx.arc(qCx, qCy + (qPressed ? 0.8 : 0), qR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = (r.legendTipOpen || qPressed) ? '#6e3208' : (hasAdvanced ? '#995314' : '#8a623c');
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#fffaf0' : '#5e3b1e';
+      ctx.font = fontSpec(10, '900');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', qCx, qCy + 0.5 + (qPressed ? 0.8 : 0));
+      ctx.restore();
+      r.hitBoxes.push({ id: 'toggle_legend_tip', x: qCx - 16, y: qCy - 14, w: 32, h: 28 });
+    }
+  }
+
+  // On-demand skin-matched '?' rule popover floating neatly above the compact progress card (or toolbar on 16x16 mascot boards)
+  if (compactLegend && r.legendTipOpen) {
+    const popH = hasAdvanced ? 102 : 74;
+    const popX = cardAnchorX;
+    const popW = cardAnchorW;
+    const anchorTopY = drewCard ? cardAnchorY : barY;
+    const popY = Math.max(86, anchorTopY - popH - 6);
+    drawBoardFrame(ctx, skin, popX, popY, popW, popH, 0.28, getSkinPanelPaper(skin));
+
+    ctx.save();
+    ctx.fillStyle = '#4a2b17';
+    ctx.font = fontSpec(10.5, '900');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('骨牌指引', popX + 14, popY + 17);
+
+    ctx.fillStyle = '#8d623b';
+    ctx.font = fontSpec(9.5, 'bold');
+    ctx.textAlign = 'right';
+    ctx.fillText('轻点关闭', popX + popW - 14, popY + 17);
+    ctx.restore();
+
+    drawDominoLegendRow(r, ctx, skin, popX + 14, popW - 28, popY + 39, 16);
+    if (hasAdvanced) {
+      drawSpecialMechanicLegendRow(
+        r,
+        ctx,
+        skin,
+        popX + 14,
+        popW - 28,
+        popY + 66,
+        16,
+        snap.level.hasHeavy,
+        snap.level.hasBridge
+      );
+    }
+
+    ctx.save();
+    ctx.fillStyle = '#7c5533';
+    ctx.font = fontSpec(9.2, 'bold');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('已倒骨牌会挡住后续连锁 · 撤销永久免费', popX + popW / 2, popY + (hasAdvanced ? 88 : 60));
+    ctx.restore();
+
+    r.hitBoxes.push({ id: 'toggle_legend_tip', x: popX, y: popY, w: popW, h: popH });
   }
 }
 
 /**
- * Non-occluding Carved Wood Victory Panel matching 05_gameplay_win.png.
+ * Non-occluding Skin-Matched Victory Panel matching 05_gameplay_win.png.
  * Vertically centered comfortably in the bottom thumb zone on tall screens.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {EngineSnapshot} snap
- * @param {SkinDef} _skin
+ * @param {SkinDef} skin
+ * @param {number} [nowMs=0]
  */
-export function drawWinPanel(r, ctx, snap, _skin) {
+export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
   const safeBot = Math.max(6, Math.round(r.vp.safeBottom / r.scale));
   const footerTop = r.logicalH - safeBot - 22;
   const boardBottom = r.board.frameY + r.board.frameH;
   const availBelow = footerTop - boardBottom;
 
+  const pop = r.getEndPanelPopState(nowMs);
   const x = 10;
   const w = r.logicalW - 20;
   const h = 122;
-  const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
+  const idealY = boardBottom + Math.max(8, Math.min(46, Math.round((availBelow - h) * 0.44)));
+  const maxY = Math.max(86, footerTop - h);
+  const y = Math.min(idealY, maxY) + pop.offsetY;
   const def = snap.level.def;
   const totalLevels = r.engine.levels.length;
-  const isLast = def.levelId >= totalLevels;
+  const isDaily = Boolean(snap.dailyDateKey);
+  const dailyStreak = snap.dailyDateKey
+    ? computeDailyStreak(r.engine.save.data.dailyRecords, snap.dailyDateKey)
+    : 0;
+  const isLast = !isDaily && def.levelId >= totalLevels;
   const allCleared = r.engine.save.countCleared() >= totalLevels;
   const perfectTag = !snap.usedHelpInRun ? ' · ★ 完美金框' : '';
 
-  drawBoardFrame(ctx, getSkinById('warm_wood'), x, y, w, h, 0.34, '#faf0dc');
+  ctx.save();
+  ctx.globalAlpha = pop.alpha;
+  drawBoardFrame(ctx, skin, x, y, w, h, 0.34, getSkinPanelPaper(skin));
 
   // Small share circle button in top-right of win panel
   drawWoodCircleBtn(r, ctx, x + w - 26, y + 28, 14, 'btn_circle_share', 'share_win');
@@ -383,7 +613,10 @@ export function drawWinPanel(r, ctx, snap, _skin) {
   ctx.font = fontSpec(11, 'bold');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(allCleared && isLast ? `全部 ${totalLevels} 关推倒通关！` : '全部推倒！点亮新画作', r.logicalW / 2, y + 20);
+  const winHeader = isDaily
+    ? (dailyStreak > 1 ? `今日挑战完成！连挑 ${dailyStreak} 天` : '今日挑战完成！点亮每日一画')
+    : (allCleared && isLast ? `全部 ${totalLevels} 关推倒通关！` : '全部推倒！点亮新画作');
+  ctx.fillText(winHeader, r.logicalW / 2, y + 20);
 
   ctx.fillStyle = '#4a2b17';
   ctx.font = fontSpec(19, '900');
@@ -411,7 +644,19 @@ export function drawWinPanel(r, ctx, snap, _skin) {
 
   drawWoodBtn(r, ctx, x + 11, by, wSelect, bh, '选关', 'back_select', { variant: 'wood', fontSize: 12 });
   drawWoodBtn(r, ctx, x + 11 + wSelect + gap, by, wReplay, bh, '重玩', 'replay', { variant: 'wood', fontSize: 12 });
-  if (isLast) {
+  if (isDaily) {
+    drawWoodBtn(
+      r,
+      ctx,
+      x + 11 + wSelect + wReplay + gap * 2,
+      by,
+      wNext,
+      bh,
+      '分享今日战绩',
+      'share_win',
+      { variant: 'orange', fontSize: 13 }
+    );
+  } else if (isLast) {
     drawWoodBtn(
       r,
       ctx,
@@ -426,29 +671,36 @@ export function drawWinPanel(r, ctx, snap, _skin) {
   } else {
     drawWoodBtn(r, ctx, x + 11 + wSelect + wReplay + gap * 2, by, wNext, bh, '下一关 →', 'next_level', { variant: 'orange', fontSize: 13 });
   }
+  ctx.restore();
 }
 
 /**
- * Non-occluding Carved Wood Fail / Rescue Panel matching 06_gameplay_fail.png.
+ * Non-occluding Skin-Matched Fail / Rescue Panel matching 06_gameplay_fail.png.
  * Vertically centered comfortably in the bottom thumb zone on tall screens.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {EngineSnapshot} snap
- * @param {SkinDef} _skin
+ * @param {SkinDef} skin
+ * @param {number} [nowMs=0]
  */
-export function drawFailPanel(r, ctx, snap, _skin) {
+export function drawFailPanel(r, ctx, snap, skin, nowMs = 0) {
   const safeBot = Math.max(6, Math.round(r.vp.safeBottom / r.scale));
   const footerTop = r.logicalH - safeBot - 22;
   const boardBottom = r.board.frameY + r.board.frameH;
   const availBelow = footerTop - boardBottom;
 
+  const pop = r.getEndPanelPopState(nowMs);
   const x = 10;
   const w = r.logicalW - 20;
   const h = 118;
-  const y = boardBottom + Math.max(10, Math.min(46, Math.round((availBelow - h) * 0.44)));
+  const idealY = boardBottom + Math.max(8, Math.min(46, Math.round((availBelow - h) * 0.44)));
+  const maxY = Math.max(86, footerTop - h);
+  const y = Math.min(idealY, maxY) + pop.offsetY;
   const canExtra = r.engine.canOfferExtraPush();
 
-  drawBoardFrame(ctx, getSkinById('warm_wood'), x, y, w, h, 0.34, '#faf0dc');
+  ctx.save();
+  ctx.globalAlpha = pop.alpha;
+  drawBoardFrame(ctx, skin, x, y, w, h, 0.34, getSkinPanelPaper(skin));
 
   // "发给好友出主意" — top-right share circle with a tiny caption on its left (pure help, no reward)
   const helpCx = x + w - 26;
@@ -483,11 +735,13 @@ export function drawFailPanel(r, ctx, snap, _skin) {
     const bw = (w - 22 - gap * 2) / 3;
     drawWoodBtn(r, ctx, x + 11, by, bw, bh, '撤销', 'undo', { variant: 'wood', iconSprite: 'icon_undo', fontSize: 12 });
     const extraLabel = FeatureFlags.adEnabled ? '+1推力' : '+1 推力';
-    drawWoodBtn(r, ctx, x + 11 + bw + gap, by, bw, bh, extraLabel, 'extra_push', { variant: 'orange', iconSprite: 'icon_play', fontSize: 12 });
+    const extraIcon = FeatureFlags.adEnabled ? 'icon_play' : 'icon_star_gold';
+    drawWoodBtn(r, ctx, x + 11 + bw + gap, by, bw, bh, extraLabel, 'extra_push', { variant: 'orange', iconSprite: extraIcon, fontSize: 12 });
     drawWoodBtn(r, ctx, x + 11 + (bw + gap) * 2, by, bw, bh, '重摆', 'reset', { variant: 'wood', iconSprite: 'icon_reset', fontSize: 12 });
   } else {
     const bw = (w - 22 - gap) / 2;
     drawWoodBtn(r, ctx, x + 11, by, bw, bh, '撤销一步', 'undo', { variant: 'wood', iconSprite: 'icon_undo', fontSize: 12 });
     drawWoodBtn(r, ctx, x + 11 + bw + gap, by, bw, bh, '重新摆好', 'reset', { variant: 'orange', iconSprite: 'icon_reset', fontSize: 12 });
   }
+  ctx.restore();
 }

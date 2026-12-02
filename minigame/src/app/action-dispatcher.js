@@ -1,6 +1,8 @@
 // @ts-check
-import { FeatureFlags } from '../core/constants.js';
+import { FeatureFlags, getSkinById } from '../core/constants.js';
+import { formatShortDateKey } from '../core/daily-challenge.js';
 import { buildLeaderboard } from '../core/leaderboard.js';
+import { getLocalDateKey } from '../core/save.js';
 
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 /** @typedef {import('../core/engine.js').GameEngine} GameEngine */
@@ -125,6 +127,25 @@ export function createActionDispatcher(ctx) {
       renderer.showToast(`已定位到第 ${targetId} 关进度`, getNowMs());
     },
 
+    open_daily() {
+      if (engine.busy) return;
+      const dateKey = renderer.getTodayDateKey() || getLocalDateKey();
+      renderer.overlay = 'none';
+      renderer.screen = 'play';
+      engine.startDailyChallenge(dateKey);
+      sound.playTap();
+      const done = save.hasCompletedDaily(dateKey);
+      const shortDate = formatShortDateKey(dateKey);
+      renderer.showToast(
+        done ? `重温 ${shortDate} 每日一画` : `今日挑战 · ${shortDate} 全服同题`,
+        getNowMs()
+      );
+      platform.reportEvent('daily_start', {
+        date_key: dateKey,
+        level_id: engine.currentLevel().def.levelId
+      });
+    },
+
     open_leaderboard() {
       void openLeaderboardGuarded();
       sound.playTap();
@@ -227,18 +248,29 @@ export function createActionDispatcher(ctx) {
 
     jump_gold() {
       if (engine.busy) return;
+      const clearedCount = save.countCleared();
+      const goldCount = save.countGoldFrames();
       const target = engine.levels.find(lv => {
         const rec = save.data.clearedLevels[lv.def.levelId];
         return Boolean(rec && !rec.perfect);
       });
-      if (!target) {
+      if (goldCount >= totalLevels) {
         renderer.showToast(`已集齐全部 ${totalLevels} 枚完美金框！`, getNowMs());
+      } else if (clearedCount === 0) {
+        renderer.showToast('推倒首幅画即可点亮完美金框', getNowMs());
+      } else if (!target) {
+        renderer.showToast('当前已通关画作已全获金框！继续推倒新画吧', getNowMs());
       } else {
         renderer.overlay = 'none';
         renderer.screen = 'play';
         engine.loadLevelById(target.def.levelId, false);
-        renderer.showToast('补金框：不用提示/撤销/加推力，一次推倒即得金框', getNowMs());
+        renderer.showToast('补金框：不用提示与加推力，推倒全部骨牌即得金框', getNowMs());
       }
+      sound.playTap();
+    },
+
+    toggle_legend_tip() {
+      renderer.legendTipOpen = !renderer.legendTipOpen;
       sound.playTap();
     },
 
@@ -336,6 +368,20 @@ export function createActionDispatcher(ctx) {
       if (typeof payload === 'string') engine.equipSkin(payload);
     },
 
+    preview_skin_sound(payload) {
+      if (typeof payload !== 'string') return;
+      const skin = getSkinById(payload);
+      const now = getNowMs();
+      renderer.triggerSkinPreview(skin.id, now);
+      if (sound.muted) {
+        renderer.showToast('当前已静音，请先开启音效', now);
+      } else {
+        sound.ensureReady();
+        sound.playSkinPreview(skin.id, skin.soundStyle);
+        renderer.showToast(`正在试音：${skin.name} · ${skin.soundName}`, now);
+      }
+    },
+
     claim_free_skin(payload) {
       if (typeof payload === 'string') void cloudSync.claimFreeSkin(payload);
     },
@@ -369,11 +415,20 @@ export function createActionDispatcher(ctx) {
 
     share_win() {
       const def = engine.currentLevel().def;
-      platform.shareMessage({
-        title: `我用 ${engine.used} 推倒了《${def.name}》，最高连锁 ×${engine.bestChainInLevel}！来试试你能不能推倒？`,
-        query: `level=${def.levelId}`
-      });
-      platform.reportEvent('share_event', { scene: 'win', level_id: def.levelId });
+      if (engine.dailyDateKey) {
+        const shortDate = formatShortDateKey(engine.dailyDateKey);
+        platform.shareMessage({
+          title: `我在 ${shortDate}「每日一画」用 ${engine.used} 推点亮《${def.name}》，最高连锁 ×${engine.bestChainInLevel}！`,
+          query: `daily=${engine.dailyDateKey}&level=${def.levelId}`
+        });
+        platform.reportEvent('share_event', { scene: 'daily_win', level_id: def.levelId });
+      } else {
+        platform.shareMessage({
+          title: `我用 ${engine.used} 推倒了《${def.name}》，最高连锁 ×${engine.bestChainInLevel}！来试试你能不能推倒？`,
+          query: `level=${def.levelId}`
+        });
+        platform.reportEvent('share_event', { scene: 'win', level_id: def.levelId });
+      }
       renderer.showToast('已呼出战绩分享', getNowMs());
     },
 

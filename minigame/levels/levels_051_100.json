@@ -1,52 +1,2625 @@
 [
-  {"schemaVersion":1,"levelId":51,"tier":"易","name":"牛油果","theme":"美食","emoji":"🥑","limit":2,"art":[".......TBlGG...",".......BbgGg...","......gBb.gg...",".....gGGg......","....glzllG.....","....GlzzlGg....","...gGzffzlG....","..gGlfBBBfzGg..",".gGlfBTBBBflGg.","gGlzfWWBBBBzlGg","gGlzfTBBBBBzlGg","gGlzfBBBBBbzlGg","gGlzfBBBBbzlGGg",".gGlzzffzzzGGg.","...GlGzzzlGG...","....ggggggg...."],"types":["       v+..v   ","       ...<.   ","      ..+ ^<   ","     ..<.      ","    >..^..     ","    ^...++.    ","   .......<    ","  >.......+..  "," .+..........< ",">............+v",".>...........v.",".^...........<.","^+............<"," >.........+.. ","   .+......<   ","    >......    "],"sol":[[9,14,"v"],[2,6,">"]]},
-  {"schemaVersion":1,"levelId":52,"tier":"易","name":"小鲸鱼","theme":"动物","emoji":"🐳","limit":2,"art":["..aW....Wa......","..WWW..WWa......","...aWWWa........",".....aWa........","..aaSSSSa....aa.",".aWWSSSSSS...aSs","aSSSSSSSSSS..SSs","aSWKSSSSSSSSSSs.","SSKSSSSSSSSSSSs.","SSSSsSSSSSSSSse.","SWWnffSSSSSSs...","fnWWWWfSSSSse...","..nnnnnnnnn....."],"types":["  v<    .<      ","  .+.  >.^      ","   ^.+.+        ","     >..        ","  >....+.    >. "," .+......<   +.<",">........+.  ..^","^............+. ",">.............v ","..............< ","+............   ",">.........+..   ","  ........<     "],"sol":[[10,12,"<"],[6,14,">"]]},
-  {"schemaVersion":1,"levelId":53,"tier":"中","name":"茶壶","theme":"日常","emoji":"🫖","limit":2,"art":[".......zYz......","......hRRRR.....","......drrrrd....","hh...hRRRRRRc...","hR..hWWRRRRRcrRc",".cc.hWRRRRRRcrRr","..ccWYRRRRRRr.Rr","...hRRRRRRRRr.Rr","...RRRRRRRRRc.Rr","...RRRRRRRRRcrrr","....RRRRRRRcr...",".....rrrrrrrd...",".....oyyyyo....."],"types":["       v.<      ","      v....     ","      ....+v    ","v<   ........   ","..  v+......+..v"," ^< ..........<.","  ^<......... ..","   .......... ..","   .......... ..","   ^+.........+<","    .........   ","     ..>^..>^   ","     ^+..^.     "],"sol":[[1,6,"v"],[12,10,"^"]]},
-  {"schemaVersion":1,"levelId":54,"tier":"难","name":"城堡","theme":"建筑","emoji":"🏰","limit":2,"art":[".......BR.......",".......BRR......","..BR..ssss..BR..","..ss.sSSsss.ss..",".sSSsSSSSSSsSSs.","sSSssTTTTTTssSSs","TTTTCCCCCCCCtttt",".CCCtCCYYCCtCCC.",".CYCtCCYYCCtCYC.",".CCCtCCCCCCtCCC.",".CCCtCbbbbCtCCC.",".CCCtCbBBbCtCCC.",".CTCtCbBYbCtCTC.",".CCCtCbBBbCtCCC.","gGGGtCbBBbCtGGGg",".gGGttttttttGGg."],"types":["       >.       ","       ^.<      ","  v<  >..^  v<  ","  .. .+...< ..  "," >.+......+..+. ",".^.............<",">..............^"," >............v "," .>..........v. "," ..>........v.. "," ...>.......... "," ...^.......<.. "," ..^.........<. "," .^...........< ",".+.............<"," >............. "],"sol":[[5,0,"v"],[14,15,"<"]]},
-  {"schemaVersion":1,"levelId":55,"tier":"爽","name":"紫葡萄","theme":"植物","emoji":"🍇","limit":1,"art":["......TBlGG....","......lBbGGg...","....llGGbGgGg..","...lGgG..Bbg...","..vVmvV.vVmvV..",".vWVuWVuWVuWVu.","vVmVVVumVVuVVum","VVumVVumVVuVVVm",".umvVumWVumWVu.","..muVvWVVvVVum.","...mmVVumVVu...","....mVVuVVVm...","....mVVuVVVm...","....muuvWVu....","......mVVV.....","......mmV......"],"types":["      ...<.    ","      ...+..   ","    .....+.+.  ","   ....  ...   ","  ..... .....  "," ............. ","v++++++++++++++","..............."," ............. ","  ............ ","   .........   ","    ........   ","    ........   ","    .......    ","      ....     ","      ...      "],"sol":[[6,14,"<"]]},
-  {"schemaVersion":1,"levelId":56,"tier":"易","name":"荷包蛋","theme":"美食","emoji":"🍳","limit":2,"art":[".....WWWWWW.....","...WWffffffWW...","..WffffWWffffW..",".WfffffWYYOOffW.","WfffffWYYYYOOOfW","WfffffWYYWYYOOfW","WfffffWYYYYOOOfW",".WfffffWYYOOffW.","..WfffffWWfffW..","..WffffffffffW..","...WWffffffWW...",".....WWffWW....."],"types":["     >....v     ","   >........<   ","  .+......+.+.  "," >...........v. ","v+>.........v...","............<...","..^..........<+^"," ^+...........< ","  ..........<<  ","  >.........+^  ","   ..+......<   ","     >.....     "],"sol":[[3,14,"v"],[0,5,">"]]},
-  {"schemaVersion":1,"levelId":57,"tier":"易","name":"小恐龙","theme":"动物","emoji":"🦕","limit":2,"art":["............lGGG","...........lGGGg","..........lGGKgg","..........lGhPgg","..........gGGGg.","..........lGG...",".......zY.GGg...","......yOllGGg...","....zYlGGGGGgg..","...yOlGGGGGGGG..","..lGGGGGGGfGGG..",".lGGgGGGfffCCC..","lGg.gGGGfCCfCC..","gG...gGg...gGG..",".....gGg...gGG..",".....fgf...fgg.."],"types":["            .+..","           ..+..","          ...+..","          ...+..","          v+++. ","          ...   ","       .. ...   ","      .++.+..   ","    ......<^>.  ","   ..........+  ","  ...........+  "," v+..........+  ",".+. .+++.....+  ",".<   ...   ..+  ","     ...   ..+  ","     ...   ..<  "],"sol":[[0,13,"v"],[9,13,"v"]]},
-  {"schemaVersion":1,"levelId":58,"tier":"中","name":"调色盘","theme":"日常","emoji":"🎨","limit":2,"art":["....BBBBBBBB....","..BBTTTTTTTTBB..",".BTTTRRTTTYYTTB.","BTTTRRRTTYYYYTTB","BTTTTTTGGTTTTTTB","BTTSSSTGGTTVVTTB","BTTSSSTTTTTVVTTB","BTTTTTTTBBTTTTTB","BTTPPTTB..BTTTTB",".BTPPTB....BTTB.","..BTTTBB..BBTB..","...BBBBBBBBBB..."],"types":["    >......v    ","  ...>....v.>v  "," .....>..v..... ","v+.....>v.....+v","................","................",".......^.<......","......+...+.....","......+.  ......"," ^+^...    ..+^ ","  >+..>.  ....  ","   .^^....++^   "],"sol":[[11,4,"^"],[1,2,"v"]]},
-  {"schemaVersion":1,"levelId":59,"tier":"难","name":"飞机","theme":"交通","emoji":"✈️","limit":2,"art":[".......aW.......",".......WW.......","......akka......","......WWWW......","......WSSW......","......WSSW......","...aaSWSSWSaa...",".RaSSSWSSWSSSaR.","cRSSSSWSSWSSSSRc","rs....WSSW....sr","......WSSW......","......WSSW......","......WSSW......","...aaSWSSWSaa...","...SSSWSSWSSS...","...ee..rr..ee..."],"types":["       ..       ","       ..       ","      ..+v      ","      ....      ","      ....      ","      ....      ","   ...+..+...   "," .....+..+..... ","v+....+..+....+v","..    ....    ..","      ....      ","      ....      ","      ....      ","   .++++.+...   ","   ^+....>.+v   ","   .<  ..  ..   "],"sol":[[2,8,">"],[13,4,">"]]},
-  {"schemaVersion":1,"levelId":60,"tier":"爽","name":"流星","theme":"天象","emoji":"🌠","limit":1,"art":["..........zY....","..........zYY...","..........YYy...","......zzzYYYYzzz",".....OzYYYWWYYYY","....OYzYYYWWYYy.","...OYYzYYYYYY...",".aSOYOYYYyyYYy..",".WSOOzYY...yYy..","SSsOO.y.....yy..","as..aW..........","s...............","a..............."],"types":["          ..    ","          ...   ","          ...   ","      ......+...","     .......+...","    ........+.. ","   ..........   "," ++++++++++++v  "," .......   ...  ",".+... .     ..  ","v<  >.          ",".               ",".               "],"sol":[[7,1,">"]]},
-  {"schemaVersion":1,"levelId":61,"tier":"易","name":"饭团","theme":"美食","emoji":"🍙","limit":2,"art":[".....fWW........",".....WWW........","....WWfWWf......","...fWWWWWW......","..fWWKWWWWW.....",".fWWWWWWWWWf....",".fWWWWWWWWWW....","fWWKkKKKKkKWnlGR","fWWKkKkKKkKWnGWc",".WWKkKKKKkKWnGcg","..nKKKKKKKKnggg."],"types":["     >.v        ","     ..<        ","    .+...<      ","   >.....^      ","  v........     "," ..>.......v    "," ..........<    ","v+.+..........+v",".............<.."," ^+>.........^..","  >...........^ "],"sol":[[3,3,">"],[4,10,"<"]]},
-  {"schemaVersion":1,"levelId":62,"tier":"易","name":"小海龟","theme":"动物","emoji":"🐢","limit":2,"art":["....lGGGg.......","...lGBBBGg......","..lGTTTTbTg.....",".lGTBTBTbBGg....",".gGbBTTTbbbg.lGG",".GGGGGGGGGggglGK","lGgGgGGGGGgGGGGK","..gGfCCCCCfGGGgg","...GGfffffGGG...","...GG....lGg....","..gGG....gGG....",".gGGg....gGGg..."],"types":["    >....       ","   v+....<      ","  .+>......     "," >.......+..    "," ........<.. ..<"," ^........++...^","...............v","  .+...........<","   .>......+.   ","   ..    >v.    ","  ...    ...    "," .++^    ^.+.   "],"sol":[[6,0,">"],[2,10,"v"]]},
-  {"schemaVersion":1,"levelId":63,"tier":"中","name":"金钥匙","theme":"符号","emoji":"🔑","limit":2,"art":["...YYYYYY...","..YzzYYYYY..",".YzWWYYYYYy.","YYzWyyyyYYyy","YYy......yyy","YYy......yyy","YYyy....yyyy",".YYYYyyyyyy.","..yyyyyyyy..","....YYyy....","....YYyyYY..","....YYyyYYY.","....YYyyyy..","....YYyyYY..","....YYyyyyy.",".....yyyy..."],"types":["   .....<   ","  >.....+.  "," v+.......< ","..>......v+v","...      ...","...      ...","^++.    .<.."," .........^ ","  ..+..+..  ","    .>v.    ","    ....>v  ","    .....+. ","    ......  ","    ......  ","    ^....>. ","     ^.+^   "],"sol":[[7,1,">"],[14,4,"^"]]},
-  {"schemaVersion":1,"levelId":64,"tier":"难","name":"小汽车","theme":"交通","emoji":"🚗","limit":2,"art":[".....hRRRRc.....","....hWWRRRac....","...hkaWSSWaSc...","..hRaSssSSSssc..",".hWRRRRRRRRRRRc.","hRRRRRRRRRRRRRcc","zYRRRRRRRRRRRccO","nNRRRRRRRRRRRRnN","kkRRRRRRRRRRRRkK",".KKKccccccccKKK.",".KnWn......nWnK.","..nK........Kn..","...k........k..."],"types":["     .....<     ","    >.....+.    ","   .+.......<   ","  ...........<  "," >...........+. ","v+..............",".v.............<",".>.............^",">.............+^"," v.........+>.. "," >.+.      ^+.< ","  .+        +.  ","   .        .   "],"sol":[[5,15,"<"],[2,12,"<"]]},
-  {"schemaVersion":1,"levelId":65,"tier":"爽","name":"莲花","theme":"植物","emoji":"🪷","limit":1,"art":[".......hh.......","..h...hPPp...h..",".hP..hPPPPp..Ph.","hPp..hPPPPp..pPh","hPPPrPPPPPPrrPPp",".pPPrPPYYPPrPPp.","..pPprPPPPrrPp..","...rrppPPprrr...","..GGGGggggGGGG..",".lGGGGGGGGGGGGG.","aSgGGGGGGGGGGgSa","...sSggggggSs..."],"types":["       .+       ","  .   ..+.   .  "," ..  ...+..  .. ","...  ...+..  ...","^++.....+....++^"," .......+...... ","  ......+.....  ","   .....+....   ","  ......+.....  "," .......+...... ","........+.......","   .....+....   "],"sol":[[0,8,"v"]]},
-  {"schemaVersion":1,"levelId":66,"tier":"易","name":"闹钟","theme":"日常","emoji":"⏰","limit":2,"art":[".zYY........YYz.","zWYYy......yYYWz","yYYYo..kK..oYYYy","..yyaSSSSSSayy..","..aaSWWWWWWSas..","..SSWWWffWWWSS..",".aSWWKWKKWKWWSs.",".SSWWWWRRWWWWSS.",".sSWWWWWWWWWWss.",".sSWWWWWWWWWWss.","..sSWWWWWWWWSS..","...SSWWWWWWSS...","....sSSSSSSs....","...zeeessseez...","..oyo......oyo.."],"types":[" v+v        v+v ",".....      .....","^<...  .<  ...>^","  ..+...+..^..  ","  ..^.......<.  ","  .>.........^  "," v+...........< "," .>............ "," >............^ "," .+...........< ","  >.........+.  ","   .+.......<   ","    .......<    ","   .+......+v   ","  .+<      .+.  "],"sol":[[6,1,"v"],[9,14,"<"]]},
-  {"schemaVersion":1,"levelId":67,"tier":"易","name":"小青蛙","theme":"动物","emoji":"🐸","limit":2,"art":["..lGG......GGl..",".GWWW......WWWG.","lWWKW......WWKWl","lWWWW......WWWWl",".lGGGGlGGlGGGGg.",".GGGGGGGGGGGGGG.","lGGGGGGGGGGGGGGg","lGhPGGGGGGGGPhGg","GGGGGKGGGGKGGGGg",".GGGGGGKKGGGGGg.","..gGGGfCCfGGGg..","...gGCCCCCCGg...","....gggggggg...."],"types":["  ..<      >..  "," >..+      +..< ","v+>v.      .v<+v",".....      ....."," .^<+.......... "," ^.........+>^. ","..............+v","..............<<","..............+."," .+...........< ","  >.........+.  ","   .+.......<   ","    >.......    "],"sol":[[6,0,">"],[8,0,">"]]},
-  {"schemaVersion":1,"levelId":68,"tier":"中","name":"大蛋糕","theme":"美食","emoji":"🎂","limit":2,"art":["....O...O...O...","....h...h...h...","....RP..RP..R...","...WPPPPPPPPP...","...PpPPPPPPPP...","..hPPPPPPPPPPp..",".hPPPWPPPWPPPWp.",".fCffCfCCfCffCt.","fCCCCCCCCCCCCCCt","fCCRCCCRCCCRCCft","fCCCCCCCCCCCCCWt",".TTTTTTTTTTTTTT.","..bbbbbbbbbbbb.."],"types":["    .   .   .   ","    .   .   .   ","    +.  +.  .   ","   v+...+...+   ","   >>...>...^   ","  >...........  "," v+...........< "," >>...........^ ",">>............+.","..............<.","^+.............<"," >...........+. ","  ...........<  "],"sol":[[4,12,"^"],[8,15,"v"]]},
-  {"schemaVersion":1,"levelId":69,"tier":"难","name":"摩天轮","theme":"建筑","emoji":"🎡","limit":2,"art":["....RRRRRR....","..RRRYYYYRRR..",".PPPY.nn.YSSS.","PPPY..nn..YSSS","PPY.n.YY.n.YPP","YYYnYYYYYYnYYY","GGGY.nYYn.YYYY","GGGY..nn..YYYY",".GGGY.nn.YPPP.","..GGGYYYYPPP..","....BBBBBB....","...BBBbbBBB...","..BBB....BBB..",".BBB......BBB.","BBBBBBBBBBBBBB",".bbbbbbbbbbbb."],"types":["    ..+...    ","  .++.+..+..  "," .... +. ..+. ","..+.  +.  .+..","... . ^+ . ...","+++++..+.+++++",".... ..+. ....","....  .+  ...."," .... .+ .... ","  ..+..+.+..  ","    ...+..    ","   ....+...   ","  .>.    .+v  "," ...      .+. ",".+++......++.."," .........<>. "],"sol":[[4,7,"v"],[12,9,">"]]},
-  {"schemaVersion":1,"levelId":70,"tier":"爽","name":"雪花","theme":"天象","emoji":"❄️","limit":1,"art":[".......aa.......",".....aaWWaa.....","......aWWa......","..Wa...WW...aW..",".aWSSaSWWSaSSWa.","..aaSSWWWWSSaa..","...aSWWWWWWSa...","aWWaWWWWWWWWaWWa","...aSWWWWWWSa...","..aaSSWWWWSSaa..",".aWSSSSWWSSSSWa.","..Wa...WW...aW..","......aWWa......",".....aaWWaa.....",".......aa......."],"types":["       >.       ","     ..+...     ","      .+..      ","  ..   +.   ..  "," .++...+....++. ","  .....+......  ","   ....+.....   ",".......+........","   ....+.....   ","  .....+......  "," .++...+....++. ","  ..   +.   ..  ","      .+..      ","     ..+...     ","       +.       "],"sol":[[14,7,"^"]]},
-  {"schemaVersion":1,"levelId":71,"tier":"易","name":"胡萝卜","theme":"植物","emoji":"🥕","limit":2,"art":["..lG....Gl..",".lGgG..lgGl.","lGGGGllGGGGg","...gGGGgG...","..YOOOOOOo..",".YWOOOOOOOo.",".WWOOooOOOO.",".YOOOOOooOO.",".OOOOOOOOOo.",".YOOOOOOOoo.",".YWWOOOooOo.","..YOOOOOoo..","...OOOOOo...","...OOooo....","....OOo.....",".....oo....."],"types":["  .<    >v  "," >>+.  .... ",".+.+.<...>+.","   ......   ","  ......+v  "," v+........ "," .......... "," .......... "," .......... "," .......... "," ........+^ ","  ^+^.....  ","   ....+^   ","   >+...    ","    ...     ","     ^<     "],"sol":[[2,6,"v"],[1,7,"v"]]},
-  {"schemaVersion":1,"levelId":72,"tier":"易","name":"小蜜蜂","theme":"动物","emoji":"🐝","limit":2,"art":[".....WW...WWa...","...WWWWWaWWWWa..","..aWWWWWWWWWWW..","..aaSSWWsWWSSa..","...aasSkSSaa....","...WYYKkYYKkYY..","..WYYWKKYYKkYYo.",".zYYYKKKYYKkYYK.","zYYYYYKkYYKkYYkk",".yYYkYKkYYKkYYK.","..yYYYKkYYKkYYo.","...oYYKkYYKkYo..","....oYYYYYYoo...",".....oooooo....."],"types":["     >.   >>.   ","   v.+....+<.<  ","  .+.>....>>..  ","  .........+.^  ","   >........    ","   ^.......+..  ","  v...........< "," ............<. ",".+>..........^+."," >............+ ","  .+..........< ","   >........+.  ","    .+......<   ","     >.....     "],"sol":[[7,1,"v"],[3,2,">"]]},
-  {"schemaVersion":1,"levelId":73,"tier":"中","name":"宝石","theme":"符号","emoji":"💎","limit":2,"art":["...aWWWWWWaaa...","..aWaaaaaaaaSs..",".aWWaSSaaSSaSSs.","aWWWWWWaaaaaaSse","aSaaWaaSSaaSaSSe",".sSaWaaSSaaSaSe.","..sSaaSSSSaSse..","...sSaSWWSaSe...","....sSaSSaSe....",".....sSaaSe.....","......sSSse.....",".......ee......."],"types":["   .........<   ","  >.........+.  "," .+...........< ",">.............^v","^..............<"," .+....+.....+. ","  >...v.v....<  ","   .+<...v++.   ","    ........    ","     ^+....     ","      ..>.^     ","       ^.       "],"sol":[[3,15,"v"],[11,8,"<"]]},
-  {"schemaVersion":1,"levelId":74,"tier":"难","name":"沙漏","theme":"日常","emoji":"⏳","limit":2,"art":["TBBBBBBBBBBBBBT","bBBaWWWWWWWaBBb",".TBaWaaaaaWaBT.","..BaWWYYYWWaB..","...TaYYYYYaT...","....TaYYYaT....",".....TaYaT.....","......aYa......","......aYa......","....TBaYaT.....","...TBWWYWaT....","...TWWYYYWaT...",".TBaWYYYYYWBT..",".TBaWYYYYYWaBT.","TTBBYYYYYYYYBTT","bBBBBBBBBBBBBBb"],"types":["v..............",">............+."," .+..........< ","  >..........  ","   .+.+...+.   ","    >v.v..<    ","     ...>.     ","      ...      ","      .>^      ","    ..+..<     ","   >.....+.    ","   ^.......<   "," >.........+.  "," +............ ","..............<","^+............^"],"sol":[[0,14,"<"],[13,13,"<"]]},
-  {"schemaVersion":1,"levelId":75,"tier":"爽","name":"汉堡","theme":"美食","emoji":"🍔","limit":1,"art":["....YYOOOOYo....","..YOOOOOOOOOOo..",".YOOOOOOOOOOOOo.","YOOOOOOOOOOOOOOo","YOOOOOOOOOOOOOOo","lGlGGlGllGlGGlGg","glRGlRGlGRlGlRGG",".cRRRRcRRRRRRRr.","yYYYYYYYYYyYYYYo","bBBBByBBBBbYyBBb",".YOOOOOOOOOOOOo.",".OOOOOOOOOOOOOo.","...oooooooooo..."],"types":["    .......<    ","  >........+.v  "," >.........>v.. ","v+>........v..+v","...>......v.....","....>....v......",".....>.........."," ....^...<..... ","v+^.^.....<...+v","...^.......<...."," .^<........<.. "," ^.+.........+^ ","   >.........   "],"sol":[[1,2,">"]]},
-  {"schemaVersion":1,"levelId":76,"tier":"易","name":"蝴蝶结","theme":"符号","emoji":"🎀","limit":2,"art":["..hRR......RRh..",".WWRRrr..rrRRWW.","hRRRRcr..rcRRRRh","hRRdRRcYYcRRdRRc","RRRRRczYYzcRRRRr","cRRRRcyYYycRRRRr",".cRRRcrYYrcRRRR.","..drrddddddrrd..","....RRr..rRR....","...hRR....RRh...","...RRc....cRR...","...Rr......rR..."],"types":["  .+.      ...  "," ..+...  ...... ","...+...  .......","...+.....++++++^","...+............","...+............"," ..+........... ","  ..+++...<>..  ","    ...  .+.    ","   .+.    ..v   ","   .+.    ^++   ","   .<      .<   "],"sol":[[6,3,"^"],[9,12,"v"]]},
-  {"schemaVersion":1,"levelId":77,"tier":"易","name":"猫头鹰","theme":"动物","emoji":"🦉","limit":2,"art":[".TB..........BT.",".TBBBBBBBBBBBBT.",".bBWWBBBBBBWWBb.","TBfWKfBTTBfWKfBT","TBfWKffzzffWKfBT","TBfWWffYYffWWfBT","bBBfffffffBffBBb","BTbBfCfCCfCfBbTB","BBbBfCCTTCCfBbBB",".bbBfCtCCtCfBbb.","..bbBffffffBbb..","...bbBBBBBBbb...","...yY......Yy..."],"types":[" >.          v< "," ^...........<. "," .............^ ","...............v",">.............v.",".>...........v..",".............<..",".^............<.","^+.............<"," >...........+. ","  .+.........<  ","   .>.......v   ","   >^      .<   "],"sol":[[2,1,">"],[3,0,">"]]},
-  {"schemaVersion":1,"levelId":78,"tier":"中","name":"红枫叶","theme":"植物","emoji":"🍁","limit":2,"art":[".......hR.......","......hRRc......",".....hRYYRc.....","..R..hROORc..R..","hRRc.cROORc.cRRh","cROORRROOORRRORr",".RROORRYYOROOOR.","..RROOOOOORORR..","..cRRROYYORRRr..","..RRRRROORRRRR..","..RRRRROORRRRR..","...drrrBBrrrd...","......TBb.......",".......Bb.......",".......bb......."],"types":["       ..       ","      ....      ","     ......     ","  .  ......  .  ","..+v ...... >+..","^++.........+..."," .+.........+.. ","  ..........+.  ","  ..........+.  ","  ..........+.  ","  ..........+.  ","   .++++++++^   ","      ...       ","       ..       ","       ..       "],"sol":[[4,2,">"],[11,4,">"]]},
-  {"schemaVersion":1,"levelId":79,"tier":"难","name":"潜水艇","theme":"交通","emoji":"🚤","limit":2,"art":[".......YYS......",".......Yy.......","......zYy.......","......WYYY......","..h..zYYYYYYY...",".hR.zWYYYYYYYy..","hRknzYYYYYYYYyo.","cRknYWsSoaSoasSY",".cRcoYYYYYYYYoo.",".....oYYYYYYYo..",".....oooooooo..."],"types":["       v+.      ","       ..       ","      >.^       ","      ^..<      ","  .  >...+...   "," .+ .+.......<  ",">.+..........+. ","^..............<"," ....+......++. ","     ......<..  ","     >.....^.   "],"sol":[[7,15,"<"],[10,12,"^"]]},
-  {"schemaVersion":1,"levelId":80,"tier":"爽","name":"土星","theme":"天象","emoji":"🪐","limit":1,"art":["......vVVV......",".....WVVVVu...z.","....vPPPVVuu.zYo","...vWVVVVVuuzY..","...vVVVVVVuzY...","..vVVVVVuzWo....","..vVVVVuzWom....","..uVVVuzWomu....","zYouVVuzYomu....","zYYouuzYomu.....","..ooWYYomu......","...YYo.mm.......","...yo..........."],"types":["      ....      ","     ......   . ","    ........ >+.","   ........+.^  ","   ........+.   ","  ..........    ","  ..........    ","  ..........    ","+++++++++++^    ","...........     ","  ........      ","   ... ..       ","   ..           "],"sol":[[8,0,">"]]},
-  {"schemaVersion":1,"levelId":81,"tier":"易","name":"奶茶杯","theme":"美食","emoji":"🧋","limit":2,"art":[".........hWp..","........hPP...",".......hPp....","...aaWWPPWa...","..aWWffPffWa..",".aWWffffffWWa.","nWWWWWWWWWWWWn","kNCCCCCCCCCCnk",".fCCCCCCCCCCt.",".fCCChhfCCCCt.",".fCCCrrCCCCCt.",".fWCkCCCkCCkt.","..WCKCCCKCCKt.","..fCCCKCCkKC..","..tCCKCkCCKt..","...tKKtKKKKt.."],"types":["         >+.  ","        v+.   ","       .<.    ","   >.....+.   ","  .+.......<  "," >.........+. ","v+...........<",">>...........^"," v+........v. "," ..>......v.. "," .........<.. "," ..^.......<. ","  +.........< ","  .........<  ","  >........+  ","   ........<  "],"sol":[[7,13,"^"],[8,12,"v"]]},
-  {"schemaVersion":1,"levelId":82,"tier":"易","name":"小刺猬","theme":"动物","emoji":"🦔","limit":2,"art":["...TB..TB.......","..TBBTbBBb......",".TBBTbTBBTb.....","TBBTBBbBTBBb....","BBTbBTBTbBbCf...","bBBTBBbBTBbCWK..","bBBbTBTBBTbCfKf.",".bTBTBbTBbCffffK","..bBBBBBbbCfffCK","...bbbbbbbTTTT..","...bbb.....bb..."],"types":["   .<  .<       ","  >.+...^v      "," .+......+.     ",">..........v    ",".>...........   ",".^.........++.  ","^.............< "," .............+v","  .+..........<<","   ..+......+.  ","   >.^     .<   "],"sol":[[7,1,">"],[1,9,"v"]]},
-  {"schemaVersion":1,"levelId":83,"tier":"中","name":"魔法帽","theme":"日常","emoji":"🧙","limit":2,"art":[".........vVV....","........vVVVVu..",".......vVVuuVV..","......vVVV..VV..","......VVVV......",".....vVVVVu.....",".....vVVVVVu....","....vVVVVVVVu...","....VVVVYVVVu...","...vVVzWbWVVV...","...zYYYWbWYYY...",".vvVVVVVVVVVVuu.","vVVVVVVVVVVVVVuu","..mmmmmmmmmmmmm."],"types":["         >..    ","        v+..<.  ","       ..>....  ","      >+..  ^<  ","      ....      ","     .+.++.     ","     >......    ","    v+......<   ","    >>.......   ","   >........+   ","   .........<   "," ..+..........< ",">.............+.","  ............< "],"sol":[[12,0,">"],[1,13,"v"]]},
-  {"schemaVersion":1,"levelId":84,"tier":"难","name":"鸟居","theme":"建筑","emoji":"⛩️","limit":2,"art":["kKKKKKKKKKKKKKKk","hRRRRRRRRRRRRRRc",".rrrrrrrrrrrrrr.","...RR..bb..RR...",".hRRRRRRRRRRRRc.","..hRRr....hRRr..","...RR......RR...","...RR......RR...","...RR......RR...","...RR......RR...","...NN......NN...","..kKKk....kKKk..",".kkkkk....kkkkk."],"types":["............+...","............+..."," ..<>.......... ","   ..  ..  ..   "," ..++..++.++++. ","  .++.    ....  ","   ..      ..   ","   ..      ..   ","   ..      ..   ","   ..      ..   ","   ..      ..   ","  ....    .++.  "," .+++^    .<>.. "],"sol":[[12,1,">"],[0,12,"v"]]},
-  {"schemaVersion":1,"levelId":85,"tier":"爽","name":"音符","theme":"符号","emoji":"🎵","limit":1,"art":[".....aaSSSSSSSSa","....aSSsssssssss","....aSaSSSSSSSSs","...aSS.......aSs","...aSS.......aSs","...aSS.......aSs","...aSS.......aSs","...aSS.......SSs","..WWSS......WWSS","aWSSSS.....WWSSS","aSSSSS....WWSSSe","aSSSSs....SSSSse",".eee.......eee.."],"types":["     >..........","    .+..........","    .+.......++v","   ...       ...","   ...       ...","   ...       ...","   ...       ...","   ...       ...","  ....      .+..","......     ..+..","++++++    ...+..","......    ...+.."," ...       ..<  "],"sol":[[10,0,">"]]},
-  {"schemaVersion":1,"levelId":86,"tier":"易","name":"玉米","theme":"植物","emoji":"🌽","limit":2,"art":["......zyY.....",".....zYYyO....","....yOyyOyO...","....zWYWYyO...","....yOyyOyO...","....zYyYyYO...","....zYyyYyO...","..l.yOyyOyOGg.",".lGgzYyyYyOgG.","lGGGyOyyOygGGg","lGGGGgyyOgGGGg",".gGGGGglgGGGg.","..gGGGGgGGGg..","...gGGGgGGg...",".....GGGGg....","......ggg....."],"types":["      >..     ","     v+..<    ","    ...v<..   ","    .......   ","    .......   ","    .......   ","    .......   ","  . ......++v "," v+++........ ","..............","^+..........+^"," >+.......... ","  ..........  ","   ^.+>.^..   ","     >..+^    ","      ..<     "],"sol":[[1,5,"v"],[12,11,"^"]]},
-  {"schemaVersion":1,"levelId":87,"tier":"易","name":"小螃蟹","theme":"动物","emoji":"🦀","limit":2,"art":[".RRR........RRR.","RRWRR......RRWRR","RRRWR......RWRRR",".RRRrr....rrRRR.","..RRR......RRR..","...RRRRRRRRRR...","..RRWWRRRRWWRR..",".RRRKWRRRRKWRRR.","RRRRRRRRRRRRRRRR","ccRRRRWWWWWRRRcc","rrRrrrrrrrrrrRrr","rr.rr.rrrr.rr.rr","rr.rr......rr.rr"],"types":[" ...        >.. ",".....      .+...","+++++      .+..."," ...+.    .++.. ","  ...      .+.  ","   .+......+^   ","  .<>.........  "," ...+.......... ","....+...........","....+...........","v+..+.++++.++.+v",".. .+ .... .. ..",".. .+      .. .."],"sol":[[2,0,">"],[12,4,"^"]]},
-  {"schemaVersion":1,"levelId":88,"tier":"中","name":"绘本","theme":"日常","emoji":"📖","limit":2,"art":["..WWWW....WWWW..",".WWWWWW..WWWWWW.","BWWWWffttffWWWWB","BWWRWWNCtWaaSWWB","BWWWWWWCtWaaaWWB","BWWWWWWCtWRRaWWB","BWWWWWWCtWfGGWWB","BWNNWWWCtWGggWWB","BWNNNWWCtWWNNWWB","BWffffCCtCffffWB","bTTTTTTRbTTTTTTb","bBBBBBBRcBBBBBBb",".......Rc......."],"types":["  >...    ...<  "," .+...<  ....+v ",">.....+.........","^............<+^","vv......<......<","..v.....<.....<.","...v....<....<..","........<...<...","...>....>...^...","..>.....>....^..",".>......>.....^.",">.......+......^","       .<       "],"sol":[[4,0,"v"],[1,9,">"]]},
-  {"schemaVersion":1,"levelId":89,"tier":"难","name":"直升机","theme":"交通","emoji":"🚁","limit":2,"art":[".nnNNNNkKkNNNNNn","..kKKKKkNkKKKKKk",".......kKk......","......lGGGgg....","n...lGGaWSSag...","Y...lGGaWSSSG...","nGGGGGGaSsssGG..","gYYYGGGGGGGGGGg.",".GGGGGGGGGGGGGGg","......gggggggg..","......k....Nk...","...nNNNNNNNNNn..","...kkkkkkkkkkkk."],"types":[" .+....+.......v","  >.....v......<","       .>.      ","      .+...<    ",".   >......+v   ",".   .......<<   ","+...+........<  ",">...>.........v "," ...<.........+.","      ......+.  ","      .    ..   ","   >..+....^..  ","   ^........++. "],"sol":[[6,13,"<"],[9,6,">"]]},
-  {"schemaVersion":1,"levelId":90,"tier":"爽","name":"松饼塔","theme":"美食","emoji":"🥞","limit":1,"art":["....hRRWWRRh....","...OcRcYYcRcO...","..COOOoYOOOOo...",".fCCOOtCCtOOCCt.",".bBBOoBBBBoOBBb.",".fCCOoCCCCoOTCt.",".fCCCCCCCCCCCCt.",".fCTtCCCCCCTTCt.",".fCCCCCCCCCCCCt.",".bBBBBBBBBBBBBb.",".fCCCCCCCCCCCCt.",".tTTTTTTTTTTTTt.","fnWWWWWWWWWWWWnf"],"types":["    v......<    ","   ..>......v   ","  .+........<   "," >.+.+........< "," .....v......<. "," ......v....<.. "," .......v..<... "," .........<.... "," .......>.^.... "," ......>...^... "," .....>.....^.. "," .^<.>.......^. ",".+..+.........+."],"sol":[[0,11,"<"]]},
-  {"schemaVersion":1,"levelId":91,"tier":"易","name":"小雪人","theme":"天象","emoji":"⛄","limit":2,"art":["...kKKKn....","..cRRRRRr...",".kKKKKKKKk..",".aWWWWWWWa..",".aWWWWWWWn..",".aWPWzOOhn..",".aWWWWWWWn..","hRRRYYYRRRc.","cRRRRRRRRRr.",".aWWWWWWcr..","aWWWWKWWccn.","aWWWWKWWWr..","aWWWWWWWWWnn",".aWWWKWWWn..",".aaWWKWWaa..","..aaaaaaa..."],"types":["   ....<    ","  >....+.   "," .+......<  "," ..v....<.  "," ..>......  "," .>.....^.  "," >.......^  ","v+........v ","..v.......< "," .>.......  ","v+........< ",".........<  ",">>.......+.."," >>......v  "," ^+......<  ","  >......   "],"sol":[[2,1,"v"],[10,10,"<"]]},
-  {"schemaVersion":1,"levelId":92,"tier":"易","name":"小绵羊","theme":"动物","emoji":"🐑","limit":2,"art":["....ffCfffCf....","...ffCfCfCfCf...","..ffCfCfCfCfCf..",".ffCfCfCfCfCfCf.","kKKfCfCfCfCfffCf","kKkKfCfCfCfCfCf.","kKkhCfCfCfCfCfC.","kkkkfCfCfCfCfCf.","..nfCfCfCfCfCnn.","...nfC....fCnn..","...KK......KK...","...kk......kk..."],"types":["    .......<    ","   >.......+.   ","  v+..........  "," .............< ",".++>..........+.","v.............< ",".............<. ",">............+. ","  .+......+>..^ ","   .>.    ^+.<  ","   ..      ..   ","   >^      >^   "],"sol":[[8,14,"^"],[2,13,"<"]]},
-  {"schemaVersion":1,"levelId":93,"tier":"中","name":"奖杯","theme":"符号","emoji":"🏆","limit":2,"art":["...zzzYYYYYYy...",".YYWWYYWWYYYYYY.","zo.WWYYzzYYYY.oz","y..zWYYzzYYYo..y","....zYYYYYYo....",".....YYYYYY.....","......YYYY......","......yYYo......",".......YY.......","......YYYY......","....TBBBBBBT....","....BbzYYzbB....","...bbbbbbbbbb..."],"types":["   .......+..   "," v........+...v ","v< .......+.. >v",".  .......+..  .","    .++++++.    ","     ....+.     ","      ....      ","      ....      ","       ..       ","      .<>.      ","    ...+....    ","    ...+....    ","   ....+.....   "],"sol":[[4,10,"^"],[12,7,"^"]]},
-  {"schemaVersion":1,"levelId":94,"tier":"难","name":"玫瑰花","theme":"植物","emoji":"🌹","limit":2,"art":["...hRR.RRh..","...WRrRRRRc.","..WRdhWRrdRc",".hRRdWRRrdRr","..cRdRRRRdRr","..cRRddddRR.","...cRRRRRR..","....lGggl...",".....gGG....",".....gG.....",".GG..gG.....","lGGGggG.....","...gggGgGGg.",".....gG.....",".....gG.....",".....gg....."],"types":["   ... +..  ","   ^++.+... ","  .....+...."," ......+....","  .....+....","  .....+... ","   ....+..  ","    ...+.   ","     ..<    ","     ..     "," +.  ..     ",".+.++++     ","   ...+.... ","     ..     ","     ..     ","     ..     "],"sol":[[0,7,"v"],[10,1,"v"]]},
-  {"schemaVersion":1,"levelId":95,"tier":"爽","name":"小电车","theme":"交通","emoji":"🚊","limit":1,"art":[".....nnNNnn.....","......k..k......","......SNNS......",".aWSSSSSSSSSSWa.","aSffffffffffffSs","SfkWzkfWzYkkWzYS","SfkYYkfzYOkkzYOS","SfkYYkfYYYkkYYYS","aSSSSSSWWSSSSSSs","sShRRRRRRRRRRcSs",".kKkSSSSSSSSkKk.",".KnKesssssseKnK.","kkkkkkkkkkkkkkkk"],"types":["     .+..+.     ","      .  .      ","      >...      "," >.......+..... ","v+.............<",".v............<.",".............<..",".>...........^..",">.............^.","..............+^"," >...........v. "," ............<. ",".+............+."],"sol":[[9,0,">"]]},
-  {"schemaVersion":1,"levelId":96,"tier":"易","name":"奶酪块","theme":"美食","emoji":"🧀","limit":2,"art":["..........zY....",".......zzWYYY...","......zWYYYYYY..","....zWYYY....Yy.","..zzYYYYY....YYo",".WYOYYYYYYYYYYYo","YYYoyYYYYYYYYYYo","YYYYYYYYYYYY...o","YYYYYYYYYOBY...o","YYYY..YYYoyYYYYo","YYYy...YYYYYYYYo","oooy...ooooooooo"],"types":["          .<    ","       ....+v   ","      v....<+v  ","    >...<    .. ","  ..+.+.^    >+."," v.............<","..v+.......+....","....>.......   .","....^......<   .","....  .........+","....   >........","^+.^   ^.......<"],"sol":[[9,6,">"],[1,7,">"]]},
-  {"schemaVersion":1,"levelId":97,"tier":"易","name":"火烈鸟","theme":"动物","emoji":"🦩","limit":2,"art":[".hPPh......","hPPKPP.....","hPPKPW.....","hP...WK....","hP.........","hPP........",".hPP.......",".WPPPPPPP..","hPPhWPPPPpP","hPPWPPPPPPP",".pPPPPPpp..","..rrrrrr...","...hPp.....","...hPp.....","...hPp.....","..pPpp....."],"types":[" >...      ",".+....     ",".+...v     ","++   >.    ","..         ",".+.        "," +..       "," +.......  ",".+.........",".+........."," ..+.....  ","  .+....   ","   +..     ","   +..     ","   +..     ","  .+..     "],"sol":[[10,3,"v"],[3,0,">"]]},
-  {"schemaVersion":1,"levelId":98,"tier":"中","name":"地球仪","theme":"日常","emoji":"🌍","limit":2,"art":[".....aWWaa.....","...SSSllSSS....",".aaSlGGGSSSGS..","aWSSlGGGSSGGSzY","aSSSlGGSSSGGSzY","aSSSSSGSSSSSszY","sSSSSSSSlGGSSzY",".SSSSlGSSGGSSYo","..SSlGSSSSSszo.","...SSSSSSsszo..","....eesssszo...",".....zYYYYo....",".....oyYYo.....",".....zYYo......","..TBBBBBBBBT...",".bbbbbbbbbbbb.."],"types":["     >....     ","   ..+....<    "," >........+..  ",".+.............","vv............<",".>.............",">.............+"," .+...........<","  >.........+. ","   .+.......<  ","    >.....+.   ","     v....<    ","     .>.+.     ","     ...<      ","  >...^....<   "," .+..+.....+.  "],"sol":[[4,0,"v"],[3,14,"<"]]},
-  {"schemaVersion":1,"levelId":99,"tier":"难","name":"海上日出","theme":"天象","emoji":"🌅","limit":2,"art":["..VVVVVVVVVVVV..",".VVVVVOOOOOVVVV.","VVWWVOOOOOOOWWVV","OOPPOOOOOOOOWWWO","OOOOOOOOOOPPOOOO","OOOOOYYYYYOOOOOO","OOOOYYYYYYYOOOOO","OOOOYWWWWWYOOOOO","OROOYWWWWWYOOORO","RRRRYWWWWWYRRRRR","eeesOYYYYYOseeee","essssOYYYOssWeee","ssSssseYsessWWss","eesseseYeBWWWBse",".eeSeesssKBBBKe.","..eeeeeeeeeeee.."],"types":["  >..........v  "," >............. ",".+...........++.","...............v",">.............v.",".>...........v..","..>.........v...","...>.......v....","....>...........","....^......<....","...^........<...","..^..........<..",".^............<.","^+.............<"," >...........+. ","  ...........<  "],"sol":[[3,0,">"],[0,2,">"]]},
-  {"schemaVersion":1,"levelId":100,"tier":"爽","name":"独角兽","theme":"动物","emoji":"🦄","limit":1,"art":[".YY.............","YzzY....WW......",".YYYW..WWWW.....","..YYWWWWWWWW....","...WWWWWWWWPP...","..WWWWWWWWPPPP..",".WWKWWWWWPPVVVV.","WWPWWWWWPPVVSSSS","WWWWWWWWPVVSSSS.",".nnWWWWWWVVSSYY.","....WWWWWWWWWW..","....WWWWWWWWWWPP","....WWWWWWWWWWVP","....WWnnnnWW..VV","....WW....WW....","....YY....YY...."],"types":[" ..             ",".++<    ..      "," ..+.  ....     ","  .+........    ","   ..........   ","  ............  "," .............. ","+++++++++++++++.","............... "," .............. ","    ..........  ","    .........+..","    .........>+v","    ........  ..","    ..    ..    ","    ..    ..    "],"sol":[[7,0,">"]]}
+  {
+    "schemaVersion": 1,
+    "levelId": 51,
+    "tier": "易",
+    "name": "牛油果",
+    "theme": "美食",
+    "emoji": "🥑",
+    "limit": 2,
+    "art": [
+      ".......TBlGG...",
+      ".......BbgGg...",
+      "......gBb.gg...",
+      ".....gGGg......",
+      "....glzllG.....",
+      "....GlzzlGg....",
+      "...gGzffzlG....",
+      "..gGlfBBBfzGg..",
+      ".gGlfBTBBBflGg.",
+      "gGlzfWWBBBBzlGg",
+      "gGlzfTBBBBBzlGg",
+      "gGlzfBBBBBbzlGg",
+      "gGlzfBBBBbzlGGg",
+      ".gGlzzffzzzGGg.",
+      "...GlGzzzlGG...",
+      "....ggggggg...."
+    ],
+    "types": [
+      "       v+..v   ",
+      "       ...<.   ",
+      "      ..+ ^<   ",
+      "     ..<.      ",
+      "    >..^..     ",
+      "    ^...++.    ",
+      "   .......<    ",
+      "  >.......+..  ",
+      " .+..........< ",
+      ">............+v",
+      ".>...........v.",
+      ".^...........<.",
+      "^+............<",
+      " >.........+.. ",
+      "   .+......<   ",
+      "    >......    "
+    ],
+    "sol": [
+      [
+        9,
+        14,
+        "v"
+      ],
+      [
+        2,
+        6,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 52,
+    "tier": "易",
+    "name": "小鲸鱼",
+    "theme": "动物",
+    "emoji": "🐳",
+    "limit": 2,
+    "art": [
+      "..aW....Wa......",
+      "..WWW..WWa......",
+      "...aWWWa........",
+      ".....aWa........",
+      "..aaSSSSa....aa.",
+      ".aWWSSSSSS...aSs",
+      "aSSSSSSSSSS..SSs",
+      "aSWKSSSSSSSSSSs.",
+      "SSKSSSSSSSSSSSs.",
+      "SSSSsSSSSSSSSse.",
+      "SWWnffSSSSSSs...",
+      "fnWWWWfSSSSse...",
+      "..nnnnnnnnn....."
+    ],
+    "types": [
+      "  v<    .<      ",
+      "  .+.  >.^      ",
+      "   ^.+.+        ",
+      "     >..        ",
+      "  >....+.    >. ",
+      " .+......<   +.<",
+      ">........+.  ..^",
+      "^............+. ",
+      ">.............v ",
+      "..............< ",
+      "+............   ",
+      ">.........+..   ",
+      "  ........<     "
+    ],
+    "sol": [
+      [
+        10,
+        12,
+        "<"
+      ],
+      [
+        6,
+        14,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 53,
+    "tier": "中",
+    "name": "茶壶",
+    "theme": "日常",
+    "emoji": "🫖",
+    "limit": 2,
+    "art": [
+      ".......zYz......",
+      "......hRRRR.....",
+      "......drrrrd....",
+      "hh...hRRRRRRc...",
+      "hR..hWWRRRRRcrRc",
+      ".cc.hWRRRRRRcrRr",
+      "..ccWYRRRRRRr.Rr",
+      "...hRRRRRRRRr.Rr",
+      "...RRRRRRRRRc.Rr",
+      "...RRRRRRRRRcrrr",
+      "....RRRRRRRcr...",
+      ".....rrrrrrrd...",
+      ".....oyyyyo....."
+    ],
+    "types": [
+      "       v.<      ",
+      "      v....     ",
+      "      ....+v    ",
+      "v<   ........   ",
+      "..  v+......+..v",
+      " ^< ..........<.",
+      "  ^<......... ..",
+      "   .......... ..",
+      "   .......... ..",
+      "   ^+.........+<",
+      "    .........   ",
+      "     ..>^..>^   ",
+      "     ^+..^.     "
+    ],
+    "sol": [
+      [
+        1,
+        6,
+        "v"
+      ],
+      [
+        12,
+        10,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 54,
+    "tier": "难",
+    "name": "城堡",
+    "theme": "建筑",
+    "emoji": "🏰",
+    "limit": 3,
+    "art": [
+      ".......BR.......",
+      ".......BRR......",
+      "..BR..ssss..BR..",
+      "..ss.sSSsss.ss..",
+      ".sSSsSSSSSSsSSs.",
+      "sSSssTTTTTTssSSs",
+      "TTTTCCCCCCCCtttt",
+      ".CCCtCCYYCCtCCC.",
+      ".CYCtCCYYCCtCYC.",
+      ".CCCtCCCCCCtCCC.",
+      ".CCCtCbbbbCtCCC.",
+      ".CCCtCbBBbCtCCC.",
+      ".CTCtCbBYbCtCTC.",
+      ".CCCtCbBBbCtCCC.",
+      "gGGGtCbBBbCtGGGg",
+      ".gGGttttttttGGg."
+    ],
+    "types": [
+      "       +v       ",
+      "       ...      ",
+      "  v<  .+..  ..  ",
+      "  .. v.+... ..  ",
+      " .<............ ",
+      "v.<.....++^++++.",
+      "..........v<..+^",
+      " .^++++..v+.... ",
+      " ^...<......... ",
+      " >...v......... ",
+      " ....+......... ",
+      " +...+...v>^... ",
+      " .>.........+.. ",
+      " .++v>....>.... ",
+      ".+^..^...<.v<.>.",
+      " >........^..+. "
+    ],
+    "sol": [
+      [
+        5,
+        14,
+        "<"
+      ],
+      [
+        11,
+        2,
+        "<"
+      ],
+      [
+        0,
+        7,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 55,
+    "tier": "爽",
+    "name": "紫葡萄",
+    "theme": "植物",
+    "emoji": "🍇",
+    "limit": 1,
+    "art": [
+      "......TBlGG....",
+      "......lBbGGg...",
+      "....llGGbGgGg..",
+      "...lGgG..Bbg...",
+      "..vVmvV.vVmvV..",
+      ".vWVuWVuWVuWVu.",
+      "vVmVVVumVVuVVum",
+      "VVumVVumVVuVVVm",
+      ".umvVumWVumWVu.",
+      "..muVvWVVvVVum.",
+      "...mmVVumVVu...",
+      "....mVVuVVVm...",
+      "....mVVuVVVm...",
+      "....muuvWVu....",
+      "......mVVV.....",
+      "......mmV......"
+    ],
+    "types": [
+      "      ...<^    ",
+      "      ...+..   ",
+      "    .22..+.+.  ",
+      "   ^^..  ..^   ",
+      "  ^.... ^...^  ",
+      " ^.....^.....^ ",
+      "v++++++++++++++",
+      ".vvvvvvvv.v....",
+      " ............. ",
+      "  ............ ",
+      "   .........   ",
+      "    ........   ",
+      "    ........   ",
+      "    .......    ",
+      "      ....     ",
+      "      ...      "
+    ],
+    "sol": [
+      [
+        6,
+        14,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 56,
+    "tier": "易",
+    "name": "荷包蛋",
+    "theme": "美食",
+    "emoji": "🍳",
+    "limit": 2,
+    "art": [
+      ".....WWWWWW.....",
+      "...WWffffffWW...",
+      "..WffffWWffffW..",
+      ".WfffffWYYOOffW.",
+      "WfffffWYYYYOOOfW",
+      "WfffffWYYWYYOOfW",
+      "WfffffWYYYYOOOfW",
+      ".WfffffWYYOOffW.",
+      "..WfffffWWfffW..",
+      "..WffffffffffW..",
+      "...WWffffffWW...",
+      ".....WWffWW....."
+    ],
+    "types": [
+      "     >....v     ",
+      "   >........<   ",
+      "  .+......+.+.  ",
+      " >...........v. ",
+      "v+>.........v...",
+      "............<...",
+      "..^..........<+^",
+      " ^+...........< ",
+      "  ..........<<  ",
+      "  >.........+^  ",
+      "   ..+......<   ",
+      "     >.....     "
+    ],
+    "sol": [
+      [
+        3,
+        14,
+        "v"
+      ],
+      [
+        0,
+        5,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 57,
+    "tier": "易",
+    "name": "小恐龙",
+    "theme": "动物",
+    "emoji": "🦕",
+    "limit": 2,
+    "art": [
+      "............lGGG",
+      "...........lGGGg",
+      "..........lGGKgg",
+      "..........lGhPgg",
+      "..........gGGGg.",
+      "..........lGG...",
+      ".......zY.GGg...",
+      "......yOllGGg...",
+      "....zYlGGGGGgg..",
+      "...yOlGGGGGGGG..",
+      "..lGGGGGGGfGGG..",
+      ".lGGgGGGfffCCC..",
+      "lGg.gGGGfCCfCC..",
+      "gG...gGg...gGG..",
+      ".....gGg...gGG..",
+      ".....fgf...fgg.."
+    ],
+    "types": [
+      "            .+..",
+      "           ..+..",
+      "          ...+..",
+      "          ...+..",
+      "          v+++. ",
+      "          ...   ",
+      "       .. ...   ",
+      "      .++.+..   ",
+      "    ......<^>.  ",
+      "   ..........+  ",
+      "  ...........+  ",
+      " v+..........+  ",
+      ".+. .+++.....+  ",
+      ".<   ...   ..+  ",
+      "     ...   ..+  ",
+      "     ...   ..<  "
+    ],
+    "sol": [
+      [
+        0,
+        13,
+        "v"
+      ],
+      [
+        9,
+        13,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 58,
+    "tier": "中",
+    "name": "调色盘",
+    "theme": "日常",
+    "emoji": "🎨",
+    "limit": 2,
+    "art": [
+      "....BBBBBBBB....",
+      "..BBTTTTTTTTBB..",
+      ".BTTTRRTTTYYTTB.",
+      "BTTTRRRTTYYYYTTB",
+      "BTTTTTTGGTTTTTTB",
+      "BTTSSSTGGTTVVTTB",
+      "BTTSSSTTTTTVVTTB",
+      "BTTTTTTTBBTTTTTB",
+      "BTTPPTTB..BTTTTB",
+      ".BTPPTB....BTTB.",
+      "..BTTTBB..BBTB..",
+      "...BBBBBBBBBB..."
+    ],
+    "types": [
+      "    .......<    ",
+      "  .........+.<  ",
+      " ..+22......... ",
+      "v+.++^^+........",
+      "..>.+..+++^..+++",
+      "....+...........",
+      "..+...<..+......",
+      "..+.+v.+.+......",
+      "^.+..++^  ..++..",
+      " .+....    .... ",
+      "  >..+..  ....  ",
+      "   .+>....^^<   "
+    ],
+    "sol": [
+      [
+        4,
+        13,
+        ">"
+      ],
+      [
+        7,
+        1,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 59,
+    "tier": "难",
+    "name": "飞机",
+    "theme": "交通",
+    "emoji": "✈️",
+    "limit": 3,
+    "art": [
+      ".......aW.......",
+      ".......WW.......",
+      "......akka......",
+      "......WWWW......",
+      "......WSSW......",
+      "......WSSW......",
+      "...aaSWSSWSaa...",
+      ".RaSSSWSSWSSSaR.",
+      "cRSSSSWSSWSSSSRc",
+      "rs....WSSW....sr",
+      "......WSSW......",
+      "......WSSW......",
+      "......WSSW......",
+      "...aaSWSSWSaa...",
+      "...SSSWSSWSSS...",
+      "...ee..rr..ee..."
+    ],
+    "types": [
+      "       ..       ",
+      "       ..       ",
+      "      ....      ",
+      "      ....      ",
+      "      +++^      ",
+      "      ....      ",
+      "   ...<...>..   ",
+      " +............< ",
+      ".+.......++...+v",
+      ".<    ....    ..",
+      "      ....      ",
+      "      ....      ",
+      "      ^+..      ",
+      "   >.....^+.<   ",
+      "   +...+..+..   ",
+      "   >.  ..  .^   "
+    ],
+    "sol": [
+      [
+        0,
+        8,
+        "v"
+      ],
+      [
+        15,
+        11,
+        ">"
+      ],
+      [
+        7,
+        1,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 60,
+    "tier": "爽",
+    "name": "流星",
+    "theme": "天象",
+    "emoji": "🌠",
+    "limit": 1,
+    "art": [
+      "..........YY....",
+      "..........YY....",
+      ".........YzzY...",
+      ".......YYYYzYYYY",
+      ".....OYYzzWWzYYy",
+      "....aOYYYzWWYYy.",
+      "...aaOYYYYYYYy..",
+      "..aYOOYYYzYYY...",
+      ".aYOO.YYY..YYY..",
+      ".aYO..YY....YY..",
+      "aaO.............",
+      "OO.............."
+    ],
+    "types": [
+      "          v<    ",
+      "          ..    ",
+      "         ....   ",
+      "       ..+.++...",
+      "     ....+......",
+      "    .+...+..... ",
+      "   ......+....  ",
+      "  v++++++...v   ",
+      " .... ...  .+.  ",
+      " ++.  ..    >.  ",
+      ".+.             ",
+      ".<              "
+    ],
+    "sol": [
+      [
+        4,
+        5,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 61,
+    "tier": "易",
+    "name": "饭团",
+    "theme": "美食",
+    "emoji": "🍙",
+    "limit": 2,
+    "art": [
+      "......WWWW......",
+      ".....WWrrWW.....",
+      "....WWWRRWWW....",
+      "...WWfWWWWfWW...",
+      "..WWWKWWWWKWWW..",
+      "..WWPWWWWWWPWW..",
+      ".WWWWfWWWWfWWWn.",
+      ".WWWggggggggWWn.",
+      "WWWgkKKKKKKkgWWn",
+      "WWfgkKKKKKKkgfWn",
+      ".WWgkKKKKKKkgWW.",
+      "..gggggggggggg.."
+    ],
+    "types": [
+      "      >...      ",
+      "     >+..+.     ",
+      "    .+.....<    ",
+      "   .+.+.v..^<   ",
+      "  ....+<.^+.+.  ",
+      "  2....+....+.  ",
+      " .+.........+.v ",
+      " 2+......+...++ ",
+      ".........+......",
+      "^+...........+>^",
+      " ............+. ",
+      "  ...........<  "
+    ],
+    "sol": [
+      [
+        9,
+        11,
+        "<"
+      ],
+      [
+        8,
+        12,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 62,
+    "tier": "易",
+    "name": "小海龟",
+    "theme": "动物",
+    "emoji": "🐢",
+    "limit": 2,
+    "art": [
+      "....lGGGg.......",
+      "...lGBBBGg......",
+      "..lGTTTTbTg.....",
+      ".lGTBTBTbBGg....",
+      ".gGbBTTTbbbg.lGG",
+      ".GGGGGGGGGggglGK",
+      "lGgGgGGGGGgGGGGK",
+      "..gGfCCCCCfGGGgg",
+      "...GGfffffGGG...",
+      "...GG....lGg....",
+      "..gGG....gGG....",
+      ".gGGg....gGGg..."
+    ],
+    "types": [
+      "    >....       ",
+      "   v+....<      ",
+      "  .+>......     ",
+      " >.......+..    ",
+      " ........<.. ..<",
+      " ^........++...^",
+      "...............v",
+      "  .+...........<",
+      "   .>......+.   ",
+      "   ..    >v.    ",
+      "  ...    ...    ",
+      " .++^    ^.+.   "
+    ],
+    "sol": [
+      [
+        6,
+        0,
+        ">"
+      ],
+      [
+        2,
+        10,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 63,
+    "tier": "中",
+    "name": "金钥匙",
+    "theme": "符号",
+    "emoji": "🔑",
+    "limit": 2,
+    "art": [
+      "...YYYYYY...",
+      "..YzzYYYYY..",
+      ".YzWWYYYYYy.",
+      "YYzWyyyyYYyy",
+      "YYy......yyy",
+      "YYy......yyy",
+      "YYyy....yyyy",
+      ".YYYYyyyyyy.",
+      "..yyyyyyyy..",
+      "....YYyy....",
+      "....YYyyYY..",
+      "....YYyyYYY.",
+      "....YYyyyy..",
+      "....YYyyYY..",
+      "....YYyyyyy.",
+      ".....yyyy..."
+    ],
+    "types": [
+      "   .....<   ",
+      "  >.....+.  ",
+      " v+.......< ",
+      "..>......v+v",
+      "...      ...",
+      "...      ...",
+      "^++.    .<..",
+      " .........^ ",
+      "  ..+..+..  ",
+      "    .>v.    ",
+      "    ....>v  ",
+      "    .....+. ",
+      "    ......  ",
+      "    ......  ",
+      "    ^....>. ",
+      "     ^.+^   "
+    ],
+    "sol": [
+      [
+        7,
+        1,
+        ">"
+      ],
+      [
+        14,
+        4,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 64,
+    "tier": "难",
+    "name": "小汽车",
+    "theme": "交通",
+    "emoji": "🚗",
+    "limit": 3,
+    "art": [
+      "....RRRRRRR.....",
+      "...RRhhhhhRR....",
+      "..RRaaWaaWaRR...",
+      "..RaaaWaaaWaRR..",
+      ".RRRRRRRRRRRRRR.",
+      "zYRRRRRRRRRRRRcc",
+      "YYRRRRRRRRRRRRrr",
+      "nRRkkKrrrrkkKRRn",
+      "..kKnKk..kKnKk..",
+      "..kKKKk..kKKKk..",
+      "...kkk....kkk..."
+    ],
+    "types": [
+      "    ..+....     ",
+      "   .2.+.....    ",
+      "  .^+++......   ",
+      "  ..+..v.<+.2.  ",
+      " ......+vv+.++v ",
+      "....v<..........",
+      "++.........++...",
+      ".^+<..+<......>^",
+      "  .....  .....  ",
+      "  >+.^.  .....  ",
+      "   >..    ...   "
+    ],
+    "sol": [
+      [
+        4,
+        3,
+        "v"
+      ],
+      [
+        5,
+        6,
+        "^"
+      ],
+      [
+        3,
+        10,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 65,
+    "tier": "爽",
+    "name": "莲花",
+    "theme": "植物",
+    "emoji": "🪷",
+    "limit": 1,
+    "art": [
+      ".......hh.......",
+      "..h...hPPp...h..",
+      ".hP..hPPPPp..Ph.",
+      "hPp..hPPPPp..pPh",
+      "hPPPrPPPPPPrrPPp",
+      ".pPPrPPYYPPrPPp.",
+      "..pPprPPPPrrPp..",
+      "...rrppPPprrr...",
+      "..GGGGggggGGGG..",
+      ".lGGGGGGGGGGGGG.",
+      "aSgGGGGGGGGGGgSa",
+      "...sSggggggSs..."
+    ],
+    "types": [
+      "       >.       ",
+      "  .   ....   .  ",
+      " .+  ......  ^< ",
+      "..+  ^+....  .+.",
+      "..+...+...+...+.",
+      " ...+.+.^+....< ",
+      "  ..+..+...>..  ",
+      "   .+.++.+++v   ",
+      "  ..+.........  ",
+      " ...+.......++. ",
+      "......+.+++.+...",
+      "   ...+......   "
+    ],
+    "sol": [
+      [
+        7,
+        6,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 66,
+    "tier": "易",
+    "name": "闹钟",
+    "theme": "日常",
+    "emoji": "⏰",
+    "limit": 2,
+    "art": [
+      ".zYY........YYz.",
+      "zWYYy......yYYWz",
+      "yYYYo..kK..oYYYy",
+      "..yyaSSSSSSayy..",
+      "..aaSWWWWWWSas..",
+      "..SSWWWffWWWSS..",
+      ".aSWWKWKKWKWWSs.",
+      ".SSWWWWRRWWWWSS.",
+      ".sSWWWWWWWWWWss.",
+      ".sSWWWWWWWWWWss.",
+      "..sSWWWWWWWWSS..",
+      "...SSWWWWWWSS...",
+      "....sSSSSSSs....",
+      "...zeeessseez...",
+      "..oyo......oyo.."
+    ],
+    "types": [
+      " v+v        v+v ",
+      ".....      .....",
+      "^<...  .<  ...>^",
+      "  ..+...+..^..  ",
+      "  ..^.......<.  ",
+      "  .>.........^  ",
+      " v+...........< ",
+      " .>............ ",
+      " >............^ ",
+      " .+...........< ",
+      "  >.........+.  ",
+      "   .+.......<   ",
+      "    .......<    ",
+      "   .+......+v   ",
+      "  .+<      .+.  "
+    ],
+    "sol": [
+      [
+        6,
+        1,
+        "v"
+      ],
+      [
+        9,
+        14,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 67,
+    "tier": "易",
+    "name": "小青蛙",
+    "theme": "动物",
+    "emoji": "🐸",
+    "limit": 2,
+    "art": [
+      "..lGG......GGl..",
+      ".GWWW......WWWG.",
+      "lWWKW......WWKWl",
+      "lWWWW......WWWWl",
+      ".lGGGGlGGlGGGGg.",
+      ".GGGGGGGGGGGGGG.",
+      "lGGGGGGGGGGGGGGg",
+      "lGhPGGGGGGGGPhGg",
+      "GGGGGKGGGGKGGGGg",
+      ".GGGGGGKKGGGGGg.",
+      "..gGGGfCCfGGGg..",
+      "...gGCCCCCCGg...",
+      "....gggggggg...."
+    ],
+    "types": [
+      "  ..<      >..  ",
+      " >..+      +..< ",
+      "v+>v.      .v<+v",
+      ".....      .....",
+      " .^<+.......... ",
+      " ^.........+>^. ",
+      "..............+v",
+      "..............<<",
+      "..............+.",
+      " .+...........< ",
+      "  >.........+.  ",
+      "   .+.......<   ",
+      "    >.......    "
+    ],
+    "sol": [
+      [
+        6,
+        0,
+        ">"
+      ],
+      [
+        8,
+        0,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 68,
+    "tier": "中",
+    "name": "大蛋糕",
+    "theme": "美食",
+    "emoji": "🎂",
+    "limit": 2,
+    "art": [
+      "......zz......",
+      ".....zYYz.....",
+      "......OO......",
+      "......RR......",
+      "....G.WW.G....",
+      "...RRRWWcRR...",
+      "..PPPPPPPPPp..",
+      "..PhhPPPPPpp..",
+      "..PPPCCCCPPP..",
+      ".PPhCCCCCCpPP.",
+      ".PPPCCCCCCPPP.",
+      ".CCCbbbbbbCCC.",
+      ".CCCfCCCCfCCC.",
+      ".TTTTTTTTTTTT.",
+      "..nnnnWWnnnn.."
+    ],
+    "types": [
+      "      .<      ",
+      "     ..+.     ",
+      "      ..      ",
+      "      +.      ",
+      "    . .. .    ",
+      "   ...++.+.   ",
+      "  .......+..  ",
+      "  .^++2+....  ",
+      "  +v.2.+....  ",
+      " v+.+..+..... ",
+      " ......+...+^ ",
+      " ......++.... ",
+      " .......+.... ",
+      " ....^++..... ",
+      "  .....+....  "
+    ],
+    "sol": [
+      [
+        8,
+        2,
+        ">"
+      ],
+      [
+        9,
+        10,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 69,
+    "tier": "难",
+    "name": "摩天轮",
+    "theme": "建筑",
+    "emoji": "🎡",
+    "limit": 2,
+    "art": [
+      "....RRRRRR....",
+      "..RRRYYYYRRR..",
+      ".PPPY.nn.YSSS.",
+      "PPPY..nn..YSSS",
+      "PPY.n.YY.n.YPP",
+      "YYYnYYYYYYnYYY",
+      "GGGY.nYYn.YYYY",
+      "GGGY..nn..YYYY",
+      ".GGGY.nn.YPPP.",
+      "..GGGYYYYPPP..",
+      "....BBBBBB....",
+      "...BBBbbBBB...",
+      "..BBB....BBB..",
+      ".BBB......BBB.",
+      "BBBBBBBBBBBBBB",
+      ".bbbbbbbbbbbb."
+    ],
+    "types": [
+      "    ..+...    ",
+      "  .++.+..+..  ",
+      " .... +. ..+. ",
+      "..+.  +.  .+..",
+      "... . ^+ . ...",
+      "+++++..+.+++++",
+      ".... ..+. ....",
+      "....  .+  ....",
+      " .... .+ .... ",
+      "  ..+..+.+..  ",
+      "    ...+..    ",
+      "   ....+...   ",
+      "  .>.    .+v  ",
+      " ...      .+. ",
+      ".+++......++..",
+      " .........<>. "
+    ],
+    "sol": [
+      [
+        4,
+        7,
+        "v"
+      ],
+      [
+        12,
+        9,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 70,
+    "tier": "爽",
+    "name": "雪花",
+    "theme": "天象",
+    "emoji": "❄️",
+    "limit": 1,
+    "art": [
+      ".......aa.......",
+      ".....aaWWaa.....",
+      "......aWWa......",
+      "..Wa...WW...aW..",
+      ".aWSSaSWWSaSSWa.",
+      "..aaSSWWWWSSaa..",
+      "...aSWWWWWWSa...",
+      "aWWaWWWWWWWWaWWa",
+      "...aSWWWWWWSa...",
+      "..aaSSWWWWSSaa..",
+      ".aWSSSSWWSSSSWa.",
+      "..Wa...WW...aW..",
+      "......aWWa......",
+      ".....aaWWaa.....",
+      ".......aa......."
+    ],
+    "types": [
+      "       ..       ",
+      "     .++++.     ",
+      "      ....      ",
+      "  ..   .+   .<  ",
+      " .++.>..+....+. ",
+      "  ...^.+......  ",
+      "   .+..+.....   ",
+      "...++...........",
+      "   .+........   ",
+      "  ..+.........  ",
+      " .+.>...+...+.. ",
+      "  ^<   ..   >.  ",
+      "      ....      ",
+      "     .++++.     ",
+      "       ..       "
+    ],
+    "sol": [
+      [
+        4,
+        4,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 71,
+    "tier": "易",
+    "name": "胡萝卜",
+    "theme": "植物",
+    "emoji": "🥕",
+    "limit": 2,
+    "art": [
+      "..lG....Gl..",
+      ".lGgG..lgGl.",
+      "lGGGGllGGGGg",
+      "...gGGGgG...",
+      "..YOOOOOOo..",
+      ".YWOOOOOOOo.",
+      ".WWOOooOOOO.",
+      ".YOOOOOooOO.",
+      ".OOOOOOOOOo.",
+      ".YOOOOOOOoo.",
+      ".YWWOOOooOo.",
+      "..YOOOOOoo..",
+      "...OOOOOo...",
+      "...OOooo....",
+      "....OOo.....",
+      ".....oo....."
+    ],
+    "types": [
+      "  .<    >v  ",
+      " >>+.  .... ",
+      ".+.+.<...>+.",
+      "   ......   ",
+      "  ......+v  ",
+      " v+........ ",
+      " .......... ",
+      " .......... ",
+      " .......... ",
+      " .......... ",
+      " ........+^ ",
+      "  ^+^.....  ",
+      "   ....+^   ",
+      "   >+...    ",
+      "    ...     ",
+      "     ^<     "
+    ],
+    "sol": [
+      [
+        2,
+        6,
+        "v"
+      ],
+      [
+        1,
+        7,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 72,
+    "tier": "易",
+    "name": "小蜜蜂",
+    "theme": "动物",
+    "emoji": "🐝",
+    "limit": 2,
+    "art": [
+      ".....WW...WWa...",
+      "...WWWWWaWWWWa..",
+      "..aWWWWWWWWWWW..",
+      "..aaSSWWsWWSSa..",
+      "...aasSkSSaa....",
+      "...WYYKkYYKkYY..",
+      "..WYYWKKYYKkYYo.",
+      ".zYYYKKKYYKkYYK.",
+      "zYYYYYKkYYKkYYkk",
+      ".yYYkYKkYYKkYYK.",
+      "..yYYYKkYYKkYYo.",
+      "...oYYKkYYKkYo..",
+      "....oYYYYYYoo...",
+      ".....oooooo....."
+    ],
+    "types": [
+      "     >.   >>.   ",
+      "   v.+....+<.<  ",
+      "  .+.>....>>..  ",
+      "  .........+.^  ",
+      "   >........    ",
+      "   ^.......+..  ",
+      "  v...........< ",
+      " .2..........<. ",
+      ".+>..........^+.",
+      " >............+ ",
+      "  .+..........< ",
+      "   >........+.  ",
+      "    .+......<   ",
+      "     >.....     "
+    ],
+    "sol": [
+      [
+        7,
+        1,
+        "v"
+      ],
+      [
+        3,
+        2,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 73,
+    "tier": "中",
+    "name": "宝石",
+    "theme": "符号",
+    "emoji": "💎",
+    "limit": 2,
+    "art": [
+      "...aWWWWWWaaa...",
+      "..aWaaaaaaaaSs..",
+      ".aWWaSSaaSSaSSs.",
+      "aWWWWWWaaaaaaSse",
+      "aSaaWaaSSaaSaSSe",
+      ".sSaWaaSSaaSaSe.",
+      "..sSaaSSSSaSse..",
+      "...sSaSWWSaSe...",
+      "....sSaSSaSe....",
+      ".....sSaaSe.....",
+      "......sSSse.....",
+      ".......ee......."
+    ],
+    "types": [
+      "   .........<   ",
+      "  >.........+.  ",
+      " .+...........< ",
+      ">.............^v",
+      "^..............<",
+      " .+....+.....+. ",
+      "  >...v.v....<  ",
+      "   .+<...v++.   ",
+      "    ........    ",
+      "     ^+....     ",
+      "      ..>.^     ",
+      "       ^.       "
+    ],
+    "sol": [
+      [
+        3,
+        15,
+        "v"
+      ],
+      [
+        11,
+        8,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 74,
+    "tier": "难",
+    "name": "沙漏",
+    "theme": "日常",
+    "emoji": "⏳",
+    "limit": 2,
+    "art": [
+      "TBBBBBBBBBBBBBT",
+      "bBBaWWWWWWWaBBb",
+      ".TBaWaaaaaWaBT.",
+      "..BaWWYYYWWaB..",
+      "...TaYYYYYaT...",
+      "....TaYYYaT....",
+      ".....TaYaT.....",
+      "......aYa......",
+      "......aYa......",
+      "....TBaYaT.....",
+      "...TBWWYWaT....",
+      "...TWWYYYWaT...",
+      ".TBaWYYYYYWBT..",
+      ".TBaWYYYYYWaBT.",
+      "TTBBYYYYYYYYBTT",
+      "bBBBBBBBBBBBBBb"
+    ],
+    "types": [
+      "v..............",
+      ">............+.",
+      " .+..........< ",
+      "  >..........  ",
+      "   .+.+...+.   ",
+      "    >v.v..<    ",
+      "     ...>.     ",
+      "      ...      ",
+      "      .>^      ",
+      "    ..+..<     ",
+      "   >.....+.    ",
+      "   ^.......<   ",
+      " >.........+.  ",
+      " +............ ",
+      "..............<",
+      "^+............^"
+    ],
+    "sol": [
+      [
+        0,
+        14,
+        "<"
+      ],
+      [
+        13,
+        13,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 75,
+    "tier": "爽",
+    "name": "汉堡",
+    "theme": "美食",
+    "emoji": "🍔",
+    "limit": 1,
+    "art": [
+      "....YYOOOOYo....",
+      "..YOOOOOOOOOOo..",
+      ".YOOOOOOOOOOOOo.",
+      "YOOOOOOOOOOOOOOo",
+      "YOOOOOOOOOOOOOOo",
+      "lGlGGlGllGlGGlGg",
+      "glRGlRGlGRlGlRGG",
+      ".cRRRRcRRRRRRRr.",
+      "yYYYYYYYYYyYYYYo",
+      "bBBBByBBBBbYyBBb",
+      ".YOOOOOOOOOOOOo.",
+      ".OOOOOOOOOOOOOo.",
+      "...oooooooooo..."
+    ],
+    "types": [
+      "    >.....>.    ",
+      "  ..+..<.++...  ",
+      " .+...+...+.... ",
+      "v.+...+....>....",
+      "+v...<.....++...",
+      ".....+<.+++.>+..",
+      ".....+......>=.^",
+      " .+...<........ ",
+      "..+.............",
+      "..+........++.+^",
+      " .....+..+v.... ",
+      " ..+..++.....^< ",
+      "   >..^+.+..+   "
+    ],
+    "sol": [
+      [
+        12,
+        12,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 76,
+    "tier": "易",
+    "name": "蝴蝶结",
+    "theme": "符号",
+    "emoji": "🎀",
+    "limit": 2,
+    "art": [
+      "..hRR......RRh..",
+      ".WWRRrr..rrRRWW.",
+      "hRRRRcr..rcRRRRh",
+      "hRRdRRcYYcRRdRRc",
+      "RRRRRczYYzcRRRRr",
+      "cRRRRcyYYycRRRRr",
+      ".cRRRcrYYrcRRRR.",
+      "..drrddddddrrd..",
+      "....RRr..rRR....",
+      "...hRR....RRh...",
+      "...RRc....cRR...",
+      "...Rr......rR..."
+    ],
+    "types": [
+      "  .+.      ...  ",
+      " ..+...  ...... ",
+      "...+...  .......",
+      "...+.....++++++^",
+      "...+............",
+      "...+............",
+      " ..+........... ",
+      "  ..+++...<>..  ",
+      "    ...  .+.    ",
+      "   .+.    ..v   ",
+      "   .+.    ^++   ",
+      "   .<      .<   "
+    ],
+    "sol": [
+      [
+        6,
+        3,
+        "^"
+      ],
+      [
+        9,
+        12,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 77,
+    "tier": "易",
+    "name": "猫头鹰",
+    "theme": "动物",
+    "emoji": "🦉",
+    "limit": 2,
+    "art": [
+      ".TB..........BT.",
+      ".TBBBBBBBBBBBBT.",
+      ".bBWWBBBBBBWWBb.",
+      "TBfWKfBTTBfWKfBT",
+      "TBfWKffzzffWKfBT",
+      "TBfWWffYYffWWfBT",
+      "bBBfffffffBffBBb",
+      "BTbBfCfCCfCfBbTB",
+      "BBbBfCCTTCCfBbBB",
+      ".bbBfCtCCtCfBbb.",
+      "..bbBffffffBbb..",
+      "...bbBBBBBBbb...",
+      "...yY......Yy..."
+    ],
+    "types": [
+      " >.          v< ",
+      " ^...........<. ",
+      " .............^ ",
+      "...............v",
+      ">.............v.",
+      ".>...........v..",
+      ".............<..",
+      ".^............<.",
+      "^+.............<",
+      " >...........+. ",
+      "  .+.........<  ",
+      "   .>.......v   ",
+      "   >^      .<   "
+    ],
+    "sol": [
+      [
+        2,
+        1,
+        ">"
+      ],
+      [
+        3,
+        0,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 78,
+    "tier": "中",
+    "name": "红枫叶",
+    "theme": "植物",
+    "emoji": "🍁",
+    "limit": 2,
+    "art": [
+      ".......hR.......",
+      "......hRRc......",
+      ".....hRYYRc.....",
+      "..R..hROORc..R..",
+      "hRRc.cROORc.cRRh",
+      "cROORRROOORRRORr",
+      ".RROORRYYOROOOR.",
+      "..RROOOOOORORR..",
+      "..cRRROYYORRRr..",
+      "..RRRRROORRRRR..",
+      "..RRRRROORRRRR..",
+      "...drrrBBrrrd...",
+      "......TBb.......",
+      ".......Bb.......",
+      ".......bb......."
+    ],
+    "types": [
+      "       ..       ",
+      "      .+..      ",
+      "     ....+<     ",
+      "  .  ......  .  ",
+      "v.+. ...... .+..",
+      ">v...+=+++^>.+..",
+      " ..+.........+. ",
+      "  ++......++<.  ",
+      "  ^.++........  ",
+      "  +...........  ",
+      "  ^.+.......+.  ",
+      "   .+....>..^   ",
+      "      +v.       ",
+      "       ..       ",
+      "       ..       "
+    ],
+    "sol": [
+      [
+        12,
+        6,
+        "^"
+      ],
+      [
+        8,
+        4,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 79,
+    "tier": "难",
+    "name": "潜水艇",
+    "theme": "交通",
+    "emoji": "🚤",
+    "limit": 3,
+    "art": [
+      ".......YYYaa....",
+      ".......YY.......",
+      "......YYYY......",
+      ".....YzzzzY.....",
+      ".RR..YYYYYY.....",
+      ".RROYYYYzzzzYY..",
+      "oRRYsaaYsaaYsYY.",
+      "oRRYsaWYsaWYsaWY",
+      ".RROYYYYYYYYYYYy",
+      ".RR..YYYYYYYYoo.",
+      "......oooooo...."
+    ],
+    "types": [
+      "       .>...    ",
+      "       ..       ",
+      "      ....      ",
+      "     .+=...     ",
+      " ..  v+++++     ",
+      " ...........>.  ",
+      "....^......++.. ",
+      "^+++..v..+....+.",
+      " .....<>.+..>.+.",
+      " .^  ..+...+... ",
+      "      .+....    "
+    ],
+    "sol": [
+      [
+        9,
+        1,
+        ">"
+      ],
+      [
+        10,
+        11,
+        "^"
+      ],
+      [
+        4,
+        10,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 80,
+    "tier": "爽",
+    "name": "土星",
+    "theme": "天象",
+    "emoji": "🪐",
+    "limit": 1,
+    "art": [
+      ".....VVVVVV.....",
+      "...VVvvWWvvVV..z",
+      "..VVvvVVVVVVuuYO",
+      "..VVVVVVVVVuuYO.",
+      ".VVVuuuuVVmmzYO.",
+      ".VVVuuVVVVzYYO..",
+      "..VVVVVVzYYYO...",
+      "..zYYYYzYVuV....",
+      ".zYYYYVVVuu.....",
+      "zYYO..VVuu......",
+      "YO.....uu......."
+    ],
+    "types": [
+      "     .+<.+.     ",
+      "   ..+.......  .",
+      "  v..++.......>^",
+      "  +............ ",
+      " .+....+=+++++^ ",
+      " .+...........  ",
+      "  >.v........   ",
+      "  ..+.......    ",
+      " v..+......     ",
+      ".+..  ..^<      ",
+      ".<     >.       "
+    ],
+    "sol": [
+      [
+        4,
+        7,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 81,
+    "tier": "易",
+    "name": "奶茶杯",
+    "theme": "美食",
+    "emoji": "🧋",
+    "limit": 2,
+    "art": [
+      ".........hWp..",
+      "........hPP...",
+      ".......hPp....",
+      "...aaWWPPWa...",
+      "..aWWffPffWa..",
+      ".aWWffffffWWa.",
+      "nWWWWWWWWWWWWn",
+      "kNCCCCCCCCCCnk",
+      ".fCCCCCCCCCCt.",
+      ".fCCChhfCCCCt.",
+      ".fCCCrrCCCCCt.",
+      ".fWCkCCCkCCkt.",
+      "..WCKCCCKCCKt.",
+      "..fCCCKCCkKC..",
+      "..tCCKCkCCKt..",
+      "...tKKtKKKKt.."
+    ],
+    "types": [
+      "         >+.  ",
+      "        v+.   ",
+      "       .<.    ",
+      "   >.....+.   ",
+      "  .+.......<  ",
+      " >.........+. ",
+      "v+...........<",
+      ">>...........^",
+      " v+........v. ",
+      " ..>......v.. ",
+      " .........<.. ",
+      " ..^.......<. ",
+      "  +.........< ",
+      "  .........<  ",
+      "  >........+  ",
+      "   ........<  "
+    ],
+    "sol": [
+      [
+        7,
+        13,
+        "^"
+      ],
+      [
+        8,
+        12,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 82,
+    "tier": "易",
+    "name": "小刺猬",
+    "theme": "动物",
+    "emoji": "🦔",
+    "limit": 2,
+    "art": [
+      "...TB..TB.......",
+      "..TBBTbBBb......",
+      ".TBBTbTBBTb.....",
+      "TBBTBBbBTBBb....",
+      "BBTbBTBTbBbCf...",
+      "bBBTBBbBTBbCWK..",
+      "bBBbTBTBBTbCfKf.",
+      ".bTBTBbTBbCffffK",
+      "..bBBBBBbbCfffCK",
+      "...bbbbbbbTTTT..",
+      "...bbb.....bb..."
+    ],
+    "types": [
+      "   .<  .<       ",
+      "  >.+...^v      ",
+      " .+......+.     ",
+      ">..........v    ",
+      ".>...........   ",
+      ".^.........++.  ",
+      "^.............< ",
+      " .............+v",
+      "  .+..........<<",
+      "   ..+......+.  ",
+      "   >.^     .<   "
+    ],
+    "sol": [
+      [
+        7,
+        1,
+        ">"
+      ],
+      [
+        1,
+        9,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 83,
+    "tier": "中",
+    "name": "魔法帽",
+    "theme": "日常",
+    "emoji": "🧙",
+    "limit": 2,
+    "art": [
+      ".........vVV....",
+      "........vVVVVu..",
+      ".......vVVuuVV..",
+      "......vVVV..VV..",
+      "......VVVV......",
+      ".....vVVVVu.....",
+      ".....vVVVVVu....",
+      "....vVVVVVVVu...",
+      "....VVVVYVVVu...",
+      "...vVVzWbWVVV...",
+      "...zYYYWbWYYY...",
+      ".vvVVVVVVVVVVuu.",
+      "vVVVVVVVVVVVVVuu",
+      "..mmmmmmmmmmmmm."
+    ],
+    "types": [
+      "         >..    ",
+      "        v+..<.  ",
+      "       ..>....  ",
+      "      >+..  ^<  ",
+      "      ....      ",
+      "     .+.++.     ",
+      "     >......    ",
+      "    v+......<   ",
+      "    >>.......   ",
+      "   >........+   ",
+      "   .........<   ",
+      " ..+..........< ",
+      ">.............+.",
+      "  ............< "
+    ],
+    "sol": [
+      [
+        12,
+        0,
+        ">"
+      ],
+      [
+        1,
+        13,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 84,
+    "tier": "难",
+    "name": "鸟居",
+    "theme": "建筑",
+    "emoji": "⛩️",
+    "limit": 3,
+    "art": [
+      "kKKKKKKKKKKKKKKk",
+      "hRRRRRRRRRRRRRRc",
+      ".rrrrrrrrrrrrrr.",
+      "...RR..bb..RR...",
+      ".hRRRRRRRRRRRRc.",
+      "..hRRr....hRRr..",
+      "...RR......RR...",
+      "...RR......RR...",
+      "...RR......RR...",
+      "...RR......RR...",
+      "...NN......NN...",
+      "..kKKk....kKKk..",
+      ".kkkkk....kkkkk."
+    ],
+    "types": [
+      ">.>...........+.",
+      "+.+......v..+.+.",
+      " .+.v..+<...+.. ",
+      "   ..  ..  ..   ",
+      " ..++...+..^+.. ",
+      "  ..+.    .<>.  ",
+      "   ..      ++   ",
+      "   ..      ..   ",
+      "   ..      ..   ",
+      "   +<      ..   ",
+      "   ..      ..   ",
+      "  .+^.    ..+.  ",
+      " ..+.^    ..+.. "
+    ],
+    "sol": [
+      [
+        2,
+        14,
+        "^"
+      ],
+      [
+        1,
+        0,
+        ">"
+      ],
+      [
+        6,
+        12,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 85,
+    "tier": "爽",
+    "name": "音符",
+    "theme": "符号",
+    "emoji": "🎵",
+    "limit": 1,
+    "art": [
+      ".....aaSSSSSSSSa",
+      "....aSSsssssssss",
+      "....aSaSSSSSSSSs",
+      "...aSS.......aSs",
+      "...aSS.......aSs",
+      "...aSS.......aSs",
+      "...aSS.......aSs",
+      "...aSS.......SSs",
+      "..WWSS......WWSS",
+      "aWSSSS.....WWSSS",
+      "aSSSSS....WWSSSe",
+      "aSSSSs....SSSSse",
+      ".eee.......eee.."
+    ],
+    "types": [
+      "     >..........",
+      "    .+..........",
+      "    .+.......++v",
+      "   ^^^       ...",
+      "   ...       ...",
+      "   ...       ...",
+      "   ...       ...",
+      "   ...       ...",
+      "  ^...      .+..",
+      "^^....     ..+..",
+      "++++++    ...+..",
+      "vvv...    ...+..",
+      " ...       ..<  "
+    ],
+    "sol": [
+      [
+        10,
+        0,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 86,
+    "tier": "易",
+    "name": "玉米",
+    "theme": "植物",
+    "emoji": "🌽",
+    "limit": 2,
+    "art": [
+      "......zyY.....",
+      ".....zYYyO....",
+      "....yOyyOyO...",
+      "....zWYWYyO...",
+      "....yOyyOyO...",
+      "....zYyYyYO...",
+      "....zYyyYyO...",
+      "..l.yOyyOyOGg.",
+      ".lGgzYyyYyOgG.",
+      "lGGGyOyyOygGGg",
+      "lGGGGgyyOgGGGg",
+      ".gGGGGglgGGGg.",
+      "..gGGGGgGGGg..",
+      "...gGGGgGGg...",
+      ".....GGGGg....",
+      "......ggg....."
+    ],
+    "types": [
+      "      ...     ",
+      "     .+...    ",
+      "    >.+^.+.   ",
+      "    +...++.   ",
+      "    +......   ",
+      "    ...+...   ",
+      "    +..+...   ",
+      "  . +........ ",
+      " .+<..+...... ",
+      "...++.+.......",
+      "....=.........",
+      " ...+...+.>.. ",
+      "  .+++....+.  ",
+      "   .....++^   ",
+      "     +++..    ",
+      "      ...     "
+    ],
+    "sol": [
+      [
+        10,
+        13,
+        "<"
+      ],
+      [
+        13,
+        8,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 87,
+    "tier": "易",
+    "name": "小螃蟹",
+    "theme": "动物",
+    "emoji": "🦀",
+    "limit": 2,
+    "art": [
+      ".RRR........RRR.",
+      "RRWRR......RRWRR",
+      "RRRWR......RWRRR",
+      ".RRRrr....rrRRR.",
+      "..RRR......RRR..",
+      "...RRRRRRRRRR...",
+      "..RRWWRRRRWWRR..",
+      ".RRRKWRRRRKWRRR.",
+      "RRRRRRRRRRRRRRRR",
+      "ccRRRRWWWWWRRRcc",
+      "rrRrrrrrrrrrrRrr",
+      "rr.rr.rrrr.rr.rr",
+      "rr.rr......rr.rr"
+    ],
+    "types": [
+      " ...        >.. ",
+      ".....      .+...",
+      "+++++      .+...",
+      " ...+.    .++.. ",
+      "  ...      .+.  ",
+      "   .+......+^   ",
+      "  .<>.........  ",
+      " ...+.......... ",
+      "....+...........",
+      "....+...........",
+      "v+..+.++++.++.+v",
+      ".. .+ .... .. ..",
+      ".. .+      .. .."
+    ],
+    "sol": [
+      [
+        2,
+        0,
+        ">"
+      ],
+      [
+        12,
+        4,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 88,
+    "tier": "中",
+    "name": "绘本",
+    "theme": "日常",
+    "emoji": "📖",
+    "limit": 2,
+    "art": [
+      "..WWWW....WWWW..",
+      ".WWWWWn..nWWWWW.",
+      "BWWGGWWnnWWttWWB",
+      "BWGllGWnnWWWWWWB",
+      "BWWBBWWnnWWttWWB",
+      "BWWWWWWnnWWWWWWB",
+      "BWWWRWWnnWWttWWB",
+      "BWWWWWWnnWWWWWWB",
+      "BWWffWWnnWWffWWB",
+      "BWWWWWWnnWWWWWWB",
+      "BBffffBnnBffffBB",
+      ".BBBBBBrrBBBBBB.",
+      ".......rc......."
+    ],
+    "types": [
+      "  .<..    .>..  ",
+      " ..+...  ...v.< ",
+      "...++....+..+v..",
+      "++..^...........",
+      "..<>.+^..+++..++",
+      "......v+++......",
+      "............+^..",
+      "............^.+.",
+      "...>+.........+.",
+      "...........>....",
+      ".+++.=+...+.....",
+      " ....<......<.< ",
+      "       ..       "
+    ],
+    "sol": [
+      [
+        7,
+        3,
+        "^"
+      ],
+      [
+        4,
+        9,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 89,
+    "tier": "难",
+    "name": "直升机",
+    "theme": "交通",
+    "emoji": "🚁",
+    "limit": 3,
+    "art": [
+      ".nnNNNNkKkNNNNNn",
+      "..kKKKKkNkKKKKKk",
+      ".......kKk......",
+      "......lGGGgg....",
+      "n...lGGaWSSag...",
+      "Y...lGGaWSSSG...",
+      "nGGGGGGaSsssGG..",
+      "gYYYGGGGGGGGGGg.",
+      ".GGGGGGGGGGGGGGg",
+      "......gggggggg..",
+      "......k....Nk...",
+      "...nNNNNNNNNNn..",
+      "...kkkkkkkkkkkk."
+    ],
+    "types": [
+      " ...+....+...>..",
+      "  ..+..>.+......",
+      "       .v<      ",
+      "      ....>v    ",
+      ".   >..++.^>.   ",
+      ".   ^<...>...   ",
+      "+....+^.>+....  ",
+      "+.......++..... ",
+      " .......<...+...",
+      "      >.....+.  ",
+      "      .    ..   ",
+      "   ..+^....++.  ",
+      "   ..+......+.. "
+    ],
+    "sol": [
+      [
+        7,
+        0,
+        "^"
+      ],
+      [
+        3,
+        9,
+        "^"
+      ],
+      [
+        12,
+        12,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 90,
+    "tier": "爽",
+    "name": "松饼塔",
+    "theme": "美食",
+    "emoji": "🥞",
+    "limit": 1,
+    "art": [
+      "......RRc.......",
+      ".....YzzYY......",
+      "..CCCCOooCCCCC..",
+      ".CCffCCoooCCCCC.",
+      "..TTTTToooTTTT..",
+      ".CCffCCoCCoCCCC.",
+      ".CCCCCCoCCoCCCC.",
+      "..TTTTTBBooTTT..",
+      ".CCffCCoCCCCCCC.",
+      ".CCCCCCoCCCCCCC.",
+      "..TTTTTTTTTTTT..",
+      "nnWWWWWWWWWWWWnn",
+      ".nnnnnnnnnnnnnn."
+    ],
+    "types": [
+      "      .+.       ",
+      "     ..+.<      ",
+      "  ...+.+....<.  ",
+      " .++.++.<++.++. ",
+      "  ............  ",
+      " v+.......++.+v ",
+      " ...++......... ",
+      "  .....++.....  ",
+      " ...v<......... ",
+      " ^+..........+^ ",
+      "  ...+++......  ",
+      ".++..........+..",
+      " .....^.^<..<+. "
+    ],
+    "sol": [
+      [
+        3,
+        14,
+        "<"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 91,
+    "tier": "易",
+    "name": "小雪人",
+    "theme": "天象",
+    "emoji": "⛄",
+    "limit": 2,
+    "art": [
+      ".....WWW.....",
+      "....RRRRR....",
+      "...RRcccRR...",
+      "...WWWWWWW...",
+      "..WWfWWWfWW..",
+      "..WWKWWWKWW..",
+      "..WWPWOOPWW..",
+      "...WWWWWaa...",
+      "..RRRRRRRRR..",
+      "..RYYRRYRRR..",
+      "BBWWWWWWRWWBB",
+      "B.WWWbWWRW..B",
+      "..WWWfWWWa...",
+      "..WWWbWWWaa..",
+      "...WWWWWaa...",
+      "....aaaaa...."
+    ],
+    "types": [
+      "     ...     ",
+      "    .+++<    ",
+      "   .....+.   ",
+      "   .....+.   ",
+      "  v.....=.+  ",
+      "  .2..+++2.  ",
+      "  .++<.....  ",
+      "   .......   ",
+      "  ...++..+.  ",
+      "  ...+...+.  ",
+      "v.....+..+..+",
+      ". ....+...  .",
+      "  ....+.^.   ",
+      "  ....+.++.  ",
+      "   .....+.   ",
+      "    ....<    "
+    ],
+    "sol": [
+      [
+        4,
+        10,
+        "<"
+      ],
+      [
+        13,
+        6,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 92,
+    "tier": "易",
+    "name": "小绵羊",
+    "theme": "动物",
+    "emoji": "🐑",
+    "limit": 2,
+    "art": [
+      ".....CCCCCC.....",
+      "...CCffffffCC...",
+      "..CffCCCCCCffC..",
+      ".CCfCCCCCCCCfCC.",
+      "TTTfCCCCCCCCfCCf",
+      "TKTTfCCCCCCCCffC",
+      "TPTTfCCCCCCCCfC.",
+      "BBTTffCCCCCCffC.",
+      "...CCCffffffCC..",
+      "....CCCCCCCC....",
+      "....bb....bb....",
+      "....bb....bb....",
+      "....kk....kk...."
+    ],
+    "types": [
+      "     ...+2.     ",
+      "   ..+<....v.   ",
+      "  ...2........  ",
+      " ...........^+. ",
+      "............v+..",
+      "+^.++=+^......v.",
+      "+.............. ",
+      "^.++....^+++.+< ",
+      "   ....^<..+..  ",
+      "    .^+.^...    ",
+      "    ..    ..    ",
+      "    ..    ..    ",
+      "    >^    ..    "
+    ],
+    "sol": [
+      [
+        5,
+        15,
+        "<"
+      ],
+      [
+        5,
+        3,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 93,
+    "tier": "中",
+    "name": "奖杯",
+    "theme": "符号",
+    "emoji": "🏆",
+    "limit": 2,
+    "art": [
+      "...zzzYYYYYYy...",
+      ".YYWWYYWWYYYYYY.",
+      "zo.WWYYzzYYYY.oz",
+      "y..zWYYzzYYYo..y",
+      "....zYYYYYYo....",
+      ".....YYYYYY.....",
+      "......YYYY......",
+      "......yYYo......",
+      ".......YY.......",
+      "......YYYY......",
+      "....TBBBBBBT....",
+      "....BbzYYzbB....",
+      "...bbbbbbbbbb..."
+    ],
+    "types": [
+      "   .......+..   ",
+      " v........+...v ",
+      "v< .......+.. >v",
+      ".  .......+..  .",
+      "    .++++++.    ",
+      "     ....+.     ",
+      "      ....      ",
+      "      ....      ",
+      "       ..       ",
+      "      .<>.      ",
+      "    ...+....    ",
+      "    ...+....    ",
+      "   ....+.....   "
+    ],
+    "sol": [
+      [
+        4,
+        10,
+        "^"
+      ],
+      [
+        12,
+        7,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 94,
+    "tier": "难",
+    "name": "玫瑰花",
+    "theme": "植物",
+    "emoji": "🌹",
+    "limit": 3,
+    "art": [
+      "...hRR.RRh..",
+      "...WRrRRRRc.",
+      "..WRdhWRrdRc",
+      ".hRRdWRRrdRr",
+      "..cRdRRRRdRr",
+      "..cRRddddRR.",
+      "...cRRRRRR..",
+      "....lGggl...",
+      ".....gGG....",
+      ".....gG.....",
+      ".GG..gG.....",
+      "lGGGggG.....",
+      "...gggGgGGg.",
+      ".....gG.....",
+      ".....gG.....",
+      ".....gg....."
+    ],
+    "types": [
+      "   v<. >..  ",
+      "   ..^.+... ",
+      "  .....+....",
+      " .+.+.<.>.^.",
+      "  ..+.^.+..^",
+      "  >.....+.. ",
+      "   .....+.  ",
+      "    .<>v.   ",
+      "     ...    ",
+      "     ..     ",
+      " >.  ..     ",
+      ".+.+...     ",
+      "   +.++.... ",
+      "     ..     ",
+      "     ..     ",
+      "     ..     "
+    ],
+    "sol": [
+      [
+        6,
+        9,
+        "<"
+      ],
+      [
+        12,
+        3,
+        ">"
+      ],
+      [
+        2,
+        5,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 95,
+    "tier": "爽",
+    "name": "小电车",
+    "theme": "交通",
+    "emoji": "🚊",
+    "limit": 1,
+    "art": [
+      ".....kk..kk.....",
+      "......kkkk......",
+      "....kkkkkkkk....",
+      "..ffffffffffff..",
+      ".ffaaWfaaWfaaWf.",
+      ".ffaaaWaaaWaaaf.",
+      ".ffaaafaaafaaaf.",
+      ".YYYYYYYYYYYYYY.",
+      ".SSSSSSSSSSSSSS.",
+      ".SSzYSSSSSSzYSS.",
+      ".ssssssssssssss.",
+      "..kkKnkkkkKnkk..",
+      "...kkk....kkk..."
+    ],
+    "types": [
+      "     .<  >.     ",
+      "      +.++      ",
+      "    ..>...>.    ",
+      "  v.++...2+.>.  ",
+      " ...v+..+.+...v ",
+      " ........v+.+.. ",
+      " ..........2+.. ",
+      " .............. ",
+      " ...........>+v ",
+      " +.++.+=++.+<.. ",
+      " .v+........... ",
+      "  .....+..+.+.  ",
+      "   ...    >..   "
+    ],
+    "sol": [
+      [
+        7,
+        8,
+        "^"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 96,
+    "tier": "易",
+    "name": "奶酪块",
+    "theme": "美食",
+    "emoji": "🧀",
+    "limit": 2,
+    "art": [
+      "..........zY....",
+      ".......zzWYYY...",
+      "......zWYYYYYY..",
+      "....zWYYY....Yy.",
+      "..zzYYYYY....YYo",
+      ".WYOYYYYYYYYYYYo",
+      "YYYoyYYYYYYYYYYo",
+      "YYYYYYYYYYYY...o",
+      "YYYYYYYYYOBY...o",
+      "YYYY..YYYoyYYYYo",
+      "YYYy...YYYYYYYYo",
+      "oooy...ooooooooo"
+    ],
+    "types": [
+      "          .<    ",
+      "       ....+v   ",
+      "      v....<+v  ",
+      "    >...<    .. ",
+      "  ..+.+.^    >+.",
+      " v.............<",
+      "..v+.......+....",
+      "....>.......   .",
+      "....^......<   .",
+      "....  .........+",
+      "....   >........",
+      "^+.^   ^.......<"
+    ],
+    "sol": [
+      [
+        9,
+        6,
+        ">"
+      ],
+      [
+        1,
+        7,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 97,
+    "tier": "易",
+    "name": "火烈鸟",
+    "theme": "动物",
+    "emoji": "🦩",
+    "limit": 2,
+    "art": [
+      ".hPPh......",
+      "hPPKPP.....",
+      "hPPKPW.....",
+      "hP...WK....",
+      "hP.........",
+      "hPP........",
+      ".hPP.......",
+      ".WPPPPPPP..",
+      "hPPhWPPPPpP",
+      "hPPWPPPPPPP",
+      ".pPPPPPpp..",
+      "..rrrrrr...",
+      "...hPp.....",
+      "...hPp.....",
+      "...hPp.....",
+      "..pPpp....."
+    ],
+    "types": [
+      " >...      ",
+      ".+....     ",
+      ".+...v     ",
+      "++   >.    ",
+      "..         ",
+      ".+.        ",
+      " +..       ",
+      " +.......  ",
+      ".+.........",
+      ".+.........",
+      " ..+.....  ",
+      "  .+....   ",
+      "   +..     ",
+      "   +..     ",
+      "   +..     ",
+      "  .+..     "
+    ],
+    "sol": [
+      [
+        10,
+        3,
+        "v"
+      ],
+      [
+        3,
+        0,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 98,
+    "tier": "中",
+    "name": "地球仪",
+    "theme": "日常",
+    "emoji": "🌍",
+    "limit": 2,
+    "art": [
+      "......YY......",
+      "....SSGGSSY...",
+      "...SaGGllSSY..",
+      "..SSaGGlSSSSY.",
+      "..SSaSSSSGGSY.",
+      "..SSSSSSGllSY.",
+      "..SSGGSSGGSSY.",
+      "..SGllSSSSSSY.",
+      "...SSGSSSSsY..",
+      "....SSssSsY...",
+      ".....ssYYY....",
+      "......YYY.....",
+      "......BBB.....",
+      ".....BBtBB....",
+      "...BBBBtBBBB..",
+      "...bbbbbbbbb.."
+    ],
+    "types": [
+      "      ..      ",
+      "    ...++.v   ",
+      "   ....2....  ",
+      "  .++++2..... ",
+      "  ........... ",
+      "  ........... ",
+      "  ++...+..... ",
+      "  .........+^ ",
+      "   ...++.++^  ",
+      "    .......   ",
+      "     ^+.+^    ",
+      "      >..     ",
+      "      +..     ",
+      "     .+...    ",
+      "   ..<=.+..v  ",
+      "   ...+.^..<  "
+    ],
+    "sol": [
+      [
+        12,
+        6,
+        "v"
+      ],
+      [
+        9,
+        6,
+        "v"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 99,
+    "tier": "难",
+    "name": "海上日出",
+    "theme": "天象",
+    "emoji": "🌅",
+    "limit": 2,
+    "art": [
+      "..VVVVVVVVVVVV..",
+      ".VVVVVOOOOOVVVV.",
+      "VVWWVOOOOOOOWWVV",
+      "OOPPOOOOOOOOWWWO",
+      "OOOOOOOOOOPPOOOO",
+      "OOOOOYYYYYOOOOOO",
+      "OOOOYYYYYYYOOOOO",
+      "OOOOYWWWWWYOOOOO",
+      "OROOYWWWWWYOOORO",
+      "RRRRYWWWWWYRRRRR",
+      "eeesOYYYYYOseeee",
+      "essssOYYYOssWeee",
+      "ssSssseYsessWWss",
+      "eesseseYeBWWWBse",
+      ".eeSeesssKBBBKe.",
+      "..eeeeeeeeeeee.."
+    ],
+    "types": [
+      "  >..........v  ",
+      " >............. ",
+      ".+...........++.",
+      "...............v",
+      ">.............v.",
+      ".>...........v..",
+      "..>.........v...",
+      "...>.......v....",
+      "....>...........",
+      "....^......<....",
+      "...^........<...",
+      "..^..........<..",
+      ".^............<.",
+      "^+.............<",
+      " >...........+. ",
+      "  ...........<  "
+    ],
+    "sol": [
+      [
+        3,
+        0,
+        ">"
+      ],
+      [
+        0,
+        2,
+        ">"
+      ]
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "levelId": 100,
+    "tier": "爽",
+    "name": "独角兽",
+    "theme": "动物",
+    "emoji": "🦄",
+    "limit": 1,
+    "art": [
+      ".YY.............",
+      "YzzY....WW......",
+      ".YYYW..WWWW.....",
+      "..YYWWWWWWWW....",
+      "...WWWWWWWWPP...",
+      "..WWWWWWWWPPPP..",
+      ".WWKWWWWWPPVVVV.",
+      "WWPWWWWWPPVVSSSS",
+      "WWWWWWWWPVVSSSS.",
+      ".nnWWWWWWVVSSYY.",
+      "....WWWWWWWWWW..",
+      "....WWWWWWWWWWPP",
+      "....WWWWWWWWWWVP",
+      "....WWnnnnWW..VV",
+      "....WW....WW....",
+      "....YY....YY...."
+    ],
+    "types": [
+      " .<             ",
+      "..+<    >v      ",
+      " .+.^  ....     ",
+      "  ....>+....    ",
+      "   ........+.   ",
+      "  .........+..  ",
+      " .+++++>+.++..v ",
+      "..............+.",
+      "^+<........++.. ",
+      " ..<v..+++....< ",
+      "    ........>.  ",
+      "    .....+.+..+.",
+      "    ..>.......+.",
+      "    ..^.+...  >.",
+      "    ..    ..    ",
+      "    ..    ..    "
+    ],
+    "sol": [
+      [
+        5,
+        2,
+        "v"
+      ]
+    ]
+  }
 ]

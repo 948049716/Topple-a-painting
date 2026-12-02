@@ -40,6 +40,8 @@ export function compileLevel(def) {
   /** @type {(string | null)[]} */
   const colors = new Array(W * H).fill(null);
   let total = 0;
+  let hasHeavy = false;
+  let hasBridge = false;
 
   for (let y = 0; y < H; y++) {
     const aRow = def.art[y];
@@ -51,45 +53,30 @@ export function compileLevel(def) {
         present[i] = 1;
         colors[i] = ch;
         const tc = tRow[x];
-        types[i] = /** @type {DominoCellType} */ (tc === ' ' ? '.' : tc);
-        total++;
-      }
-    }
-  }
-  /** @type {1 | 2} */
-  let hdScale = 1;
-  let hdW = W;
-  let hdH = H;
-  /** @type {(string | null)[]} */
-  let hdColors = colors;
-
-  if (
-    Array.isArray(def.hdArt) &&
-    def.hdArt.length === H * 2 &&
-    def.hdArt[0] &&
-    def.hdArt[0].length === W * 2
-  ) {
-    hdScale = 2;
-    hdW = W * 2;
-    hdH = H * 2;
-    hdColors = new Array(hdW * hdH).fill(null);
-    for (let hy = 0; hy < hdH; hy++) {
-      const hRow = def.hdArt[hy];
-      for (let hx = 0; hx < hdW; hx++) {
-        const ch = hRow[hx];
-        if (ch && ch !== '.') {
-          hdColors[hy * hdW + hx] = ch;
+        const tp = /** @type {DominoCellType} */ (tc === ' ' ? '.' : tc);
+        types[i] = tp;
+        if (tp === '2') hasHeavy = true;
+        if (tp === '=') {
+          hasBridge = true;
+        } else {
+          // Per docs/01 §4.2: bridge tiles do not fall and do not count toward required clear total
+          total++;
         }
       }
     }
   }
-
-  return { def, H, W, present, types, colors, hdScale, hdW, hdH, hdColors, total };
+  return { def, H, W, present, types, colors, total, hasHeavy, hasBridge };
 }
 
 /**
  * Shared deterministic BFS domino cascade simulator (used by runtime, generator & verifier).
  * Pure function: does not mutate `fallen`.
+ *
+ * State encoding in `fallen` (`Uint8Array`):
+ * - `0`: standing untouched (or bridge idle)
+ * - `1`: fallen (toppled, blocks future waves)
+ * - `2`: heavy domino (`'2'`) cracked after 1st impact (1 hit left, still standing!)
+ *
  * @param {number} H
  * @param {number} W
  * @param {Uint8Array} present
@@ -112,13 +99,40 @@ export function simulatePush(H, W, present, types, fallen, y0, x0, d0) {
     const [y, x, d, layer] = queue[qi];
     if (y < 0 || x < 0 || y >= H || x >= W) continue;
     const i = y * W + x;
-    if (!present[i] || nextFallen[i]) continue;
+    if (!present[i]) continue;
+
+    const tp = types[i];
+    // Bridge domino ('='): passes wave straight across without falling or blocking
+    if (tp === '=') {
+      events.push({ cellIndex: i, y, x, fallDir: d, layer, kind: 'bridge' });
+      if (layer > maxLayer) maxLayer = layer;
+      const [dy, dx] = DV[d];
+      queue.push([y + dy, x + dx, d, layer + 1]);
+      continue;
+    }
+
+    if (nextFallen[i] === 1) continue;
+
+    // Heavy domino ('2'): requires 2 hits — 1st hit cracks (0 -> 2) and absorbs branch; 2nd hit topples (2 -> 1)
+    if (tp === '2') {
+      if (nextFallen[i] === 0) {
+        nextFallen[i] = 2;
+        events.push({ cellIndex: i, y, x, fallDir: d, layer, kind: 'crack' });
+        if (layer > maxLayer) maxLayer = layer;
+        continue;
+      }
+      nextFallen[i] = 1;
+      events.push({ cellIndex: i, y, x, fallDir: d, layer, kind: 'fall' });
+      if (layer > maxLayer) maxLayer = layer;
+      const [dy, dx] = DV[d];
+      queue.push([y + dy, x + dx, d, layer + 1]);
+      continue;
+    }
 
     nextFallen[i] = 1;
-    const tp = types[i];
     /** @type {Dir} */
     const fallDir = (tp === '.' || tp === '+' || tp === null) ? d : tp;
-    events.push({ cellIndex: i, y, x, fallDir, layer });
+    events.push({ cellIndex: i, y, x, fallDir, layer, kind: 'fall' });
     if (layer > maxLayer) maxLayer = layer;
 
     /** @type {Dir[]} */
@@ -132,21 +146,24 @@ export function simulatePush(H, W, present, types, fallen, y0, x0, d0) {
 }
 
 /**
- * Count standing dominoes remaining on the board.
+ * Count standing required dominoes remaining on the board (bridges `'='` excluded; cracked heavy `'2'` included).
  * @param {Uint8Array} present
  * @param {Uint8Array} fallen
+ * @param {readonly DominoCellType[]} [types]
  * @returns {number}
  */
-export function countStanding(present, fallen) {
+export function countStanding(present, fallen, types) {
   let left = 0;
   for (let i = 0; i < present.length; i++) {
-    if (present[i] && !fallen[i]) left++;
+    if (!present[i]) continue;
+    if (types && types[i] === '=') continue;
+    if (fallen[i] !== 1) left++;
   }
   return left;
 }
 
 /**
- * Enumerate all legal pushes from a given fallen state.
+ * Enumerate all legal pushes from a given fallen state (bridges `'='` cannot be directly pushed).
  * @param {number} H
  * @param {number} W
  * @param {Uint8Array} present
@@ -158,11 +175,12 @@ export function listLegalPushes(H, W, present, types, fallen) {
   /** @type {[number, number, Dir][]} */
   const out = [];
   for (let i = 0; i < H * W; i++) {
-    if (!present[i] || fallen[i]) continue;
+    if (!present[i] || fallen[i] === 1) continue;
     const t = types[i];
+    if (t === '=') continue;
     const y = Math.floor(i / W);
     const x = i % W;
-    if (t === '.' || t === '+' || t === null) {
+    if (t === '.' || t === '+' || t === '2' || t === null) {
       for (const d of DIRS) out.push([y, x, d]);
     } else {
       out.push([y, x, t]);
@@ -172,23 +190,25 @@ export function listLegalPushes(H, W, present, types, fallen) {
 }
 
 /**
- * Count 4-connected components of still-standing dominoes, stopping early once `cap` is exceeded.
- * Every push topples one orthogonally connected set of standing dominoes, so this count is an
- * admissible lower bound on the pushes still required to clear the board.
+ * Count 4-connected components of still-standing required dominoes (allowing traversal across `'='` bridges),
+ * stopping early once `cap` is exceeded.
+ * Admissible lower bound on pushes still required (a single push can only traverse standing dominoes & bridges).
  * @param {number} H
  * @param {number} W
  * @param {Uint8Array} present
  * @param {Uint8Array} fallen
  * @param {number} [cap=Infinity]
+ * @param {readonly DominoCellType[]} [types]
  * @returns {number}
  */
-export function countStandingComponents(H, W, present, fallen, cap = Infinity) {
+export function countStandingComponents(H, W, present, fallen, cap = Infinity, types) {
   const n = H * W;
   const seen = new Uint8Array(n);
   const stack = new Int32Array(n);
   let comps = 0;
   for (let s = 0; s < n; s++) {
-    if (!present[s] || fallen[s] || seen[s]) continue;
+    if (!present[s] || fallen[s] === 1 || seen[s]) continue;
+    if (types && types[s] === '=') continue;
     comps++;
     if (comps > cap) return comps;
     let sp = 0;
@@ -198,17 +218,29 @@ export function countStandingComponents(H, W, present, fallen, cap = Infinity) {
       const u = stack[--sp];
       const y = (u / W) | 0;
       const x = u - y * W;
-      if (y > 0) { const v = u - W; if (present[v] && !fallen[v] && !seen[v]) { seen[v] = 1; stack[sp++] = v; } }
-      if (y < H - 1) { const v = u + W; if (present[v] && !fallen[v] && !seen[v]) { seen[v] = 1; stack[sp++] = v; } }
-      if (x > 0) { const v = u - 1; if (present[v] && !fallen[v] && !seen[v]) { seen[v] = 1; stack[sp++] = v; } }
-      if (x < W - 1) { const v = u + 1; if (present[v] && !fallen[v] && !seen[v]) { seen[v] = 1; stack[sp++] = v; } }
+      if (y > 0) {
+        const v = u - W;
+        if (present[v] && !seen[v] && (fallen[v] !== 1 || (types && types[v] === '='))) { seen[v] = 1; stack[sp++] = v; }
+      }
+      if (y < H - 1) {
+        const v = u + W;
+        if (present[v] && !seen[v] && (fallen[v] !== 1 || (types && types[v] === '='))) { seen[v] = 1; stack[sp++] = v; }
+      }
+      if (x > 0) {
+        const v = u - 1;
+        if (present[v] && !seen[v] && (fallen[v] !== 1 || (types && types[v] === '='))) { seen[v] = 1; stack[sp++] = v; }
+      }
+      if (x < W - 1) {
+        const v = u + 1;
+        if (present[v] && !seen[v] && (fallen[v] !== 1 || (types && types[v] === '='))) { seen[v] = 1; stack[sp++] = v; }
+      }
     }
   }
   return comps;
 }
 
 /**
- * Check if pushing cell `idx` in direction `dir` emits into at least one standing neighbor.
+ * Check if pushing cell `(y, x)` in direction `dir` reaches at least one standing domino (crossing bridges if any).
  * @param {number} H
  * @param {number} W
  * @param {Uint8Array} present
@@ -221,37 +253,33 @@ export function countStandingComponents(H, W, present, fallen, cap = Infinity) {
  */
 function hasStandingTarget(H, W, present, types, fallen, y, x, dir) {
   const tp = types[y * W + x];
-  if (tp === '+') {
-    const dirs = [dir, turnLeft(dir), turnRight(dir)];
-    for (let k = 0; k < 3; k++) {
-      const [dy, dx] = DV[dirs[k]];
-      const ny = y + dy;
-      const nx = x + dx;
-      if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-        const ni = ny * W + nx;
-        if (present[ni] && !fallen[ni]) return true;
+  if (tp === '2' && fallen[y * W + x] === 0) return false;
+  const checkRay = (/** @type {Dir} */ rd) => {
+    const [dy, dx] = DV[rd];
+    let ny = y + dy;
+    let nx = x + dx;
+    while (ny >= 0 && nx >= 0 && ny < H && nx < W) {
+      const ni = ny * W + nx;
+      if (!present[ni]) return false;
+      if (types[ni] === '=') {
+        ny += dy;
+        nx += dx;
+        continue;
       }
+      return fallen[ni] !== 1;
     }
     return false;
+  };
+  if (tp === '+') {
+    return checkRay(dir) || checkRay(turnLeft(dir)) || checkRay(turnRight(dir));
   }
-  const emit = (tp === '.' || tp === null) ? dir : tp;
-  const [dy, dx] = DV[emit];
-  const ny = y + dy;
-  const nx = x + dx;
-  if (ny < 0 || nx < 0 || ny >= H || nx >= W) return false;
-  const ni = ny * W + nx;
-  return Boolean(present[ni] && !fallen[ni]);
+  const emit = (tp === '.' || tp === '2' || tp === null) ? dir : /** @type {Dir} */ (tp);
+  return checkRay(emit);
 }
 
 /**
  * Exact BFS solvability check within at most `k` pushes from `startFallen`.
- * Returns true if solvable, false if proven unsolvable, or null if state budget exceeded.
- *
- * Uses three mathematically sound (zero false-negative) speedups:
- * 1. Global visited dedup across depths (revisiting a state at deeper depth has strictly fewer pushes left);
- * 2. Standing connected-component lower bound (one push topples at most one 4-connected component);
- * 3. Dead-end push collapsing (multiple single-cell pushes on the same domino produce the identical state,
- *    and on the final push cannot clear > 1 standing dominoes).
+ * Supports all domino types including Heavy (`'2'`) and Bridge (`'='`) with zero false negatives.
  * @param {CompiledLevel} level
  * @param {Uint8Array} startFallen
  * @param {number} k
@@ -259,17 +287,25 @@ function hasStandingTarget(H, W, present, types, fallen, y, x, dir) {
  * @returns {boolean | null}
  */
 export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
-  const { H, W, present, types, total } = level;
+  const { H, W, present, types, hasHeavy } = level;
   const n = H * W;
-  const startStanding = countStanding(present, startFallen);
+  const startStanding = countStanding(present, startFallen, types);
   if (startStanding === 0) return true;
   if (k <= 0) return false;
-  if (countStandingComponents(H, W, present, startFallen, k) > k) return false;
+  if (countStandingComponents(H, W, present, startFallen, k, types) > k) return false;
 
-  // Compact bit-encoding of fallen states (1 char per 15 cells) for fast Map/Set keys
+  // Compact state encoding (1 bit per non-bridge cell; plus 1 bit per heavy cell for cracked state `2`)
+  /** @type {number[]} */
   const presentIdx = [];
-  for (let i = 0; i < n; i++) if (present[i]) presentIdx.push(i);
+  /** @type {number[]} */
+  const heavyIdx = [];
+  for (let i = 0; i < n; i++) {
+    if (!present[i] || types[i] === '=') continue;
+    presentIdx.push(i);
+    if (types[i] === '2') heavyIdx.push(i);
+  }
   const pLen = presentIdx.length;
+  const hLen = heavyIdx.length;
 
   /** @param {Uint8Array} f */
   const encodeState = f => {
@@ -278,21 +314,33 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
       let bits = 0;
       const end = i + 15 < pLen ? i + 15 : pLen;
       for (let j = i; j < end; j++) {
-        if (f[presentIdx[j]]) bits |= 1 << (j - i);
+        if (f[presentIdx[j]] === 1) bits |= 1 << (j - i);
       }
       s += String.fromCharCode(33 + bits);
+    }
+    if (hasHeavy) {
+      for (let i = 0; i < hLen; i += 15) {
+        let bits = 0;
+        const end = i + 15 < hLen ? i + 15 : hLen;
+        for (let j = i; j < end; j++) {
+          if (f[heavyIdx[j]] === 2) bits |= 1 << (j - i);
+        }
+        s += String.fromCharCode(33 + bits);
+      }
     }
     return s;
   };
 
   // Pre-allocated scratch buffers for zero-GC cascade simulation inside BFS
-  const qCell = new Int32Array(n * 4);
-  const qDir = new Uint8Array(n * 4);
+  const qCap = Math.max(n * 8, 1024);
+  const qCell = new Int32Array(qCap);
+  const qDir = new Uint8Array(qCap);
   const scratchFallen = new Uint8Array(n);
   const dirCode = { '^': 0, '>': 1, 'v': 2, '<': 3 };
   const dyByCode = [-1, 0, 1, 0];
   const dxByCode = [0, 1, 0, -1];
-  const typeCode = new Uint8Array(n); // 0=., 1=^, 2=>, 3=v, 4=<, 5=+
+  // 0=., 1=^, 2=>, 3=v, 4=<, 5=+, 6=heavy('2'), 7=bridge('=')
+  const typeCode = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const t = types[i];
     if (t === '^') typeCode[i] = 1;
@@ -300,10 +348,12 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
     else if (t === 'v') typeCode[i] = 3;
     else if (t === '<') typeCode[i] = 4;
     else if (t === '+') typeCode[i] = 5;
+    else if (t === '2') typeCode[i] = 6;
+    else if (t === '=') typeCode[i] = 7;
   }
 
   /**
-   * Simulate push into `scratchFallen`, returning total newly fallen dominoes.
+   * Simulate push into `scratchFallen`, returning total newly fallen required dominoes.
    * @param {Uint8Array} base
    * @param {number} idx0
    * @param {number} d0
@@ -321,37 +371,66 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
       const idx = qCell[head];
       const d = qDir[head];
       head++;
-      if (scratchFallen[idx]) continue;
-      scratchFallen[idx] = 1;
-      newlyFallen++;
-
       const tc = typeCode[idx];
       const y = (idx / W) | 0;
       const x = idx - y * W;
 
+      if (tc === 7) {
+        // Bridge: pass straight through without falling
+        const ny = y + dyByCode[d];
+        const nx = x + dxByCode[d];
+        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
+          const ni = ny * W + nx;
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) {
+            qCell[tail] = ni; qDir[tail] = d; tail++;
+          }
+        }
+        continue;
+      }
+
+      if (scratchFallen[idx] === 1) continue;
+
+      if (tc === 6) {
+        if (scratchFallen[idx] === 0) {
+          scratchFallen[idx] = 2;
+          continue;
+        }
+        scratchFallen[idx] = 1;
+        newlyFallen++;
+        const ny = y + dyByCode[d];
+        const nx = x + dxByCode[d];
+        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
+          const ni = ny * W + nx;
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) {
+            qCell[tail] = ni; qDir[tail] = d; tail++;
+          }
+        }
+        continue;
+      }
+
+      scratchFallen[idx] = 1;
+      newlyFallen++;
+
       if (tc === 5) {
         const dL = (d + 3) & 3;
         const dR = (d + 1) & 3;
-        // Forward
         let ny = y + dyByCode[d];
         let nx = x + dxByCode[d];
         if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
           const ni = ny * W + nx;
-          if (present[ni] && !scratchFallen[ni]) { qCell[tail] = ni; qDir[tail] = d; tail++; }
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = d; tail++; }
         }
-        // Left
         ny = y + dyByCode[dL];
         nx = x + dxByCode[dL];
         if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
           const ni = ny * W + nx;
-          if (present[ni] && !scratchFallen[ni]) { qCell[tail] = ni; qDir[tail] = dL; tail++; }
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = dL; tail++; }
         }
-        // Right
         ny = y + dyByCode[dR];
         nx = x + dxByCode[dR];
         if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
           const ni = ny * W + nx;
-          if (present[ni] && !scratchFallen[ni]) { qCell[tail] = ni; qDir[tail] = dR; tail++; }
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = dR; tail++; }
         }
       } else {
         const emit = tc === 0 ? d : tc - 1;
@@ -359,7 +438,7 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
         const nx = x + dxByCode[emit];
         if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
           const ni = ny * W + nx;
-          if (present[ni] && !scratchFallen[ni]) { qCell[tail] = ni; qDir[tail] = emit; tail++; }
+          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = emit; tail++; }
         }
       }
     }
@@ -381,7 +460,7 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
 
       for (let pi = 0; pi < pLen; pi++) {
         const cellIdx = presentIdx[pi];
-        if (st[cellIdx]) continue;
+        if (st[cellIdx] === 1) continue;
         const tc = typeCode[cellIdx];
         const y = (cellIdx / W) | 0;
         const x = cellIdx - y * W;
@@ -393,7 +472,7 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
           const dir = dirsToTry[di];
           const hitsNeighbor = hasStandingTarget(H, W, present, types, st, y, x, dir);
           if (!hitsNeighbor) {
-            if (pushesLeft === 0 && standing > 1) continue;
+            if (pushesLeft === 0 && (standing > 1 || (tc === 6 && st[cellIdx] === 0))) continue;
             if (testedDeadEnd) continue;
             testedDeadEnd = true;
           }
@@ -407,7 +486,7 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
           if (visited.has(key)) continue;
           visited.add(key);
 
-          if (countStandingComponents(H, W, present, scratchFallen, pushesLeft) > pushesLeft) {
+          if (countStandingComponents(H, W, present, scratchFallen, pushesLeft, types) > pushesLeft) {
             continue;
           }
           nextFrontier.push({ state: new Uint8Array(scratchFallen), standing: rem });

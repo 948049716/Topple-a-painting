@@ -10,6 +10,7 @@ import {
   getSkinById
 } from './constants.js';
 import { evaluateHint } from './hint.js';
+import { computeDailyStreak, pickDailyLevelId } from './daily-challenge.js';
 import { SaveManager } from './save.js';
 import { compileLevel, countStanding, simulatePush } from './simulator.js';
 
@@ -37,6 +38,8 @@ export class GameEngine {
 
     /** @type {number} */
     this.levelIndex = 0;
+    /** @type {string | null} */
+    this.dailyDateKey = null;
     /** @type {Uint8Array} */
     this.fallen = new Uint8Array(0);
     /** @type {HistoryEntry[]} */
@@ -114,9 +117,10 @@ export class GameEngine {
       bestChainInLevel: this.bestChainInLevel,
       lastChainSize: this.lastChainSize,
       usedHelpInRun: this.usedHelpInRun,
-      remainingStanding: countStanding(level.present, this.fallen),
+      remainingStanding: countStanding(level.present, this.fallen, level.types),
       showFtueHand: this.showFtueHand,
-      activeHint: this.activeHint
+      activeHint: this.activeHint,
+      dailyDateKey: this.dailyDateKey
     };
   }
 
@@ -124,9 +128,10 @@ export class GameEngine {
    * Load level by 1-based levelId.
    * @param {number} levelId
    * @param {boolean} [preserveHints=false]
+   * @param {string | null} [dailyDateKey=null]
    * @returns {boolean}
    */
-  loadLevelById(levelId, preserveHints = false) {
+  loadLevelById(levelId, preserveHints = false, dailyDateKey = null) {
     if (this.busy) return false;
     const idx = this.levels.findIndex(l => l.def.levelId === levelId);
     if (idx < 0) return false;
@@ -135,6 +140,7 @@ export class GameEngine {
     const prevExtraHints = preserveHints ? this.extraHintsUsed : 0;
 
     this.levelIndex = idx;
+    this.dailyDateKey = dailyDateKey || null;
     const level = this.levels[idx];
     this.fallen = new Uint8Array(level.W * level.H);
     this.history = [];
@@ -149,22 +155,35 @@ export class GameEngine {
     this.lastChainSize = 0;
     this.usedHelpInRun = false;
     this.activeHint = null;
-    this.showFtueHand = level.def.levelId === 1 && !this.save.data.ftueCompleted;
+    this.showFtueHand = !this.dailyDateKey && level.def.levelId === 1 && !this.save.data.ftueCompleted;
     this.levelStartTs = Date.now();
 
-    if (this.save.data.currentLevelId !== level.def.levelId) {
+    if (!this.dailyDateKey && this.save.data.currentLevelId !== level.def.levelId) {
       this.save.data.currentLevelId = level.def.levelId;
       this.save.save();
     }
 
-    this.emit({ type: 'LEVEL_LOADED', levelId: level.def.levelId });
+    this.emit({ type: 'LEVEL_LOADED', levelId: level.def.levelId, dailyDateKey: this.dailyDateKey });
     return true;
+  }
+
+  /**
+   * Enter the global Daily Challenge ("每日一画") for `dateKey` (`YYYY-MM-DD`).
+   * Does not overwrite campaign `currentLevelId` or unlock campaign progression.
+   * @param {string} dateKey
+   * @returns {boolean}
+   */
+  startDailyChallenge(dateKey) {
+    if (this.busy || !dateKey) return false;
+    const levelId = pickDailyLevelId(dateKey, this.levels.length);
+    return this.loadLevelById(levelId, false, dateKey);
   }
 
   /**
    * Handle a tap without swipe (E01/E02):
    * - Turn dominoes push immediately in their fixed arrow direction.
-   * - Normal/split dominoes shake and emit TAP_NEED_SWIPE without consuming a push.
+   * - Bridge tiles cannot be pushed directly.
+   * - Normal/split/heavy dominoes shake and emit TAP_NEED_SWIPE without consuming a push.
    * @param {number} cellIndex
    * @returns {boolean}
    */
@@ -172,10 +191,15 @@ export class GameEngine {
     if (this.busy || this.ended !== 'playing') return false;
     const level = this.currentLevel();
     if (cellIndex < 0 || cellIndex >= level.present.length) return false;
-    if (!level.present[cellIndex] || this.fallen[cellIndex]) return false;
+    if (!level.present[cellIndex] || this.fallen[cellIndex] === 1) return false;
 
     const tp = level.types[cellIndex];
-    if (tp && tp !== '.' && tp !== '+') {
+    if (tp === '=') {
+      this.emit({ type: 'TAP_NEED_SWIPE', cellIndex });
+      this.emit({ type: 'TOAST', message: '桥牌不能直接推，让连锁跨过去吧' });
+      return false;
+    }
+    if (tp === '^' || tp === '>' || tp === 'v' || tp === '<') {
       return this.pushCell(cellIndex, tp);
     }
     this.emit({ type: 'TAP_NEED_SWIPE', cellIndex });
@@ -196,15 +220,19 @@ export class GameEngine {
     if (this.busy || this.ended !== 'playing') return false;
     const level = this.currentLevel();
     if (cellIndex < 0 || cellIndex >= level.present.length) return false;
-    if (!level.present[cellIndex] || this.fallen[cellIndex]) return false;
+    if (!level.present[cellIndex] || this.fallen[cellIndex] === 1) return false;
+    const tp = level.types[cellIndex];
+    if (tp === '=') {
+      this.emit({ type: 'TOAST', message: '桥牌不能直接推，让连锁跨过去吧' });
+      return false;
+    }
     if (this.used >= this.limit) {
       this.emit({ type: 'TOAST', message: '推力用完了，撤销或重摆吧' });
       return false;
     }
 
-    const tp = level.types[cellIndex];
     /** @type {Dir} */
-    const resolvedDir = (tp && tp !== '.' && tp !== '+') ? tp : dir;
+    const resolvedDir = (tp === '^' || tp === '>' || tp === 'v' || tp === '<') ? tp : dir;
     const y = Math.floor(cellIndex / level.W);
     const x = cellIndex % level.W;
 
@@ -216,9 +244,15 @@ export class GameEngine {
     this.fallen = res.nextFallen;
     this.used++;
     this.busy = true;
-    this.lastChainSize = res.events.length;
-    if (res.events.length > this.bestChainInLevel) {
-      this.bestChainInLevel = res.events.length;
+
+    let fellCount = 0;
+    for (let i = 0; i < res.events.length; i++) {
+      const kind = res.events[i].kind;
+      if (!kind || kind === 'fall') fellCount++;
+    }
+    this.lastChainSize = fellCount;
+    if (fellCount > this.bestChainInLevel) {
+      this.bestChainInLevel = fellCount;
     }
 
     this.emit({
@@ -239,13 +273,35 @@ export class GameEngine {
     this.busy = false;
 
     const level = this.currentLevel();
-    const left = countStanding(level.present, this.fallen);
+    const left = countStanding(level.present, this.fallen, level.types);
     this.emit({ type: 'CASCADE_FINISHED', chainSize: this.lastChainSize, remainingStanding: left });
 
     if (left === 0) {
       this.ended = 'won';
       const levelId = level.def.levelId;
       const isPerfect = !this.usedHelpInRun;
+
+      if (this.dailyDateKey) {
+        this.save.recordDailyClear(this.dailyDateKey, levelId, this.used, this.bestChainInLevel, isPerfect);
+        if (this.bestChainInLevel > this.save.data.globalBestChain) {
+          this.save.data.globalBestChain = this.bestChainInLevel;
+        }
+        const dailyStreak = computeDailyStreak(this.save.data.dailyRecords, this.dailyDateKey);
+        this.save.save();
+        this.emit({
+          type: 'LEVEL_WON',
+          levelId,
+          pushesUsed: this.used,
+          bestChain: this.bestChainInLevel,
+          isPerfect,
+          newlyUnlockedSkins: [],
+          isAllCleared: false,
+          dailyDateKey: this.dailyDateKey,
+          dailyStreak
+        });
+        return;
+      }
+
       const prev = this.save.data.clearedLevels[levelId];
       this.save.data.clearedLevels[levelId] = {
         bestChain: Math.max(prev ? prev.bestChain : 0, this.bestChainInLevel),
@@ -279,7 +335,8 @@ export class GameEngine {
         bestChain: this.bestChainInLevel,
         isPerfect,
         newlyUnlockedSkins,
-        isAllCleared
+        isAllCleared,
+        dailyDateKey: null
       });
       return;
     }
@@ -306,7 +363,7 @@ export class GameEngine {
     /** @type {number[]} */
     const restoredCells = [];
     for (let i = 0; i < this.fallen.length; i++) {
-      if (this.fallen[i] && !prev.fallen[i]) restoredCells.push(i);
+      if (this.fallen[i] !== prev.fallen[i]) restoredCells.push(i);
     }
     this.fallen = prev.fallen;
     this.used = prev.used;
@@ -325,7 +382,7 @@ export class GameEngine {
   resetLevel() {
     if (this.busy) return false;
     const preserveHints = this.ended !== 'won';
-    return this.loadLevelById(this.currentLevel().def.levelId, preserveHints);
+    return this.loadLevelById(this.currentLevel().def.levelId, preserveHints, this.dailyDateKey);
   }
 
   /**
@@ -345,7 +402,7 @@ export class GameEngine {
    */
   requestHint() {
     if (this.busy || this.ended !== 'playing') return 'IGNORED';
-    const res = evaluateHint(this.currentLevel(), this.fallen, this.used, this.hintsLeft);
+    const res = evaluateHint(this.currentLevel(), this.fallen, this.used, this.hintsLeft, this.limit);
     if (!res.ok) {
       if (res.reason === 'OFF_PATH') {
         this.emit({ type: 'HINT_OFF_PATH' });

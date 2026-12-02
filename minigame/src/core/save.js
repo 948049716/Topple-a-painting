@@ -56,6 +56,7 @@ export function createDefaultSave() {
     highestUnlockedLevel: 1,
     currentLevelId: 1,
     clearedLevels: {},
+    dailyRecords: {},
     globalBestChain: 0,
     unlockedSkins: ['warm_wood'],
     equippedSkinId: 'warm_wood',
@@ -89,6 +90,29 @@ function parseEnvelope(raw) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Sanitize a raw dailyRecords map (valid `YYYY-MM-DD` keys with bounded fields).
+ * @param {any} raw
+ * @returns {Record<string, import('../../../types/domain.d.ts').DailyChallengeRecord>}
+ */
+function sanitizeDailyRecords(raw) {
+  /** @type {Record<string, import('../../../types/domain.d.ts').DailyChallengeRecord>} */
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, rec] of Object.entries(raw)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !rec || typeof rec !== 'object') continue;
+    const levelId = Math.max(1, Math.floor(Number(rec.levelId) || 1));
+    out[k] = {
+      levelId,
+      bestPushes: Math.max(1, Math.floor(Number(rec.bestPushes) || 1)),
+      bestChain: Math.max(0, Math.floor(Number(rec.bestChain) || 0)),
+      perfect: Boolean(rec.perfect),
+      completedAt: typeof rec.completedAt === 'number' ? rec.completedAt : Date.now()
+    };
+  }
+  return out;
 }
 
 /**
@@ -147,6 +171,7 @@ function migrateSave(data) {
     highestUnlockedLevel: typeof data.highestUnlockedLevel === 'number' ? Math.max(1, data.highestUnlockedLevel) : 1,
     currentLevelId: typeof data.currentLevelId === 'number' ? Math.max(1, data.currentLevelId) : 1,
     clearedLevels: (data.clearedLevels && typeof data.clearedLevels === 'object') ? data.clearedLevels : {},
+    dailyRecords: sanitizeDailyRecords(data.dailyRecords),
     globalBestChain: typeof data.globalBestChain === 'number' ? data.globalBestChain : 0,
     unlockedSkins: unlocked,
     equippedSkinId,
@@ -319,7 +344,53 @@ export class SaveManager {
   }
 
   /**
-   * Extract a clean JSON-safe snapshot of progress, skins, and profile for CloudBase sync.
+   * Whether the player has completed the Daily Challenge on `dateKey`.
+   * @param {string} [dateKey]
+   * @returns {boolean}
+   */
+  hasCompletedDaily(dateKey = getLocalDateKey()) {
+    return Boolean(this.data.dailyRecords && this.data.dailyRecords[dateKey]);
+  }
+
+  /**
+   * Total distinct days on which the player completed the Daily Challenge.
+   * @returns {number}
+   */
+  countDailyCompleted() {
+    return Object.keys(this.data.dailyRecords || {}).length;
+  }
+
+  /**
+   * Record (or monotonically improve) a Daily Challenge clear for `dateKey`.
+   * @param {string} dateKey
+   * @param {number} levelId
+   * @param {number} pushesUsed
+   * @param {number} bestChain
+   * @param {boolean} perfect
+   */
+  recordDailyClear(dateKey, levelId, pushesUsed, bestChain, perfect) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return;
+    if (!this.data.dailyRecords) this.data.dailyRecords = {};
+    const prev = this.data.dailyRecords[dateKey];
+    this.data.dailyRecords[dateKey] = prev
+      ? {
+          levelId: prev.levelId || levelId,
+          bestPushes: Math.min(prev.bestPushes, pushesUsed),
+          bestChain: Math.max(prev.bestChain, bestChain),
+          perfect: Boolean(prev.perfect || perfect),
+          completedAt: prev.completedAt || Date.now()
+        }
+      : {
+          levelId,
+          bestPushes: pushesUsed,
+          bestChain,
+          perfect,
+          completedAt: Date.now()
+        };
+  }
+
+  /**
+   * Extract a clean JSON-safe snapshot of progress, skins, daily records, and profile for CloudBase sync.
    * @returns {Record<string, unknown>}
    */
   toCloudSavePayload() {
@@ -327,6 +398,7 @@ export class SaveManager {
       highestUnlockedLevel: this.data.highestUnlockedLevel,
       currentLevelId: this.data.currentLevelId,
       clearedLevels: this.data.clearedLevels,
+      dailyRecords: this.data.dailyRecords || {},
       globalBestChain: this.data.globalBestChain,
       unlockedSkins: this.data.unlockedSkins,
       equippedSkinId: this.data.equippedSkinId,
@@ -340,8 +412,8 @@ export class SaveManager {
 
   /**
    * Monotonic cross-device merge from a CloudBase user record into local save data.
-   * Always keeps higher cleared counts, better gold frames, larger bestChain, and server-authoritative
-   * check-in dates / redeemed codes.
+   * Always keeps higher cleared counts, better gold frames, larger bestChain, daily records union,
+   * and server-authoritative check-in dates / redeemed codes.
    * @param {CloudUserRecord | null | undefined} cloudUser
    * @param {string} [openId]
    * @param {number} [maxLevelCount=100]
@@ -379,6 +451,21 @@ export class SaveManager {
               bestPushes: Math.min(prev.bestPushes, Math.max(1, Math.floor(Number(rec.bestPushes) || prev.bestPushes)))
             };
           }
+        }
+      }
+
+      // 1b) Daily Challenge records union
+      if (cloudUser.dailyRecords && typeof cloudUser.dailyRecords === 'object') {
+        for (const [dk, rec] of Object.entries(cloudUser.dailyRecords)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !rec) continue;
+          const lid = Math.max(1, Math.min(maxLevelCount, Math.floor(Number(rec.levelId) || 1)));
+          this.recordDailyClear(
+            dk,
+            lid,
+            Math.max(1, Math.floor(Number(rec.bestPushes) || 1)),
+            Math.max(0, Math.floor(Number(rec.bestChain) || 0)),
+            Boolean(rec.perfect)
+          );
         }
       }
 

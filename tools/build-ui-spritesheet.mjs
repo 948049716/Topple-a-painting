@@ -1121,12 +1121,7 @@ async function build() {
     reg(name, tx - 6, ty - 6, s + 12, s + 16, 'domino');
   });
 
-  // === ROW 7 (y=1185..1330): All 11 Master Palette Fallen Pixel Tiles ===
-  Object.keys(PAL).forEach((code, i) => {
-    const tx = 34 + i * 141, ty = 1202, s = 110;
-    drawPixelTile3D(ctx, tx, ty, s, code);
-    reg('tile_' + code, tx - 6, ty - 6, s + 12, s + 16, 'tile');
-  });
+  // === ROW 7: Retired (legacy 11 bitmap tile_* sprites replaced by native Retina vector drawPixelTile) ===
 
   // === ROW 8 (y=1355..1545): AI Domino Directional/4-Way Emblems + Ornate Gallery Gold Frame ===
   const dominoEmblems = [

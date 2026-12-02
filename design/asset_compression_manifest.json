@@ -31,10 +31,10 @@
       "psnrDb": "lossless"
     },
     "assets/ui_master_spritesheet.png": {
-      "sha256": "f396ed4ffbb1c86485493d3c233f905cd012c8b749521688ccd697bad13a497a",
-      "bytes": 1933629,
-      "width": 1600,
-      "height": 1624,
+      "sha256": "0010089f05a41acda634ead125209e6b2050c65faf9a7aad32e508417220b419",
+      "bytes": 1896376,
+      "width": 1488,
+      "height": 1616,
       "mode": "lossless",
       "psnrDb": "lossless"
     }
