@@ -1,0 +1,201 @@
+// P3 pixel-art recognizability pass: contrast seams, framed victory masterpiece, same-color reveal
+// bridges, theme mystery title & gallery silhouette teaser — all verified across the 4 skins.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { LEVEL_PACK_FILES, SKINS } from '../minigame/src/core/constants.js';
+import { GameEngine } from '../minigame/src/core/engine.js';
+import { SaveManager } from '../minigame/src/core/save.js';
+import { compileLevel } from '../minigame/src/core/simulator.js';
+import { drawArtSeams, getArtSeamColor } from '../minigame/src/renderer/art-contour.js';
+import {
+  WIN_FRAME_MAX_SCALE,
+  WIN_MAT_COLORS,
+  drawFramedMasterpiece,
+  drawSettledBridges,
+  ensureFusedCache,
+  getWinFrameLayout
+} from '../minigame/src/renderer/board-renderer.js';
+import { CanvasRenderer } from '../minigame/src/renderer/canvas-renderer.js';
+import { getMysteryTitle } from '../minigame/src/renderer/screens/play-hud.js';
+import { UIAtlas } from '../minigame/src/renderer/ui-atlas.js';
+import { drawMiniSilhouette } from '../minigame/src/renderer/ui-widgets.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LEVELS = LEVEL_PACK_FILES.flatMap(rel =>
+  JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame', rel), 'utf8'))
+);
+
+/** Recording 2D context: tracks fillStyle at each fill / fillRect and every drawImage. */
+function makeRecCtx() {
+  let fillStyle = '#000000';
+  const rec = { fillRects: /** @type {any[]} */ ([]), pathFills: /** @type {string[]} */ ([]), drawImages: /** @type {any[]} */ ([]) };
+  const ctx = /** @type {any} */ ({
+    rec,
+    get fillStyle() { return fillStyle; },
+    set fillStyle(v) { fillStyle = v; },
+    strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt', globalAlpha: 1,
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic',
+    imageSmoothingEnabled: true,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {},
+    quadraticCurveTo() {}, ellipse() {}, rect() {}, clip() {}, stroke() {}, fillText() {}, strokeText() {},
+    fill() { rec.pathFills.push(fillStyle); },
+    fillRect(x, y, w, h) { rec.fillRects.push({ x, y, w, h, fillStyle }); },
+    drawImage(img, ...a) { rec.drawImages.push({ img, a }); },
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    putImageData() {}
+  });
+  return ctx;
+}
+
+function makePlatform() {
+  return /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeRecCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeRecCtx() }),
+    getViewportMetrics: () => ({
+      width: 360, height: 760, dpr: 2, safeTop: 44, safeBottom: 20,
+      capsuleRect: { left: 266, top: 48, right: 353, bottom: 80, width: 87, height: 32 }
+    })
+  });
+}
+
+function makeEngine() {
+  const map = new Map();
+  const sm = new SaveManager({
+    readStorage: k => (map.has(k) ? map.get(k) : null),
+    writeStorage: (k, v) => { map.set(k, v); }
+  });
+  sm.load();
+  return new GameEngine(LEVELS, sm);
+}
+
+test('Art seams: contrasting neighbors get a darkened seam, same-material tones stay seamless', () => {
+  assert.equal(getArtSeamColor('K', 'K'), null, 'identical colors never get a seam');
+  assert.equal(getArtSeamColor('C', 'f'), null, 'cream vs warm-paper (same material) stays seamless');
+  assert.equal(getArtSeamColor(null, 'W'), null);
+  const kw = getArtSeamColor('W', 'K');
+  assert.ok(typeof kw === 'string' && kw.startsWith('rgba('), 'white vs charcoal must separate');
+  assert.equal(getArtSeamColor('K', 'W'), kw, 'seam color is order independent');
+  assert.ok(getArtSeamColor('S', 'B'), 'sky blue vs wood brown (hue + value change) must separate');
+
+  // Every level's fused painting draws seams purely with fillRect (zero drawImage) and only on boundaries
+  let total = 0;
+  for (const def of LEVELS) {
+    const lv = compileLevel(def);
+    const ctx = makeRecCtx();
+    const px = Array.from({ length: lv.W + 1 }, (_, i) => i * 20);
+    const py = Array.from({ length: lv.H + 1 }, (_, j) => j * 20);
+    const n = drawArtSeams(ctx, lv.colors, lv.W, lv.H, px, py, 1.6);
+    assert.equal(ctx.rec.drawImages.length, 0);
+    assert.equal(ctx.rec.fillRects.length, n);
+    for (const fr of ctx.rec.fillRects) assert.ok(fr.w > 0 && fr.h > 0, `Lv.${def.levelId} seam rect must be positive`);
+    total += n;
+  }
+  assert.ok(total > 1000, `seams must appear across the 100-level corpus (got ${total})`);
+});
+
+test('ensureFusedCache bakes seams into the finished painting with zero drawImage', () => {
+  const lv = compileLevel(LEVELS.find(l => l.levelId === 14));
+  const offCtxs = [];
+  const r = /** @type {any} */ ({
+    platform: { createOffscreenCanvas: (w, h) => { const c = makeRecCtx(); offCtxs.push(c); return { width: w, height: h, getContext: () => c }; } },
+    vp: { dpr: 3 }, scale: 1, board: { cellSize: 19, gap: 1.5 }, fusedCache: null, fusedCacheKey: ''
+  });
+  ensureFusedCache(r, lv);
+  const c = offCtxs[0];
+  assert.equal(c.rec.drawImages.length, 0);
+  assert.ok(c.rec.fillRects.some(fr => String(fr.fillStyle).startsWith('rgba(') && (fr.w < 3 || fr.h < 3)),
+    'fused cache must contain thin rgba() seam strips');
+});
+
+test('Framed victory masterpiece fits inside the board frame & uses each skin\'s own mat tint (all 4 skins)', () => {
+  const ids = [1, 2, 14, 48, 50, 99, 100];
+  for (const skin of SKINS) {
+    for (const id of ids) {
+      const engine = makeEngine();
+      if (!engine.save.data.unlockedSkins.includes(skin.id)) engine.save.data.unlockedSkins.push(skin.id);
+      assert.ok(engine.equipSkin(skin.id));
+      engine.save.data.highestUnlockedLevel = 100;
+      assert.ok(engine.loadLevelById(id));
+      const renderer = new CanvasRenderer(makePlatform(), engine, new UIAtlas(makePlatform()));
+      renderer.screen = 'play';
+      renderer.recomputeBoardMetrics();
+      const level = engine.currentLevel();
+      const L = getWinFrameLayout(renderer, level);
+      const b = renderer.board;
+      assert.ok(L.scale > 0.4 && L.scale <= WIN_FRAME_MAX_SCALE + 1e-9, `[${skin.id}] Lv.${id} scale ${L.scale}`);
+      const deco = L.matPad + L.border;
+      const fx0 = L.cx - L.artW * L.scale / 2 - deco;
+      const fx1 = L.cx + L.artW * L.scale / 2 + deco;
+      const fy0 = L.cy + 1.5 - L.artH * L.scale / 2 - deco;
+      const fy1 = L.cy + 1.5 + L.artH * L.scale / 2 + deco;
+      assert.ok(fx0 >= b.frameX + 8 && fx1 <= b.frameX + b.frameW - 8, `[${skin.id}] Lv.${id} frame must stay inside board horizontally`);
+      assert.ok(fy0 >= b.frameY + 20 && fy1 <= b.frameY + b.frameH, `[${skin.id}] Lv.${id} frame must stay inside board vertically`);
+
+      const ctx = makeRecCtx();
+      drawFramedMasterpiece(renderer, ctx, level, skin, 1, 1);
+      assert.ok(ctx.rec.fillRects.some(fr => fr.fillStyle === WIN_MAT_COLORS[skin.id]), `[${skin.id}] must paint its own mat tint`);
+      assert.equal(ctx.rec.drawImages.length, 1, 'exactly one crisp fused-painting blit');
+      const [, , dw, dh] = ctx.rec.drawImages[0].a;
+      assert.ok(dw > 0 && dh > 0, 'drawImage sizes must be > 0 (iOS CoreGraphics safety)');
+
+      // Full render pass in the completed state must not throw for any skin
+      renderer.winFusionComplete = true;
+      renderer.render(5000, 0.016);
+    }
+  }
+});
+
+test('Same-color reveal bridges only join revealed neighbors that share a color', () => {
+  const lv = compileLevel(LEVELS.find(l => l.levelId === 2));
+  const r = /** @type {any} */ ({ board: { cellSize: 24, gap: 3 }, visualDown: new Uint8Array(lv.W * lv.H) });
+  let i0 = -1;
+  for (let i = 0; i < lv.W * lv.H && i0 < 0; i++) {
+    const x = i % lv.W;
+    if (x + 1 < lv.W && lv.present[i] && lv.present[i + 1] && lv.colors[i] === lv.colors[i + 1]) i0 = i;
+  }
+  assert.ok(i0 >= 0, 'Lv.2 heart must contain a same-color horizontal pair');
+  const ctx = makeRecCtx();
+  r.visualDown[i0] = 1;
+  assert.equal(drawSettledBridges(r, ctx, lv, i0, true), 0, 'no bridge toward a still-standing neighbor');
+  r.visualDown[i0 + 1] = 1;
+  assert.equal(drawSettledBridges(r, ctx, lv, i0, false) >= 1, true, 'bridge toward a revealed same-color neighbor');
+  assert.equal(ctx.rec.drawImages.length, 0);
+
+  // Different colors never bridge
+  const lv14 = compileLevel(LEVELS.find(l => l.levelId === 14));
+  const r2 = /** @type {any} */ ({ board: { cellSize: 19, gap: 1.5 }, visualDown: new Uint8Array(lv14.W * lv14.H).fill(1) });
+  const ctx2 = makeRecCtx();
+  let bridges = 0;
+  for (let i = 0; i < lv14.W * lv14.H; i++) if (lv14.present[i]) bridges += drawSettledBridges(r2, ctx2, lv14, i, false);
+  let samePairs = 0;
+  for (let i = 0; i < lv14.W * lv14.H; i++) {
+    if (!lv14.colors[i]) continue;
+    const x = i % lv14.W;
+    if (x + 1 < lv14.W && lv14.colors[i + 1] === lv14.colors[i]) samePairs++;
+    if (i + lv14.W < lv14.W * lv14.H && lv14.colors[i + lv14.W] === lv14.colors[i]) samePairs++;
+  }
+  assert.equal(bridges, samePairs, 'bridges must equal the number of same-color adjacent revealed pairs');
+});
+
+test('Mystery title reveals only the theme category & gallery teaser draws a crisp silhouette', () => {
+  assert.equal(getMysteryTitle({ theme: '动物' }), '动物·??');
+  assert.equal(getMysteryTitle({ theme: '' }), '??');
+  assert.equal(getMysteryTitle({}), '??');
+  for (const def of LEVELS) assert.ok(typeof def.theme === 'string' && def.theme.length > 0, `Lv.${def.levelId} needs a theme`);
+
+  const lv = compileLevel(LEVELS.find(l => l.levelId === 92));
+  const ctx = makeRecCtx();
+  assert.ok(drawMiniSilhouette(ctx, lv, 0, 0, 60, 60, '#d9b98a', '#6b3b18'));
+  assert.equal(ctx.rec.drawImages.length, 0);
+  const presentCount = Array.from(lv.present).filter(Boolean).length;
+  assert.equal(ctx.rec.fillRects.length, presentCount * 2, 'contour + fill per present cell (incl. bridge tiles)');
+  const fills = new Set(ctx.rec.fillRects.map(f => f.fillStyle));
+  assert.deepEqual([...fills].sort(), ['#6b3b18', '#d9b98a'], 'silhouette must not leak any artwork colors');
+});

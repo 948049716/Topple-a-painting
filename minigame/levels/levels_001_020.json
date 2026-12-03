@@ -629,44 +629,48 @@
     "limit": 2,
     "art": [
       "......nnnn......",
-      ".....nWWWWn.....",
-      "....nWWWWWWn....",
-      ".RRnnWWWWWWnn...",
-      ".NNNNNNNNNNNNNN.",
-      "NNNNnnnnnnnnNNRN",
-      "BBBkaaWaaaSSkBBB",
-      "BBBkaaeeeeaSkBBB",
-      "BBBkaaeeeeaSkBBB",
-      "BBBkssSSssSSkBBB",
-      "bbbkkkkkkkkkkbbb",
-      "NNNNNNNNNNNNNNNN",
-      ".kkkkkkkkkkkkkk."
+      ".....nneenn..RR.",
+      ".NN.nnnnnnnn.RR.",
+      "nnnnnnnnnnnnnnnn",
+      "NNNNNNnnnnNNNNNN",
+      "BBBBBnKKKKnBBBBB",
+      "BBBBnKNNNNKnBBBB",
+      "BBBnKNeeeeNKnBBB",
+      "BBBnKNeWWeNKnBBB",
+      "BBBnKNeWeeNKnBBB",
+      "BBBnKNeeeeNKnBBB",
+      "BBBBnKNNNNKnBBBB",
+      "BBBBBnKKKKnBBBBB",
+      "BBBBBBnnnnBBBBBB",
+      ".BBBBBBBBBBBBBB."
     ],
     "types": [
-      "      >..v      ",
-      "     ...<..     ",
-      "    >...^.^<    ",
-      " ...+....+.+.   ",
-      " >............. ",
-      "v+.............<",
-      ".v............<.",
-      "..v..........<..",
-      "..>.............",
-      ".>...........^..",
-      ">.............^.",
-      "..............+^",
-      " .............< "
+      "      ...<      ",
+      "     ....+v  .. ",
+      " .. .>...... .. ",
+      ".^+.++...+.+.++v",
+      "....+....+......",
+      "+^^.....++.++...",
+      "+.+.....+.......",
+      "..^..+.........<",
+      ".+...+.......+>v",
+      ".+.+.....++.....",
+      ".<.+..+.........",
+      "v....++.........",
+      "..............^.",
+      "++...+..........",
+      " ....+......>.. "
     ],
     "sol": [
       [
-        11,
-        0,
+        12,
+        2,
         ">"
       ],
       [
-        0,
-        6,
-        ">"
+        5,
+        4,
+        "<"
       ]
     ]
   },

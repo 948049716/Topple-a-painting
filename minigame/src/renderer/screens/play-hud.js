@@ -17,6 +17,17 @@ import {
 /** @typedef {import('../canvas-renderer.js').CanvasRenderer} CanvasRenderer */
 
 /**
+ * Unsolved-level sign suffix: reveal only the theme category (e.g. `动物·??`) as a gentle recognition
+ * anchor, keeping the exact painting name as the completion surprise.
+ * @param {{ theme?: string }} def
+ * @returns {string}
+ */
+export function getMysteryTitle(def) {
+  const theme = def && typeof def.theme === 'string' ? def.theme.trim() : '';
+  return theme ? `${theme}·??` : '??';
+}
+
+/**
  * Gameplay Top HUD matching 04_gameplay_active.png (Back circle + hanging level sign + wood icon buttons + push tokens).
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
@@ -46,7 +57,7 @@ export function drawTopHud(r, ctx, snap, _skin) {
     ? (snap.ended === 'won'
       ? `每日一画 · ${def.name}`
       : `每日一画 · ${formatShortDateKey(snap.dailyDateKey)}`)
-    : `第${def.levelId}关 · ${(snap.ended === 'won' || cleared) ? def.name : '??'}`;
+    : `第${def.levelId}关 · ${(snap.ended === 'won' || cleared) ? def.name : getMysteryTitle(def)}`;
   ctx.save();
   ctx.font = fontSpec(13.5, '900');
   const neededW = Math.ceil(ctx.measureText(titleStr).width) + 28;

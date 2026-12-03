@@ -647,3 +647,41 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
   }
   ctx.restore();
 }
+
+/**
+ * Crisp single-tone silhouette thumbnail of a level's domino mask (exactly what the player sees at
+ * level start — zero color spoilers). Used as the gallery "next painting" teaser.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {CompiledLevel} lv
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {string} fill
+ * @param {string} contour
+ * @returns {boolean} whether anything was drawn
+ */
+export function drawMiniSilhouette(ctx, lv, x, y, w, h, fill, contour) {
+  const sub = Math.min((w - 2) / lv.W, (h - 2) / lv.H);
+  if (!(sub >= 0.8)) return false;
+  const ox = x + (w - sub * lv.W) / 2;
+  const oy = y + (h - sub * lv.H) / 2;
+  const out = Math.max(0.7, Math.min(1.4, sub * 0.2));
+  ctx.save();
+  ctx.fillStyle = contour;
+  for (let i = 0; i < lv.W * lv.H; i++) {
+    if (!lv.present[i]) continue;
+    const gx = i % lv.W;
+    const gy = Math.floor(i / lv.W);
+    ctx.fillRect(ox + gx * sub - out, oy + gy * sub - out, sub + out * 2 + 0.3, sub + out * 2 + 0.3);
+  }
+  ctx.fillStyle = fill;
+  for (let i = 0; i < lv.W * lv.H; i++) {
+    if (!lv.present[i]) continue;
+    const gx = i % lv.W;
+    const gy = Math.floor(i / lv.W);
+    ctx.fillRect(ox + gx * sub, oy + gy * sub, sub + 0.45, sub + 0.45);
+  }
+  ctx.restore();
+  return true;
+}

@@ -250,21 +250,22 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 33, tier: '中', name: '考拉', theme: '动物', emoji: '🐨', limit: 2, seed: 13229023,
+    levelId: 33, tier: '中', name: '考拉', theme: '动物', emoji: '🐨', limit: 2, seed: 2187195906,
     art: [
-      '..nn........nn..',
-      '.nWNNn....nNNWn.',
-      'nWWPNN....NNPWWn',
-      'nNWhNnNNNNnNhWNn',
-      '.kkNNNNNNNNNNkk.',
-      '.kNNNNNNNNNNNNk.',
-      '.kNNKNNNNNNKNNk.',
-      '.kNhNNNnKNNNPNk.',
-      '..NhNNNKKNNNPN..',
-      '..kNNNNkKNNNNk..',
-      '...kNNNWWNNNk...',
-      '....kNNWWWNk....',
-      '......kfffk.....'
+      '.W.WW......WW.W.',
+      'WWWWWW....WWWWWW',
+      'WWnnnNNNNNNnnnWW',
+      'WnnnnNNNNNNnnnnW',
+      'WWnnNNNNNNNNnnWW',
+      '.WWNNNNNNNNNNWW.',
+      '..NNNNNNNNNNNN..',
+      '..NNKNNNNNNKNN..',
+      '..NNKNNKKNNKNN..',
+      '.NNNNNKWKKNNNNN.',
+      '.PPNNNKKKKNNNPP.',
+      '.NNNNNKKKKNNNNN.',
+      '..NNNNNKKNNNNN..',
+      '...NNnnnnnnNN...'
     ]
   },
   {
@@ -310,20 +311,20 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 36, tier: '易', name: '寿司', theme: '美食', emoji: '🍣', limit: 2, seed: 489319,
+    levelId: 36, tier: '易', name: '寿司', theme: '美食', emoji: '🍣', limit: 2, seed: 833446547,
     art: [
-      '......hOOOO.....',
-      '...OWOOOKKOWO...',
-      '..OOOOOKkKOOWO..',
-      'hOOWOOOKKKOOWOOo',
-      'hOOOOOOKKKOOWOOo',
-      'oOOOOOOKKKoOOOOo',
-      '.fWWWWWKKKfWWWf.',
-      '.WWWWWWKKKfWWWWn',
-      '.WWWWWWKkKfWWWWn',
-      '.WWWWWWKKKfWWWWn',
-      '..WWWWWKKKWWWWn.',
-      '...nnnfKKKffn...'
+      '....OOOOOOOO....',
+      '..OOOOOOOWWOOO..',
+      '.OOWWOOOWWOOOWW.',
+      'OOWWOOOWWOOOWWOO',
+      'OWWOOOWWOOOWWOOO',
+      'oOOOOWWOOOWWOOOo',
+      '.oooooooooooooo.',
+      '..WWWWWWWWWWWn..',
+      '..WWWWWWWWWWWn..',
+      '..WWWWWWWWWWnn..',
+      '..nWWWWWWWWnnn..',
+      '...nnnnnnnnnn...'
     ]
   },
   {
@@ -549,24 +550,24 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 48, tier: '中', name: '台灯', theme: '日常', emoji: '💡', limit: 2, seed: 28699199,
+    levelId: 48, tier: '中', name: '台灯', theme: '日常', emoji: '💡', limit: 2, seed: 2732335377,
     art: [
-      '.....oYo.....',
-      '....zYYYy....',
-      '...zWYYYYy...',
-      '..zWzYYYYOy..',
-      '.zWYzYYYYOOy.',
-      'zWYYzYYYYOOOy',
-      'yYYYzWWWYoOOo',
-      '.....WnW.....',
-      '......n......',
-      '......n......',
-      '......nk.....',
-      '......nk.....',
-      '.......Nk....',
-      '...nnNNRNk...',
-      '..nNNNNNNNk..',
-      '..kkkkkkkkkk.'
+      '.....yyyy.....',
+      '....zYYYYy....',
+      '...zYYYYYYy...',
+      '..zYYYYYYYYy..',
+      '.zYYYYYYYYYYy.',
+      'zYYYYYYYYYYYYy',
+      'oooooooooooooo',
+      '.....WWWW..B..',
+      '......WW...B..',
+      '......BB...o..',
+      '......BB......',
+      '......BB......',
+      '......BB......',
+      '....BBBBBB....',
+      '..BBBBBBBBBB..',
+      '..bbbbbbbbbb..'
     ]
   },
   {

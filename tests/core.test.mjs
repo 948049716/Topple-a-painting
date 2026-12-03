@@ -764,7 +764,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     app.renderer.screen = 'play';
     app.renderer.winWaveStartMs = 1000;
     app.renderer.render(1400, 0.016); // mid-fusion wave
-    app.renderer.render(2400, 0.016); // settled fused masterpiece
+    app.renderer.render(3600, 0.016); // settled fused masterpiece (wave + 460ms gold-frame settle)
     assert.equal(app.renderer.winFusionComplete, true);
     app.renderer.screen = 'select';
     app.renderer.render(2500, 0.016); // HD mini-art cards in gallery

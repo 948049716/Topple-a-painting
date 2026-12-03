@@ -95,3 +95,20 @@
 - [x] **P2-5｜BGM 码率/分包评估与主包长线扩容方案**
   - 若后续新增皮肤或高阶机关贴图触近 4 MB 主包上限，评估 `bgm_sunny_atelier.mp3` 听感无损码率优化或微信小游戏分包加载，为后续赛季内容预留充足空间。
   - **已完成**：产出 [`docs/specs/package-capacity-plan.md`](specs/package-capacity-plan.md)（实测分项体积剖析、`bgm_sunny_atelier.mp3` 48kbps 保留 vs 降码 vs 分包方案对比、`v1.1+` 音频/皮肤/赛季关卡三层分包及 CloudBase 热更蓝图），并在 `tools/verify-minigame.mjs` 新增 L4 门禁自动化分项体积与裕量播报（当前总包 `3909.1 KB / 4096 KB`，剩余裕量 `186.9 KB`）。
+
+---
+
+## P3 — 像素画辨识度专项（「看不出来画的是什么」）
+
+- [x] **P3-1｜完画自动对比度内描边**
+  - **已完成**：新增 `minigame/src/renderer/art-contour.js`（`getArtSeamColor` / `drawArtSeams`），`ensureFusedCache` 在纯色填充后，对亮度差 `≥ 0.15` 或 RGB 差 `≥ 165` 的相邻异色像素自动勾绘细分隔线（较深色 ×0.52 · 纯 `fillRect`，零 `drawImage` 拉伸），奶白/浅黄等相近色块不再糊成一团。
+- [x] **P3-2｜通关画作「装裱入金框」+ 皮肤纸面衬底**
+  - **已完成**：`board-renderer.js` 新增 `getWinFrameLayout` / `drawGoldPictureFrame` / `drawFramedMasterpiece`：波浪融合结束后 460ms 内把完画缩入香槟金画框（单像素 `≤ 22px`、最大占比 `0.8`，仅线性渐变，无径向渐变 / `shadowBlur`），并按皮肤铺设柔和纸面衬底 `WIN_MAT_COLORS`（暖木奶油 / 星海雾蓝 / 粉樱樱白 / 翠竹竹青），脱离绿呢底色干扰；胜利定格页同步走装裱渲染，全 4 套皮肤回归单测守护。
+- [x] **P3-3｜局内已揭开同色区域连片**
+  - **已完成**：`drawSettledBridges` 在已倒下的同色相邻骨牌之间补齐缝隙色桥（保留 `drawPixelTile` 亮面圆角砖块定稿规范），推倒过程中即可逐步看出色块轮廓。
+- [x] **P3-4｜主题提示替代「??」+ 画廊下一关剪影预告**
+  - **已完成**：局内未通关标题改为 `第N关 · 主题·??`（`getMysteryTitle`，如「植物·??」）；画廊「待完成」卡片绘制当前关卡剪影（`drawMiniSilhouette`，含桥牌格），保留悬念同时给出形状线索。
+- [x] **P3-5｜弱辨识画稿重绘第一批 + 辨识度 Lint**
+  - **已完成**：重绘 `Lv.14 复古相机` / `33 考拉` / `36 寿司` / `48 台灯` / `82 小刺猬` / `90 松饼塔` / `92 小绵羊` / `96 奶酪块` 共 8 幅（色数降至 4～7、低对比接缝 0%，关名 / 推力上限 / 主题 / 重骨牌与桥牌数量不变，全数重跑精确 BFS 紧界与 D4 去重）；新增定向重生成脚本 `tools/regen-levels.mjs --ids=` 与文档总览图重建脚本 `tools/render-level-art-sheets.py`；`tools/verify-levels.mjs` 新增**非阻断**辨识度 Lint（色数 `> 7`、低对比接缝 `> 10%`、单格噪点 `> 12%` 输出 `WARN [readability]`）。
+- [ ] **P3-6｜后续：按 Lint 结果分批继续重绘 + 真人盲测**
+  - 当前 Lint 仍提示 79/100 关（多为色数 > 7），建议优先 `Lv.19 / 24 / 58 / 79 / 88` 等；每批找 3～5 位未玩过的玩家只看完画猜物，命中率 < 60% 的进入下一批。

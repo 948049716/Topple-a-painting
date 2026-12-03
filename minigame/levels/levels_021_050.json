@@ -658,45 +658,47 @@
     "emoji": "🐨",
     "limit": 2,
     "art": [
-      "..nn........nn..",
-      ".nWNNn....nNNWn.",
-      "nWWPNN....NNPWWn",
-      "nNWhNnNNNNnNhWNn",
-      ".kkNNNNNNNNNNkk.",
-      ".kNNNNNNNNNNNNk.",
-      ".kNNKNNNNNNKNNk.",
-      ".kNhNNNnKNNNPNk.",
-      "..NhNNNKKNNNPN..",
-      "..kNNNNkKNNNNk..",
-      "...kNNNWWNNNk...",
-      "....kNNWWWNk....",
-      "......kfffk....."
+      ".W.WW......WW.W.",
+      "WWWWWW....WWWWWW",
+      "WWnnnNNNNNNnnnWW",
+      "WnnnnNNNNNNnnnnW",
+      "WWnnNNNNNNNNnnWW",
+      ".WWNNNNNNNNNNWW.",
+      "..NNNNNNNNNNNN..",
+      "..NNKNNNNNNKNN..",
+      "..NNKNNKKNNKNN..",
+      ".NNNNNKWKKNNNNN.",
+      ".PPNNNKKKKNNNPP.",
+      ".NNNNNKKKKNNNNN.",
+      "..NNNNNKKNNNNN..",
+      "...NNnnnnnnNN..."
     ],
     "types": [
-      "  >.        .<  ",
-      " .+..<    >..+. ",
-      ">....^    ^....<",
-      "^.......+......^",
-      " .............v ",
-      " >>..........v. ",
-      " ............<. ",
-      " ^+...........< ",
-      "  ..........<<  ",
-      "  >.........+^  ",
-      "   .+.......<   ",
-      "    >.....+.    ",
-      "      ....<     "
+      " . .<      >. . ",
+      ".^..+.    ....^<",
+      "+...+...+++.++.+",
+      ".v..+.........v+",
+      "..v.+.+.........",
+      " .............. ",
+      "  ...++^...^<.  ",
+      "  ...>......^.  ",
+      "  .+<...+....+  ",
+      " ..+..>.^....+. ",
+      " ^<+..+........ ",
+      " .++v........+. ",
+      "  ....++.....^  ",
+      "   .>.^>.....   "
     ],
     "sol": [
       [
-        4,
-        1,
-        ">"
+        11,
+        5,
+        "^"
       ],
       [
-        3,
-        8,
-        "v"
+        2,
+        0,
+        ">"
       ]
     ]
   },
@@ -823,43 +825,43 @@
     "emoji": "🍣",
     "limit": 2,
     "art": [
-      "......hOOOO.....",
-      "...OWOOOKKOWO...",
-      "..OOOOOKkKOOWO..",
-      "hOOWOOOKKKOOWOOo",
-      "hOOOOOOKKKOOWOOo",
-      "oOOOOOOKKKoOOOOo",
-      ".fWWWWWKKKfWWWf.",
-      ".WWWWWWKKKfWWWWn",
-      ".WWWWWWKkKfWWWWn",
-      ".WWWWWWKKKfWWWWn",
-      "..WWWWWKKKWWWWn.",
-      "...nnnfKKKffn..."
+      "....OOOOOOOO....",
+      "..OOOOOOOWWOOO..",
+      ".OOWWOOOWWOOOWW.",
+      "OOWWOOOWWOOOWWOO",
+      "OWWOOOWWOOOWWOOO",
+      "oOOOOWWOOOWWOOOo",
+      ".oooooooooooooo.",
+      "..WWWWWWWWWWWn..",
+      "..WWWWWWWWWWWn..",
+      "..WWWWWWWWWWnn..",
+      "..nWWWWWWWWnnn..",
+      "...nnnnnnnnnn..."
     ],
     "types": [
-      "      ....<     ",
-      "   .......+.v   ",
-      "  ........<.+.  ",
-      "v+.............v",
-      "..>.............",
-      "..+............<",
-      " ..v........<.< ",
-      " ...v.......<<+v",
-      " ...>...........",
-      " ..>........>^..",
-      "  >.........+.^ ",
-      "   .........<   "
+      "    v++++++.    ",
+      "  ..........>.  ",
+      " ............+. ",
+      "v+++............",
+      "....>...........",
+      "......+......++^",
+      " .....+...>^... ",
+      "  ..^.++....++  ",
+      "  ....+.>.....  ",
+      "  ....+.+...<.  ",
+      "  ....<.....+<  ",
+      "   ....+.....   "
     ],
     "sol": [
       [
-        9,
-        1,
-        "^"
+        3,
+        6,
+        "<"
       ],
       [
-        1,
-        3,
-        ">"
+        8,
+        12,
+        "^"
       ]
     ]
   },
@@ -1481,51 +1483,51 @@
     "emoji": "💡",
     "limit": 2,
     "art": [
-      ".....oYo.....",
-      "....zYYYy....",
-      "...zWYYYYy...",
-      "..zWzYYYYOy..",
-      ".zWYzYYYYOOy.",
-      "zWYYzYYYYOOOy",
-      "yYYYzWWWYoOOo",
-      ".....WnW.....",
-      "......n......",
-      "......n......",
-      "......nk.....",
-      "......nk.....",
-      ".......Nk....",
-      "...nnNNRNk...",
-      "..nNNNNNNNk..",
-      "..kkkkkkkkkk."
+      ".....yyyy.....",
+      "....zYYYYy....",
+      "...zYYYYYYy...",
+      "..zYYYYYYYYy..",
+      ".zYYYYYYYYYYy.",
+      "zYYYYYYYYYYYYy",
+      "oooooooooooooo",
+      ".....WWWW..B..",
+      "......WW...B..",
+      "......BB...o..",
+      "......BB......",
+      "......BB......",
+      "......BB......",
+      "....BBBBBB....",
+      "..BBBBBBBBBB..",
+      "..bbbbbbbbbb.."
     ],
     "types": [
-      "     >..     ",
-      "    .+++.    ",
-      "   ...+...   ",
-      "  ....+....  ",
-      " .....+..... ",
-      "......+......",
-      "......+......",
-      "     .+.     ",
-      "      .      ",
-      "      .      ",
-      "      +.     ",
-      "      >.     ",
-      "       v<    ",
-      "   ....+..   ",
-      "  .....+...  ",
-      "  .....+.... "
+      "     ...+     ",
+      "    v...+.    ",
+      "   .+......   ",
+      "  ..+......v  ",
+      " .+........+v ",
+      "..+.<>....v.+.",
+      "..+..^v...<.>.",
+      "     .+..  .  ",
+      "      ..   .  ",
+      "      ++   .  ",
+      "      ..      ",
+      "      ..      ",
+      "      ..      ",
+      "    ..+...    ",
+      "  ..+......<  ",
+      "  ..+......^  "
     ],
     "sol": [
       [
-        1,
-        6,
-        "v"
+        14,
+        5,
+        "<"
       ],
       [
-        12,
+        1,
         8,
-        "<"
+        "^"
       ]
     ]
   },

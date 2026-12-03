@@ -9,6 +9,7 @@ import {
   drawHangingWoodSign,
   drawMiniArt,
   drawMiniDominoIcon,
+  drawMiniSilhouette,
   drawRichText,
   drawWoodBtn,
   drawWoodCircleBtn
@@ -515,7 +516,14 @@ export function drawLevelSelectScreen(r, ctx, skin) {
 
       const iconY = y + Math.max(12, Math.floor((ch - 44) * 0.42) + 8);
       const ds = Math.min(20, Math.floor(ch * 0.28));
-      drawMiniDominoIcon(r, ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
+      // P3 recognizability teaser: show the upcoming painting's silhouette (exactly what the board shows
+      // at level start, zero color spoilers) so players start forming a guess before entering.
+      const silTop = y + 12;
+      const silH = (y + ch - 32) - 4 - silTop;
+      const teased = silH >= 18 && drawMiniSilhouette(ctx, lv, x + 12, silTop, cw - 24, silH, '#d9b98a', '#6b3b18');
+      if (!teased) {
+        drawMiniDominoIcon(r, ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
+      }
 
       const tagW = Math.min(cw - 10, 46);
       const tagH = 16;

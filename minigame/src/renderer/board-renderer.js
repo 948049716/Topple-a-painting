@@ -6,6 +6,7 @@ import {
   FALL_DOMINO_MS,
   FALL_TILE_MS
 } from '../core/constants.js';
+import { drawArtSeams } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
 import { fontSpec } from './ui-atlas.js';
@@ -125,7 +126,58 @@ export function rebuildSettledCache(r) {
       drawCellTile(r, r.settledCtx, level, i, x, y, cellSize, 0);
     }
   }
+  for (let i = 0; i < W * H; i++) {
+    if (present[i] && r.visualDown[i] === 1) {
+      drawSettledBridges(r, r.settledCtx, level, i, false);
+    }
+  }
   r.settledCtx.restore();
+}
+
+/**
+ * P3 recognizability: softly bridge the felt gap between revealed neighbor pixels of the SAME color,
+ * so already-pushed regions read as continuous painted shapes (eyes, petals, lens...) instead of
+ * scattered mosaic dots — while color boundaries keep their crisp gap and every glossy brick keeps its
+ * top gleam & bottom bevel. Pure `fillRect`, zero drawImage.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {CompiledLevel} level
+ * @param {number} i
+ * @param {boolean} allSides `true` = bridge to all 4 neighbors (incremental stamp), `false` = right/down only (full rebuild)
+ * @returns {number} bridges drawn
+ */
+export function drawSettledBridges(r, ctx, level, i, allSides) {
+  const { W, H, present, colors } = level;
+  const { cellSize, gap } = r.board;
+  const code = colors[i];
+  if (!code || !(gap > 0) || cellSize < 8) return 0;
+  const col = ART_PALETTE[code];
+  if (!col) return 0;
+  const step = cellSize + gap;
+  const gx = i % W;
+  const gy = Math.floor(i / W);
+  const inset = Math.min(1.4, cellSize * 0.07);
+  const a0 = cellSize * 0.15;
+  const a1 = cellSize * 0.86;
+  let n = 0;
+  ctx.fillStyle = col;
+  const dirs = allSides ? [[1, 0], [0, 1], [-1, 0], [0, -1]] : [[1, 0], [0, 1]];
+  for (const [dx, dy] of dirs) {
+    const nx = gx + dx;
+    const ny = gy + dy;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+    const j = ny * W + nx;
+    if (!present[j] || r.visualDown[j] !== 1 || colors[j] !== code) continue;
+    const lx = Math.min(gx, nx) * step;
+    const ly = Math.min(gy, ny) * step;
+    if (dx !== 0) {
+      ctx.fillRect(lx + cellSize - inset, ly + a0, gap + inset * 2, a1 - a0);
+    } else {
+      ctx.fillRect(lx + a0, ly + cellSize - inset, a1 - a0, gap + inset * 2);
+    }
+    n++;
+  }
+  return n;
 }
 
 /**
@@ -143,6 +195,7 @@ export function stampSettledTile(r, cellIndex) {
   r.settledCtx.save();
   r.settledCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawCellTile(r, r.settledCtx, level, cellIndex, x, y, cellSize, 0);
+  drawSettledBridges(r, r.settledCtx, level, cellIndex, true);
   r.settledCtx.restore();
 }
 
@@ -239,6 +292,10 @@ export function ensureFusedCache(r, level) {
       );
     }
   }
+
+  // P3 recognizability: darkened storybook seams between clearly contrasting neighbor pixels
+  // (lens vs body, face vs wool...) so the enlarged finished painting reads as parts, not flat blocks.
+  drawArtSeams(fctx, level.colors, level.W, level.H, px, py, Math.max(1, Math.min(2.2, step * 0.085)));
 
   for (let gy = 0; gy < level.H; gy++) {
     for (let gx = 0; gx < level.W; gx++) {
@@ -486,6 +543,171 @@ export function drawFallingAnims(r, ctx, nowMs) {
 }
 
 /**
+ * Per-skin gallery mat tint behind the finished painting (keeps each skin's mood while giving every
+ * artwork — including green subjects on green felt — a calm, high-contrast paper backdrop).
+ * @type {Record<string, string>}
+ */
+export const WIN_MAT_COLORS = {
+  warm_wood: '#fbf3e1',
+  starlight_whale: '#eef1fa',
+  sakura_cat: '#fff1f4',
+  bamboo_panda: '#f2f6e6'
+};
+
+/** Final on-board scale cap of the framed painting (smaller pixel art reads as a picture, not blocks). */
+export const WIN_FRAME_MAX_SCALE = 0.8;
+/** Max logical size of one art pixel inside the settled frame. */
+export const WIN_FRAME_MAX_PIXEL = 22;
+
+/**
+ * Layout of the framed victory masterpiece (centered on the grid, always inside the board frame).
+ * @param {CanvasRenderer} r
+ * @param {CompiledLevel} level
+ * @returns {{ scale: number; cx: number; cy: number; artW: number; artH: number; matPad: number; border: number }}
+ */
+export function getWinFrameLayout(r, level) {
+  const { gridX, gridY, cellSize, gap, frameW, frameH } = r.board;
+  const step = cellSize + gap;
+  const artW = level.W * step;
+  const artH = level.H * step;
+  const matPad = 9;
+  const border = 8;
+  const deco = (matPad + border) * 2;
+  const availW = frameW - 34;
+  const availH = frameH - 28 - 14 - 6;
+  const fitScale = Math.min(WIN_FRAME_MAX_SCALE, (availW - deco) / artW, (availH - deco) / artH);
+  // Big early-level cells (e.g. 10x11 @ 33px) also settle to a compact picture: cap ~22px per art pixel.
+  const pixelCap = Math.max(0.55, WIN_FRAME_MAX_PIXEL / step);
+  const scale = Math.max(0.42, Math.min(fitScale, pixelCap));
+  return {
+    scale,
+    cx: gridX - gap * 0.5 + artW * 0.5,
+    cy: gridY - gap * 0.5 + artH * 0.5 + 4,
+    artW,
+    artH,
+    matPad,
+    border
+  };
+}
+
+/**
+ * Champagne-gold picture moulding + skin-tinted paper mat (linear gradients & paths only).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} border
+ * @param {string} matColor
+ * @param {number} alpha
+ */
+export function drawGoldPictureFrame(ctx, x, y, w, h, border, matColor, alpha) {
+  if (alpha <= 0.01 || w <= border * 2 || h <= border * 2) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+
+  ctx.fillStyle = 'rgba(28, 14, 6, 0.26)';
+  roundRectPath(ctx, x + 2, y + 5, w, h, 6);
+  ctx.fill();
+
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, '#fbe6a2');
+  g.addColorStop(0.35, '#e2b552');
+  g.addColorStop(0.7, '#c99430');
+  g.addColorStop(1, '#9c6a1c');
+  ctx.fillStyle = g;
+  roundRectPath(ctx, x, y, w, h, 6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(92, 56, 14, 0.9)';
+  ctx.lineWidth = 1.2;
+  roundRectPath(ctx, x + 0.6, y + 0.6, w - 1.2, h - 1.2, 6);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 244, 200, 0.78)';
+  ctx.lineWidth = 1;
+  roundRectPath(ctx, x + 2.4, y + 2.4, w - 4.8, h - 4.8, 4.5);
+  ctx.stroke();
+
+  // Inner dark lip + paper mat
+  ctx.fillStyle = '#7a4e16';
+  roundRectPath(ctx, x + border - 1.6, y + border - 1.6, w - border * 2 + 3.2, h - border * 2 + 3.2, 3);
+  ctx.fill();
+  ctx.fillStyle = matColor;
+  ctx.fillRect(x + border, y + border, w - border * 2, h - border * 2);
+  ctx.fillStyle = 'rgba(90, 60, 30, 0.12)';
+  ctx.fillRect(x + border, y + border, w - border * 2, 2);
+  ctx.fillRect(x + border, y + border, 2, h - border * 2);
+
+  // Tiny bright corner studs on the moulding
+  ctx.fillStyle = '#fff3c4';
+  const s = Math.max(1.6, border * 0.28);
+  const off = border * 0.5;
+  for (const [sx, sy] of [[x + off, y + off], [x + w - off, y + off], [x + off, y + h - off], [x + w - off, y + h - off]]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s);
+    ctx.lineTo(sx + s, sy);
+    ctx.lineTo(sx, sy + s);
+    ctx.lineTo(sx - s, sy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw the fused finished painting shrinking (settle 0 -> 1) from full-board size into a framed,
+ * matted gallery picture. `imageAlpha` fades the fused bitmap in during the golden wave.
+ * @param {CanvasRenderer} r
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {CompiledLevel} level
+ * @param {SkinDef} skin
+ * @param {number} settle
+ * @param {number} imageAlpha
+ */
+export function drawFramedMasterpiece(r, ctx, level, skin, settle, imageAlpha) {
+  const pad = ensureFusedCache(r, level);
+  const L = getWinFrameLayout(r, level);
+  const t = Math.max(0, Math.min(1, settle));
+  const sc = 1 - (1 - L.scale) * t;
+  const cy = L.cy + 1.5 * t;
+
+  if (t > 0.01) {
+    const deco = (L.matPad + L.border) * t;
+    const fx = L.cx - (L.artW * sc) * 0.5 - deco;
+    const fy = cy - (L.artH * sc) * 0.5 - deco;
+    drawGoldPictureFrame(
+      ctx,
+      fx,
+      fy,
+      L.artW * sc + deco * 2,
+      L.artH * sc + deco * 2,
+      L.border * t,
+      WIN_MAT_COLORS[skin.id] || WIN_MAT_COLORS.warm_wood,
+      t
+    );
+  }
+
+  if (imageAlpha > 0.01 && r.fusedCache) {
+    const pxScale = r.vp.dpr * r.scale;
+    const fw = L.artW + pad * 2;
+    const fh = L.artH + pad * 2;
+    const drawFw = r.fusedCache.width > 0 && pxScale > 0 ? r.fusedCache.width / pxScale : fw;
+    const drawFh = r.fusedCache.height > 0 && pxScale > 0 ? r.fusedCache.height / pxScale : fh;
+    if (drawFw * sc > 0 && drawFh * sc > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, imageAlpha);
+      ctx.drawImage(
+        /** @type {CanvasImageSource} */ (/** @type {unknown} */ (r.fusedCache)),
+        L.cx - (fw * sc) * 0.5,
+        cy - (fh * sc) * 0.5,
+        drawFw * sc,
+        drawFh * sc
+      );
+      ctx.restore();
+    }
+  }
+}
+
+/**
  * Victory animation: diagonal golden wave melting gaps into seamless 2x2 masterpiece + gallery mat + gloss sweep.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
@@ -505,33 +727,17 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
     const waveStepMs = Math.min(30, Math.round(480 / maxDiag));
     const cellFusionMs = 320;
     const cellsDoneMs = maxDiag * waveStepMs + cellFusionMs;
-    const totalMs = cellsDoneMs + 480;
+    const totalMs = cellsDoneMs + 620;
 
     const bgT = Math.max(0, Math.min(1, el / 520));
     const bgEase = 1 - Math.pow(1 - bgT, 3);
     drawTableWinBackdrop(r, ctx, skin, bgEase);
 
-    const pad = ensureFusedCache(r, level);
-    const fw = W * step + pad * 2;
-    const fh = H * step + pad * 2;
-    const settleT = Math.max(0, Math.min(1, (el - (cellsDoneMs - 40)) / 320));
+    ensureFusedCache(r, level);
+    const settleT = Math.max(0, Math.min(1, (el - (cellsDoneMs + 60)) / 460));
     const settleEase = 1 - Math.pow(1 - settleT, 3);
-    const sc = 1 - 0.06 * settleEase;
-    const cx = gridX - gap * 0.5 + (W * step) * 0.5;
-    const cy = gridY - gap * 0.5 + (H * step) * 0.5 + 5 * settleEase;
     const outlineAlpha = Math.max(0, Math.min(1, (el - cellsDoneMs * 0.48) / 320));
-    if (outlineAlpha > 0.01 && r.fusedCache) {
-      ctx.save();
-      ctx.globalAlpha = outlineAlpha;
-      ctx.drawImage(
-        /** @type {CanvasImageSource} */ (/** @type {unknown} */ (r.fusedCache)),
-        cx - (fw * sc) * 0.5,
-        cy - (fh * sc) * 0.5,
-        fw * sc,
-        fh * sc
-      );
-      ctx.restore();
-    }
+    drawFramedMasterpiece(r, ctx, level, skin, settleEase, outlineAlpha);
 
     const cellFadeOut = Math.max(0, Math.min(1, 1 - (el - (cellsDoneMs - 80)) / 180));
     if (cellFadeOut > 0.01) {

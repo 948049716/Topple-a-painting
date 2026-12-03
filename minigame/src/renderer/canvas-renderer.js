@@ -30,9 +30,9 @@ import {
   drawGuideHand,
   drawStandingDominoes,
   drawSwipePreview,
+  drawFramedMasterpiece,
   drawTableWinBackdrop,
   drawWinRippleTiles,
-  ensureFusedCache,
   rebuildSettledCache,
   stampSettledTile
 } from './board-renderer.js';
@@ -1010,26 +1010,7 @@ export class CanvasRenderer {
         drawWinRippleTiles(this, ctx, snap, nowMs, skin);
       } else if (this.winFusionComplete && this.isHdMode(snap.level)) {
         drawTableWinBackdrop(this, ctx, skin, 1);
-        const pad = ensureFusedCache(this, snap.level);
-        if (this.fusedCache) {
-          const { W, H } = snap.level;
-          const { gridX, gridY, cellSize, gap } = this.board;
-          const step = cellSize + gap;
-          const fw = W * step + pad * 2;
-          const fh = H * step + pad * 2;
-          const drawFw = this.fusedCache.width > 0 && pxScale > 0 ? this.fusedCache.width / pxScale : fw;
-          const drawFh = this.fusedCache.height > 0 && pxScale > 0 ? this.fusedCache.height / pxScale : fh;
-          const cx = gridX - gap * 0.5 + (W * step) * 0.5;
-          const cy = gridY - gap * 0.5 + (H * step) * 0.5 + 5;
-          const sc = 0.94;
-          ctx.drawImage(
-            /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.fusedCache)),
-            cx - (fw * sc) * 0.5,
-            cy - (fh * sc) * 0.5,
-            drawFw * sc,
-            drawFh * sc
-          );
-        }
+        drawFramedMasterpiece(this, ctx, snap.level, skin, 1, 1);
       } else if (this.settledCache) {
         const { W, H } = snap.level;
         const { gridX, gridY, cellSize, gap } = this.board;

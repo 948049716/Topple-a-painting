@@ -593,19 +593,19 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 82, tier: '易', name: '小刺猬', theme: '动物', emoji: '🦔', limit: 2, seed: 2937857,
+    levelId: 82, tier: '易', name: '小刺猬', theme: '动物', emoji: '🦔', limit: 2, seed: 1509719642,
     art: [
-      '...TB..TB.......',
-      '..TBBTbBBb......',
-      '.TBBTbTBBTb.....',
-      'TBBTBBbBTBBb....',
-      'BBTbBTBTbBbCf...',
-      'bBBTBBbBTBbCWK..',
-      'bBBbTBTBBTbCfKf.',
-      '.bTBTBbTBbCffffK',
-      '..bBBBBBbbCfffCK',
-      '...bbbbbbbTTTT..',
-      '...bbb.....bb...'
+      '....T..T..T.....',
+      '...TB.TB.TB.T...',
+      '..BTBBTBBTBBT...',
+      '.BBBTBBTBBTBbb..',
+      'BBBBTBBTBBTbCCC.',
+      'bBTBBTBBTBbCCKCC',
+      'bBTBBTBBTBbCCCCK',
+      'bBBBBBBBBbCCCCC.',
+      'bbBBBBBBbbCCCP..',
+      '.bbbbbbbbbbCC...',
+      '..tt......tt....'
     ]
   },
   {
@@ -739,20 +739,20 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 90, tier: '爽', name: '松饼塔', theme: '美食', emoji: '🥞', limit: 1, seed: 744047,
+    levelId: 90, tier: '爽', name: '松饼塔', theme: '美食', emoji: '🥞', limit: 1, seed: 3339208057,
     art: [
-      '......RRc.......',
-      '.....YzzYY......',
-      '..CCCCOooCCCCC..',
-      '.CCffCCoooCCCCC.',
-      '..TTTTToooTTTT..',
-      '.CCffCCoCCoCCCC.',
-      '.CCCCCCoCCoCCCC.',
-      '..TTTTTBBooTTT..',
-      '.CCffCCoCCCCCCC.',
-      '.CCCCCCoCCCCCCC.',
-      '..TTTTTTTTTTTT..',
-      'nnWWWWWWWWWWWWnn',
+      '......zzzY......',
+      '......zzzY......',
+      '..oooooooooooo..',
+      '.ToooTTTTTooTTT.',
+      '..tottttttottt..',
+      '.TToTTTTTToTTTT.',
+      '..tottttttottt..',
+      '.TTTTTTTTToTTTT.',
+      '..tttttttttttt..',
+      '.TTTTTTTTTTTTTT.',
+      '..tttttttttttt..',
+      'nWWWWWWWWWWWWWWn',
       '.nnnnnnnnnnnnnn.'
     ]
   },
@@ -778,21 +778,21 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 92, tier: '易', name: '小绵羊', theme: '动物', emoji: '🐑', limit: 2, seed: 1367265,
+    levelId: 92, tier: '易', name: '小绵羊', theme: '动物', emoji: '🐑', limit: 2, seed: 1980362681,
     art: [
-      '.....CCCCCC.....',
-      '...CCffffffCC...',
-      '..CffCCCCCCffC..',
-      '.CCfCCCCCCCCfCC.',
-      'TTTfCCCCCCCCfCCf',
-      'TKTTfCCCCCCCCffC',
-      'TPTTfCCCCCCCCfC.',
-      'BBTTffCCCCCCffC.',
-      '...CCCffffffCC..',
-      '....CCCCCCCC....',
-      '....bb....bb....',
-      '....bb....bb....',
-      '....kk....kk....'
+      '.....WW..WW..WW.',
+      '...WWWWWWWWWWWWn',
+      '..kkWWnWWWWnWWWn',
+      '.kkkkkWnnWWWnnWn',
+      'kkWkkWWWWnWWWWnn',
+      'kkkkkWWWnnnWWnnn',
+      '.PkkkWWWWnWWnnnn',
+      '..kkWWnnWWnnnnn.',
+      '...WnnnWnnnnnnn.',
+      '....nn.nnn.nnn..',
+      '.....k.k...k.k..',
+      '.....k.k...k.k..',
+      '.....K.K...K.K..'
     ]
   },
   {
@@ -853,20 +853,20 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 96, tier: '易', name: '奶酪块', theme: '美食', emoji: '🧀', limit: 2, seed: 10792404,
+    levelId: 96, tier: '易', name: '奶酪块', theme: '美食', emoji: '🧀', limit: 2, seed: 1303948795,
     art: [
-      '..........zY....',
-      '.......zzWYYY...',
-      '......zWYYYYYY..',
-      '....zWYYY....Yy.',
-      '..zzYYYYY....YYo',
-      '.WYOYYYYYYYYYYYo',
-      'YYYoyYYYYYYYYYYo',
-      'YYYYYYYYYYYY...o',
-      'YYYYYYYYYOBY...o',
-      'YYYY..YYYoyYYYYo',
-      'YYYy...YYYYYYYYo',
-      'oooy...ooooooooo'
+      '...........zzz..',
+      '........zzzzzzzz',
+      '.....zzzzzzzzzzy',
+      '..zzzzzzzzzzzzyy',
+      'YYYYYYYYYYYYYyyy',
+      'YooYYYYYYYYYYyyy',
+      'YyyYYYYYooYYYyoy',
+      'YYYYYYYooooYYyyy',
+      'YYYYYYYYyyYYYyyy',
+      'YYYYooYYYYYYYyy.',
+      'YYYYyyYYYYYYYyyy',
+      'YYYYYYY..YYYYyy.'
     ]
   },
   {
