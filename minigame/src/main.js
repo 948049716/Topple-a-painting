@@ -3,6 +3,8 @@ import { createActionDispatcher } from './app/action-dispatcher.js';
 import { bindInputController } from './app/input-controller.js';
 import { SoundEngine } from './audio/sound-engine.js';
 import {
+  BGM_ASSET_PATH,
+  BGM_SUBPACKAGE_NAME,
   CASCADE_TAIL_MS,
   LEVEL_PACK_FILES,
   getSkinById,
@@ -47,7 +49,7 @@ export async function bootstrap(platform) {
   sound.bgmEnabled = save.data.settings.bgmEnabled;
   sound.haptics = save.data.settings.haptics;
   sound.soundStyle = getSkinById(save.getActiveSkinId()).soundStyle;
-  sound.startBgm('assets/bgm_sunny_atelier.mp3');
+  void sound.startBgm(BGM_ASSET_PATH, BGM_SUBPACKAGE_NAME);
 
   const renderer = new CanvasRenderer(platform, engine, atlas, cloudSync);
 

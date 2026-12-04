@@ -53,6 +53,8 @@ export class WxMiniGameAdapter {
     /** @type {((p: { nickname: string; avatarUrl: string }) => void) | null} */
     this.userInfoCb = null;
     this.cloudInited = false;
+    /** @type {Map<string, Promise<boolean>>} */
+    this.subpackagePromises = new Map();
     // CRITICAL (WeChat Mini-Game iOS/Android):
     // The VERY FIRST wx.createCanvas() call MUST happen synchronously at boot and be cached
     // as the sole on-screen canvas. Every subsequent wx.createCanvas() call returns an offscreen canvas.
@@ -918,5 +920,39 @@ export class WxMiniGameAdapter {
         promptWithKeyboard().then(resolve);
       }
     });
+  }
+
+  /**
+   * Lazily load a declared WeChat Mini-Game subpackage (e.g. `audio_bgm`).
+   * Deduplicates concurrent calls, caches successes, and resolves `false` on failure without throwing.
+   * @param {string} name
+   * @returns {Promise<boolean>}
+   */
+  loadSubpackage(name) {
+    const cached = this.subpackagePromises.get(name);
+    if (cached) return cached;
+    const loader = wx.loadSubpackage;
+    if (!loader) {
+      const fallback = Promise.resolve(true);
+      this.subpackagePromises.set(name, fallback);
+      return fallback;
+    }
+    const p = new Promise(resolve => {
+      try {
+        loader({
+          name,
+          success: () => resolve(true),
+          fail: () => {
+            this.subpackagePromises.delete(name);
+            resolve(false);
+          }
+        });
+      } catch {
+        this.subpackagePromises.delete(name);
+        resolve(false);
+      }
+    });
+    this.subpackagePromises.set(name, p);
+    return p;
   }
 }

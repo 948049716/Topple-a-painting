@@ -15,6 +15,10 @@ export const LEVEL_PACK_FILES = [
   'levels/levels_051_100.json'
 ];
 
+/** Independent WeChat Mini-Game subpackage holding the 186.7s BGM MP3 (~1.09 MB outside 4 MB main package). */
+export const BGM_SUBPACKAGE_NAME = 'audio_bgm';
+export const BGM_ASSET_PATH = 'subpackages/audio_bgm/bgm_sunny_atelier.mp3';
+
 /** Paintings per graduation collage milestone poster (docs/02 §7.2: every 20 levels). */
 export const COLLAGE_MILESTONE_STEP = 20;
 

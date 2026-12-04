@@ -25,7 +25,7 @@
 - **游戏名称**：《推出一幅画》（微信小游戏原生工程，当前共 **100 关**：`1～20` + `21～50` + `51～100`）
 - **AppID**：`wx923bf8440b65a1af`（见根目录 `project.config.json` 与 `minigame/project.config.json`，双份配置核心字段由 L4 门禁强校验一致，上传打包自动排除 `minigame/project.config.json`）
 - **技术栈**：纯原生 ES Module + Canvas 2D + WebAudio / `InnerAudioContext` + 外置 TypeScript JSDoc 校验（`jsconfig.json` + `types/*.d.ts`，含 `openDataContext`），**零运行时构建依赖**。
-- **当前版本与包体状态**：`v1.0.0`（未正式上线，全 100 关纯色亮面 `1×1` 像素画，画幅 `5×6 ~ 16×16`），主包体积约 `3836 KB`（上限 `4096 KB`），已通过四级自动化门禁（含全量单测、全 100 关紧界证明与跨关去重门禁、四处版本号强一致、双 `project.config.json` 一致、字库 `MISSING_CJK=0` 与 `design/asset_compression_manifest.json` SHA-256 门禁）。
+- **当前版本与包体状态**：`v1.0.0`（未正式上线，全 100 关纯色亮面 `1×1` 像素画 100% 统一 `≤ 7` 色，画幅 `5×6 ~ 16×16`），主包体积约 `2831 KB`（上限 `4096 KB`，裕量 `> 1260 KB`）+ 独立音频分包 `subpackages/audio_bgm/`（`1094 KB`），已通过四级自动化门禁（含 57 项全量单测、全 100 关紧界证明 / 风格棘轮 0 豁免 / 真源同步 / 跨关去重门禁、四处版本号强一致、双 `project.config.json` 一致、字库 `MISSING_CJK=0` 与 `design/asset_compression_manifest.json` SHA-256 门禁）。
 - **CI 与自动发版**：
   - `.github/workflows/ci.yml` —— 对所有 PR 及主干推送全量执行 `npm run verify:all`。
   - `.github/workflows/wx-upload.yml` —— 推送至 `main` 且改动前端/类型/工具或 workflow 时，运行 `npm run verify:all` 并经锁定版本的 `miniprogram-ci` 按 `package.json` 主次版本自动上传新开发版 `<major>.<minor>.<run_number>`。**严禁将任何 `*.key` 密钥提交入库。**
@@ -87,7 +87,7 @@
    - 全局字体采用开源圆体 **ChillRoundGothic Bold**（寒蝉圆黑体，SIL OFL 协议），打包产物为 `minigame/assets/game_font.ttf`（约 `205 KB`）。
    - **强制规范**：只要修改或新增了 `minigame/` 或 `cloudfunctions/gameApi/core.js` 内的任何中文文案，**必须执行 `npm run build:font`** 重新扫描文字并生成子集字库，确保输出 `MISSING_CJK=0`（并由 `verify:wx` 自动复核）！
 6. **背景音乐与日系治愈音效**
-   - **BGM**：`minigame/assets/bgm_sunny_atelier.mp3`（《微风画室》，G 大调 72 BPM，56 小节 6 乐章共 **186.7 秒 / 3 分 07 秒**无缝循环，**严禁加入钢琴**；由 `python3 tools/compose-bgm.py` 经 FluidSynth + `FluidR3_GM.sf2` 真实采样乐器轻柔混音合成：尼龙吉他、竖琴、木质马林巴、铝板琴、低音提琴、长笛、大提琴、陶笛与轻弦乐，母带响度约 `-20.7 LUFS`、运行时基础音量 `0.24`）。
+   - **BGM**：`minigame/subpackages/audio_bgm/bgm_sunny_atelier.mp3`（独立微信分包 `audio_bgm`，启动静默按需加载、离线优雅降级；《微风画室》，G 大调 72 BPM，56 小节 6 乐章共 **186.7 秒 / 3 分 07 秒**无缝循环，**严禁加入钢琴**；由 `python3 tools/compose-bgm.py` 经 FluidSynth + `FluidR3_GM.sf2` 真实采样乐器轻柔混音合成：尼龙吉他、竖琴、木质马林巴、铝板琴、低音提琴、长笛、大提琴、陶笛与轻弦乐，母带响度约 `-20.7 LUFS`、运行时基础音量 `0.24`）。
    - **游戏音效（日系治愈风格）**：`minigame/src/audio/sound-engine.js`，全套按 G 调五声音阶与 BGM 锁定：
      - `playClack`：毛毡木槌 + 双失谐卡林巴/钢片琴 + 长连（≥3 层）风铃回声（4 套皮肤分别对应暖阳卡林巴 / 樱花马林巴 / 星夜八音盒 / 庭院鹿威竹筒水滴）；
      - `playTap`：动森风「水滴木珠」轻点音；
@@ -108,7 +108,7 @@
 4. **Canvas 2D 性能与兼容**：严禁在 `minigame/` 中使用 `createRadialGradient` 与 `shadowBlur`（已纳入 L4 静态拦截）；`drawImage` 的宽高参数必须严格 `> 0`（防 iOS CoreGraphics 异常）。
 5. **合规与安全底线**：所有可选 `wx.*` API 必须先特性检测再调用；相册保存、头像授权与好友榜前必须走 `wx.requirePrivacyAuthorize` 隐私授权；**严禁任何诱导分享**（所有分享仅作纯战绩展示或求助，严禁绑定皮肤/道具/推力等奖励）；**严禁在客户端、云函数源码或仓库文档中硬编码任何兑换码或密钥**（兑换码仅托管于云数据库 `redeem_codes` 集合）。
 6. **主包体积、版本一致与素材强制无损压缩**：
-   - `minigame/` 实际上传总计必须 `<= 4096 KB`（当前约 `3836 KB`，以 `npm run verify:all` 输出为准），且 `package.json`、`package-lock.json`、`cloudfunctions/gameApi/package.json` 与 `GAME_VERSION` 四处版本号必须严格一致，根目录与 `minigame/` 两份 `project.config.json` 核心字段必须一致。
+   - `minigame/` 主包必须 `<= 4096 KB`（当前约 `2831 KB`，`audio_bgm` 独立分包 `1094 KB` 不占主包，以 `npm run verify:all` 输出为准；禁止将 `bgm_sunny_atelier.mp3` 放回 `minigame/assets/`），且 `package.json`、`package-lock.json`、`cloudfunctions/gameApi/package.json` 与 `GAME_VERSION` 四处版本号必须严格一致，根目录与 `minigame/` 两份 `project.config.json` 核心字段必须一致。
    - **图片素材强制压缩规范（严禁失真）**：所有进入 `minigame/` 的光栅图片素材（`.png` / `.jpg` / `.jpeg` / `.webp`）**必须经过 `npm run compress:assets`（`tools/compress-assets.mjs`）压缩并登记至 `design/asset_compression_manifest.json`** 后方可使用（manifest 存放于 `design/` 不打入小游戏包）；由 `tools/verify-minigame.mjs` 在 `npm run verify:all` 中按 SHA-256 强制校验，未压缩或修改后未重跑压缩的图片会被直接拦截。压缩策略自带防失真保护（PNG 默认无损 `optipng`；仅当 `pngquant` 满足 `RGBA PSNR >= 42 dB`、`maxErr <= 10` 且体积下降 `>= 20%` 时才采用视觉无损；JPEG 采用无损渐进优化或 `PSNR >= 38 dB` 保护，绝不出现色带与模糊）。
    - **动态帧最省 Token 制作规范与全 4 套皮肤定位**：
      - 制作角色或装饰多帧动画时，优先以单张网格精灵表（每张 3×4 共 12 帧：Frame A `design/ui-assets/ai-raw/ai_skin_mascots_sheet.jpg` + Frame B `design/ui-assets/ai-raw/ai_skin_mascots_sheet_b.jpg` + Frame C/D，一次性出图再脚本裁切，每只动物 16 帧、3 只共 48 帧手绘动画），配合 Canvas 2D 弹性物理二次动效与粒子实现 60 FPS 活体交互；主题皮肤顶部的动物与屋檐分离绘制，动物必须按 `1:1` 原始纵横比绘制严禁压扁变形。

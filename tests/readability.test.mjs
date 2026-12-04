@@ -205,10 +205,12 @@ test('Mystery title reveals only the theme category & gallery teaser draws a cri
 
 test('Style Ratchet Gate rejects new/modified bloated art, expires exemptions on edit & enforces ratchet shrinking', () => {
   const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'design/level_style_baseline.json'), 'utf8')).legacyExemptions;
-  // 1) All 100 production levels pass the ratchet cleanly
+  // 1) Production baseline is cleared to 0 legacy exemptions & all 100 levels pass strictly
+  assert.equal(Object.keys(baseline).length, 0, 'All 100 production levels must be strict-clean with 0 legacy exemptions');
   for (const def of LEVELS) {
     const res = checkLevelStyleRatchet(def, baseline);
     assert.equal(res.ok, true, `Lv.${def.levelId} failed style ratchet: ${res.errors.join('; ')}`);
+    assert.equal(res.exempted, false, `Lv.${def.levelId} must not rely on a legacy exemption`);
   }
 
   // 2) Brand-new level with >7 colors is hard-rejected
@@ -228,14 +230,14 @@ test('Style Ratchet Gate rejects new/modified bloated art, expires exemptions on
   assert.ok(muddyNew.errors.some(e => e.includes('muddy-seams=')));
 
   // 4) Modifying a grandfathered legacy level immediately revokes its exemption
-  const legacyId = Number(Object.keys(baseline)[0]);
-  const legacyLv = LEVELS.find(l => l.levelId === legacyId);
-  const editedArt = [...legacyLv.art];
-  editedArt[0] = editedArt[0].split('').reverse().join('') === editedArt[0]
-    ? editedArt[0].replace(/[^.]/, ch => (ch === 'R' ? 'O' : 'R'))
-    : editedArt[0].split('').reverse().join('');
-  assert.notEqual(hashLevelArt(editedArt), baseline[String(legacyId)].artHash);
-  const expired = checkLevelStyleRatchet({ ...legacyLv, art: editedArt }, baseline);
+  const legacyOrig = ['ROYG', 'SPCT', 'BKWR', 'ROYG'];
+  const syntheticBaseline = {
+    '103': { artHash: hashLevelArt(legacyOrig), colors: 11, muddySeamPct: 0 }
+  };
+  assert.equal(checkLevelStyleRatchet({ levelId: 103, name: '旧画', art: legacyOrig }, syntheticBaseline).exempted, true);
+  const editedArt = ['GOYR', 'SPCT', 'BKWR', 'ROYG'];
+  assert.notEqual(hashLevelArt(editedArt), syntheticBaseline['103'].artHash);
+  const expired = checkLevelStyleRatchet({ levelId: 103, name: '旧画', art: editedArt }, syntheticBaseline);
   assert.equal(expired.ok, false, 'Edited legacy art must not keep baseline exemption');
 
   // 5) Clean level still listed in baseline fails (ratchet only shrinks)

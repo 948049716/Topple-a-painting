@@ -200,6 +200,11 @@ declare namespace WechatMinigame {
       success?: (res: { data: UserGameData[] }) => void;
       fail?: (err: unknown) => void;
     }): void;
+    loadSubpackage?(opts: {
+      name: string;
+      success?: (res?: unknown) => void;
+      fail?: (err?: unknown) => void;
+    }): { onProgressUpdate?: (cb: (res: { progress: number }) => void) => void } | void;
   }
 }
 

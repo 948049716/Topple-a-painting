@@ -1,5 +1,10 @@
 // @ts-check
-import { SAME_LAYER_MAX_VOICES, VIBRATE_THROTTLE_MS } from '../core/constants.js';
+import {
+  BGM_ASSET_PATH,
+  BGM_SUBPACKAGE_NAME,
+  SAME_LAYER_MAX_VOICES,
+  VIBRATE_THROTTLE_MS
+} from '../core/constants.js';
 
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
@@ -73,7 +78,11 @@ export class SoundEngine {
     this.noiseBuf = null;
     /** @type {BgmPlayer | null} */
     this.bgm = null;
-    this.bgmSrc = 'assets/bgm_sunny_atelier.mp3';
+    this.bgmSrc = BGM_ASSET_PATH;
+    this.bgmSubpackage = BGM_SUBPACKAGE_NAME;
+    this.bgmSubpackageReady = false;
+    /** @type {Promise<boolean> | null} */
+    this.bgmLoadPromise = null;
     this.bgmBaseVolume = 0.24;
     this.bgmDucked = false;
     this.bgmRequested = false;
@@ -87,20 +96,54 @@ export class SoundEngine {
   }
 
   /**
-   * Initialize and start looping background music (safe for iOS autoplay & WeChat InnerAudioContext).
-   * @param {string} [src='assets/bgm_sunny_atelier.mp3']
+   * Attach hardware BGM player once subpackage is ready and sync play/pause/ducking state.
    */
-  startBgm(src = this.bgmSrc) {
-    this.bgmSrc = src;
-    this.bgmRequested = true;
+  _attachAndSyncBgm() {
     try {
       if (!this.bgm && this.platform.createBgmPlayer) {
-        this.bgm = this.platform.createBgmPlayer(src);
+        this.bgm = this.platform.createBgmPlayer(this.bgmSrc);
       }
       this.syncBgm();
     } catch {
       // ignore unsupported BGM devices
     }
+  }
+
+  /**
+   * Initialize and start looping background music (safe for iOS autoplay & WeChat subpackage loading).
+   * Non-blocking: resolves `true` once attached, or `false` if subpackage load fails offline (SFX unaffected).
+   * @param {string} [src=this.bgmSrc]
+   * @param {string} [subpackageName=this.bgmSubpackage]
+   * @returns {Promise<boolean>}
+   */
+  startBgm(src = this.bgmSrc, subpackageName = this.bgmSubpackage) {
+    this.bgmSrc = src;
+    this.bgmSubpackage = subpackageName;
+    this.bgmRequested = true;
+    if (this.bgm) {
+      this.syncBgm();
+      return Promise.resolve(true);
+    }
+    if (subpackageName && !this.bgmSubpackageReady && this.platform.loadSubpackage) {
+      if (this.bgmLoadPromise) return this.bgmLoadPromise;
+      const p = Promise.resolve()
+        .then(() => /** @type {(name: string) => Promise<boolean>} */ (this.platform.loadSubpackage)(subpackageName))
+        .then(ok => {
+          this.bgmLoadPromise = null;
+          if (!ok) return false;
+          this.bgmSubpackageReady = true;
+          this._attachAndSyncBgm();
+          return Boolean(this.bgm);
+        })
+        .catch(() => {
+          this.bgmLoadPromise = null;
+          return false;
+        });
+      this.bgmLoadPromise = p;
+      return p;
+    }
+    this._attachAndSyncBgm();
+    return Promise.resolve(Boolean(this.bgm));
   }
 
   /**

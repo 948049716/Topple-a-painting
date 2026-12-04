@@ -36,7 +36,7 @@ SF2_PATH = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
 TMP_MID = '/tmp/bgm_breeze_atelier.mid'
 TMP_RAW_WAV = '/tmp/bgm_breeze_raw.wav'
 TMP_LOOP_WAV = '/tmp/bgm_breeze_loop.wav'
-OUT_MP3 = os.path.join(ROOT, 'minigame', 'assets', 'bgm_sunny_atelier.mp3')
+OUT_MP3 = os.path.join(ROOT, 'minigame', 'subpackages', 'audio_bgm', 'bgm_sunny_atelier.mp3')
 
 PPQ = 480
 BPM = 72.0

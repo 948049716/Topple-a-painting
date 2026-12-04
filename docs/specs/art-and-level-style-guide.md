@@ -34,12 +34,12 @@
 
 ---
 
-## 3. 棘轮机制（Style Ratchet）——防止老标准污染新提交
+## 3. 棘轮机制（Style Ratchet）——已实现 `100 / 100` 零豁免
 
-- 存量历史旧关中暂未统一色数的 **46 关**登记在 [`design/level_style_baseline.json`](../../design/level_style_baseline.json)（不打入小游戏包，0 体积成本），记录其当前 `artHash`。
-- **棘轮只减不增**：
-  1. **任何新增关卡（`Lv.101+`）**必须直接满足 `<= 7` 色与 `<= 10%` 浑浊接缝，**禁止**往 baseline 新增条目；
-  2. **只要修改了某老关的 `art`**，其 `artHash` 自动失效，豁免即刻作废——必须按本规范收口至 `<= 7` 色并从 `design/level_style_baseline.json` 删除该条目，否则 `npm run verify:all` 直接报错。
+- [`design/level_style_baseline.json`](../../design/level_style_baseline.json)（不打入小游戏包，0 体积成本）的存量历史豁免已全部收口清零（**`0` 条豁免，`100 / 100` 关严格达标**，且受单测强守护）。
+- **棘轮永不回退**：
+  1. **任何新增关卡（`Lv.101+`）或修改已有画稿**必须直接满足 `<= 7` 色与 `<= 10%` 浑浊接缝，**严禁**往 `design/level_style_baseline.json` 回填或新增任何豁免条目；
+  2. 违反上述任一指标将由 `npm run verify:all` 直接报错拦截。
 
 ---
 

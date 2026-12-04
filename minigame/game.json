@@ -2,6 +2,12 @@
   "deviceOrientation": "portrait",
   "showStatusBar": false,
   "openDataContext": "openDataContext",
+  "subpackages": [
+    {
+      "name": "audio_bgm",
+      "root": "subpackages/audio_bgm/"
+    }
+  ],
   "networkTimeout": {
     "request": 5000
   }

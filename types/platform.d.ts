@@ -93,5 +93,7 @@ export interface IPlatformAdapter {
   requestUserProfile?(): Promise<{ nickname: string; avatarUrl: string } | null>;
   /** Open a native text input modal/prompt (for redeem code entry). Returns trimmed string or null on cancel. */
   promptTextInput?(opts: { title: string; placeholder?: string; confirmText?: string }): Promise<string | null>;
+  /** Lazily load a declared mini-game subpackage by name (e.g. `audio_bgm`). Resolves false on failure without throwing. */
+  loadSubpackage?(name: string): Promise<boolean>;
 }
 

@@ -447,6 +447,8 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
   const showCbs = [];
   /** @type {any[]} */
   const bgmOptionCalls = [];
+  /** @type {string[]} */
+  const subpackageCalls = [];
   /** @type {any} */
   let bgmCtx = null;
   let bgmPlays = 0;
@@ -543,6 +545,10 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     onShareTimeline() {},
     vibrateShort() {},
     setInnerAudioOption(opts) { bgmOptionCalls.push(opts); },
+    loadSubpackage(opts) {
+      subpackageCalls.push(opts.name);
+      if (opts.success) opts.success({ errMsg: 'loadSubpackage:ok' });
+    },
     createInnerAudioContext() {
       const ctx = {
         src: '',
@@ -596,6 +602,7 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     const adapter = new WxMiniGameAdapter();
     assert.equal(canvasCreateCalls, 1, 'First wx.createCanvas() must run synchronously in constructor');
     const app = await bootstrap(adapter);
+    if (app.sound.bgmLoadPromise) await app.sound.bgmLoadPromise;
     assert.equal(cloudInitCalls, 1, 'wx.cloud.init must run at boot when available');
     assert.equal(app.atlas.loaded, true, 'UIAtlas must load cleanly via wx.getFileSystemManager + wx.createImage');
     assert.equal(fs.existsSync(path.join(ROOT, 'minigame', 'src', 'renderer', 'level-art-atlas.js')), false, 'Retired Scheme B level-art-atlas.js must be removed');
@@ -603,11 +610,12 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
     assert.ok(canvasCreateCalls >= 2, 'Offscreen caches should use secondary wx.createCanvas() calls');
     assert.ok(mainCanvasDrawOps > 10, 'Initial splash screen must draw to main canvas');
 
-    // Verify WeChat InnerAudioContext BGM booted cleanly, loops, points to real MP3 asset, and handles lifecycle/ducking
-    assert.ok(bgmCtx, 'BGM InnerAudioContext must be created at boot');
+    // Verify WeChat audio_bgm subpackage loaded lazily, loops, points to real MP3 asset, and handles lifecycle/ducking
+    assert.deepEqual(subpackageCalls, ['audio_bgm'], 'wx.loadSubpackage must be called once for audio_bgm');
+    assert.ok(bgmCtx, 'BGM InnerAudioContext must be created after audio_bgm subpackage loads');
     assert.equal(bgmCtx.loop, true);
-    assert.equal(bgmCtx.src, 'assets/bgm_sunny_atelier.mp3');
-    assert.ok(fs.existsSync(path.join(ROOT, 'minigame', bgmCtx.src)), 'BGM MP3 asset must exist in minigame/assets/');
+    assert.equal(bgmCtx.src, 'subpackages/audio_bgm/bgm_sunny_atelier.mp3');
+    assert.ok(fs.existsSync(path.join(ROOT, 'minigame', bgmCtx.src)), 'BGM MP3 asset must exist in minigame/subpackages/audio_bgm/');
     assert.ok(bgmPlays >= 1 && !bgmCtx.paused, 'BGM should auto-start when unmuted');
     assert.ok(bgmOptionCalls.length >= 1, 'wx.setInnerAudioOption should configure iOS audio mixing');
 
@@ -2265,3 +2273,51 @@ test('P2-3 Daily Challenge: deterministic global daily pick, non-repeating conse
 
 
 
+
+test('SoundEngine audio_bgm subpackage: degrades gracefully offline and retries cleanly when back online', async () => {
+  const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
+  let online = false;
+  let loadAttempts = 0;
+  let playerCreations = 0;
+  let playCount = 0;
+  const mockPlatform = /** @type {any} */ ({
+    loadSubpackage(name) {
+      assert.equal(name, 'audio_bgm');
+      loadAttempts++;
+      return Promise.resolve(online);
+    },
+    createBgmPlayer(src) {
+      assert.equal(src, 'subpackages/audio_bgm/bgm_sunny_atelier.mp3');
+      playerCreations++;
+      return {
+        play() { playCount++; },
+        pause() {},
+        setVolume() {},
+        destroy() {}
+      };
+    },
+    createAudioContext() { return null; },
+    vibrateShort() {}
+  });
+
+  const sound = new SoundEngine(mockPlatform);
+  // 1) Offline boot: subpackage fails silently, does not create broken BGM player
+  const ok1 = await sound.startBgm();
+  assert.equal(ok1, false);
+  assert.equal(loadAttempts, 1);
+  assert.equal(playerCreations, 0);
+  assert.equal(sound.bgm, null);
+
+  // 2) Back online: next startBgm retries, succeeds, attaches player and caches ready state
+  online = true;
+  const ok2 = await sound.startBgm();
+  assert.equal(ok2, true);
+  assert.equal(loadAttempts, 2);
+  assert.equal(playerCreations, 1);
+  assert.equal(playCount, 1);
+
+  // 3) Subsequent call does not re-download subpackage
+  const ok3 = await sound.startBgm();
+  assert.equal(ok3, true);
+  assert.equal(loadAttempts, 2);
+});

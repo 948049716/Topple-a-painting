@@ -392,4 +392,13 @@ export class WebPreviewAdapter {
       return null;
     }
   }
+
+  /**
+   * Browser preview serves subpackage files directly over local HTTP.
+   * @param {string} _name
+   * @returns {Promise<boolean>}
+   */
+  loadSubpackage(_name) {
+    return Promise.resolve(true);
+  }
 }

@@ -7,7 +7,32 @@ import { collectRuntimeUsedChars } from './lib/font-chars.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MG_DIR = path.join(ROOT, 'minigame');
 const MAX_MAIN_BYTES = 4 * 1024 * 1024; // 4 MB WeChat main package hard limit
+const MAX_SUBPKG_BYTES = 4 * 1024 * 1024; // 4 MB WeChat single subpackage limit
+const MAX_TOTAL_BYTES = 30 * 1024 * 1024; // 30 MB WeChat total package limit
 const RASTER_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+
+// Parse declared WeChat Mini-Game subpackages from minigame/game.json
+const gameJsonPath = path.join(MG_DIR, 'game.json');
+const gameJson = JSON.parse(fs.readFileSync(gameJsonPath, 'utf8'));
+/** @type {{ name: string; root: string; prefix: string; bytes: number }[]} */
+const subpackages = Array.isArray(gameJson.subpackages)
+  ? gameJson.subpackages.map(sp => {
+      const name = String(sp?.name || '').trim();
+      const rawRoot = String(sp?.root || '').trim().replace(/^\/+/, '');
+      if (!name || !rawRoot) {
+        throw new Error(`Invalid subpackage entry in minigame/game.json: ${JSON.stringify(sp)}`);
+      }
+      const prefix = rawRoot.endsWith('/') ? rawRoot : `${rawRoot}/`;
+      const rootDir = path.join(MG_DIR, prefix);
+      if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
+        throw new Error(`Declared subpackage "${name}" directory missing: minigame/${prefix}`);
+      }
+      if (!fs.existsSync(path.join(rootDir, 'game.js'))) {
+        throw new Error(`Declared subpackage "${name}" must include entry minigame/${prefix}game.js`);
+      }
+      return { name, root: rawRoot, prefix, bytes: 0 };
+    })
+  : [];
 
 const FORBIDDEN = [
   { name: 'document.', re: /\bdocument\s*\./ },
@@ -74,7 +99,8 @@ function stripComments(raw) {
   return out;
 }
 
-let totalBytes = 0;
+let mainBytes = 0;
+let subpkgTotalBytes = 0;
 let jsFiles = 0;
 const sizeBuckets = {
   images: 0,
@@ -105,13 +131,19 @@ function walk(dir) {
     // WeChat DevTools & miniprogram-ci exclude project.config.json from the uploaded code package
     if (relFromMg !== 'project.config.json') {
       const sz = fs.statSync(full).size;
-      totalBytes += sz;
-      if (RASTER_EXTS.has(ext) || relFromMg === 'assets/ui_master_atlas.json') sizeBuckets.images += sz;
-      else if (ext === '.mp3' || ext === '.m4a' || ext === '.ogg') sizeBuckets.bgm += sz;
-      else if (ext === '.ttf' || ext === '.woff2') sizeBuckets.font += sz;
-      else if (relFromMg.startsWith('levels/')) sizeBuckets.levels += sz;
-      else if (ext === '.js' || relFromMg === 'game.json') sizeBuckets.code += sz;
-      else sizeBuckets.other += sz;
+      const ownerSubpkg = subpackages.find(sp => relFromMg.startsWith(sp.prefix));
+      if (ownerSubpkg) {
+        ownerSubpkg.bytes += sz;
+        subpkgTotalBytes += sz;
+      } else {
+        mainBytes += sz;
+        if (RASTER_EXTS.has(ext) || relFromMg === 'assets/ui_master_atlas.json') sizeBuckets.images += sz;
+        else if (ext === '.mp3' || ext === '.m4a' || ext === '.ogg') sizeBuckets.bgm += sz;
+        else if (ext === '.ttf' || ext === '.woff2') sizeBuckets.font += sz;
+        else if (relFromMg.startsWith('levels/')) sizeBuckets.levels += sz;
+        else if (ext === '.js' || relFromMg === 'game.json') sizeBuckets.code += sz;
+        else sizeBuckets.other += sz;
+      }
     }
 
     if (RASTER_EXTS.has(ext)) {
@@ -254,14 +286,39 @@ if (fs.existsSync(levelArtJsonPath)) {
   throw new Error('Retired minigame/assets/level_art_4x4.json must not be shipped (game uses pure 1x1 glossy pixel art <=16x16).');
 }
 
-if (totalBytes > MAX_MAIN_BYTES) {
-  throw new Error(`minigame/ size (${totalBytes} B) exceeds 4 MB WeChat limit`);
+// 6) Verify BGM lives in audio_bgm subpackage (never duplicated back into main assets/)
+const legacyMainBgm = path.join(MG_DIR, 'assets', 'bgm_sunny_atelier.mp3');
+if (fs.existsSync(legacyMainBgm)) {
+  throw new Error('minigame/assets/bgm_sunny_atelier.mp3 must stay inside subpackages/audio_bgm/, not duplicated in main package.');
+}
+const subpkgBgm = path.join(MG_DIR, 'subpackages', 'audio_bgm', 'bgm_sunny_atelier.mp3');
+if (!fs.existsSync(subpkgBgm)) {
+  throw new Error('Missing BGM asset in subpackage: minigame/subpackages/audio_bgm/bgm_sunny_atelier.mp3');
 }
 
-const headroomKb = ((MAX_MAIN_BYTES - totalBytes) / 1024).toFixed(1);
+if (mainBytes > MAX_MAIN_BYTES) {
+  throw new Error(`minigame/ main package (${mainBytes} B) exceeds 4 MB WeChat limit`);
+}
+for (const sp of subpackages) {
+  if (sp.bytes > MAX_SUBPKG_BYTES) {
+    throw new Error(`subpackage "${sp.name}" (${sp.bytes} B) exceeds 4 MB WeChat single-subpackage limit`);
+  }
+}
+const totalBytes = mainBytes + subpkgTotalBytes;
+if (totalBytes > MAX_TOTAL_BYTES) {
+  throw new Error(`minigame/ total package (${totalBytes} B) exceeds 30 MB WeChat total limit`);
+}
+
+const headroomKb = ((MAX_MAIN_BYTES - mainBytes) / 1024).toFixed(1);
+const subpkgSummary = subpackages.length > 0
+  ? subpackages.map(sp => `${sp.name}=${(sp.bytes / 1024).toFixed(1)} KB`).join(', ')
+  : 'none';
 console.log(
-  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, PixelArt=1x1(<=16x16), MISSING_CJK=0, total main package = ${(totalBytes / 1024).toFixed(1)} KB / 4096 KB (headroom ${headroomKb} KB)`
+  `L4 WX GATE PASSED: v${gameVersion}, ${jsFiles} JS files, ${rasterFiles.length} compressed raster assets, PixelArt=1x1(<=16x16), MISSING_CJK=0, main package = ${(mainBytes / 1024).toFixed(1)} KB / 4096 KB (headroom ${headroomKb} KB)`
 );
 console.log(
-  `  PACKAGE BREAKDOWN: images=${(sizeBuckets.images / 1024).toFixed(1)} KB, bgm=${(sizeBuckets.bgm / 1024).toFixed(1)} KB, font=${(sizeBuckets.font / 1024).toFixed(1)} KB, levels=${(sizeBuckets.levels / 1024).toFixed(1)} KB, code=${(sizeBuckets.code / 1024).toFixed(1)} KB`
+  `  MAIN BREAKDOWN: images=${(sizeBuckets.images / 1024).toFixed(1)} KB, bgm=${(sizeBuckets.bgm / 1024).toFixed(1)} KB, font=${(sizeBuckets.font / 1024).toFixed(1)} KB, levels=${(sizeBuckets.levels / 1024).toFixed(1)} KB, code=${(sizeBuckets.code / 1024).toFixed(1)} KB`
+);
+console.log(
+  `  SUBPACKAGES: ${subpkgSummary} (total=${(totalBytes / 1024).toFixed(1)} KB / 30720 KB)`
 );
