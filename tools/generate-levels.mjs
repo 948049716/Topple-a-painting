@@ -863,6 +863,16 @@ export function generateOneLevel(src, corpusFps, options = {}) {
 }
 
 function main() {
+  if (!process.argv.includes('--force-overwrite-all')) {
+    console.error(
+      'ERROR: tools/generate-levels.mjs overwrites entire level packs (wiping hand-tuned heavy/bridge tiles, ' +
+      '3-push solutions & redrawn seeds).\n' +
+      'To regenerate specific levels safely, use:\n' +
+      '  npm run regen:levels -- --ids=<id1,id2>\n' +
+      'Only pass --force-overwrite-all if you explicitly intend to rebuild all packs from scratch.'
+    );
+    process.exit(1);
+  }
   const baseLevels = JSON.parse(fs.readFileSync(BASE_PACK_FILE, 'utf8'));
   const corpusFps = baseLevels.map(computeLevelFingerprint);
 

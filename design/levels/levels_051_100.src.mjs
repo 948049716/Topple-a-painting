@@ -67,7 +67,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 54, tier: '难', name: '城堡', theme: '建筑', emoji: '🏰', limit: 2, seed: 860459,
+    levelId: 54, tier: '难', name: '城堡', theme: '建筑', emoji: '🏰', limit: 3, seed: 860459,
     art: [
       '.......BR.......',
       '.......BRR......',
@@ -88,7 +88,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 55, tier: '爽', name: '紫葡萄', theme: '植物', emoji: '🍇', limit: 1, seed: 38902425,
+    levelId: 55, tier: '爽', name: '紫葡萄', theme: '植物', emoji: '🍇', limit: 1, seed: 38902425, heavies: 2,
     art: [
       '......TBlGG....',
       '......lBbGGg...',
@@ -147,7 +147,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 58, tier: '中', name: '调色盘', theme: '日常', emoji: '🎨', limit: 2, seed: 2364974129,
+    levelId: 58, tier: '中', name: '调色盘', theme: '日常', emoji: '🎨', limit: 2, seed: 2364974129, heavies: 2,
     art: [
       '.............bb.',
       '............bb..',
@@ -165,7 +165,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 59, tier: '难', name: '飞机', theme: '交通', emoji: '✈️', limit: 2, seed: 35399606,
+    levelId: 59, tier: '难', name: '飞机', theme: '交通', emoji: '✈️', limit: 3, seed: 35399606,
     art: [
       '.......aW.......',
       '.......WW.......',
@@ -203,7 +203,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 61, tier: '易', name: '饭团', theme: '美食', emoji: '🍙', limit: 2, seed: 134863732,
+    levelId: 61, tier: '易', name: '饭团', theme: '美食', emoji: '🍙', limit: 2, seed: 134863732, heavies: 2,
     art: [
       '......WWWW......',
       '.....WWWWWW.....',
@@ -258,7 +258,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 64, tier: '难', name: '小汽车', theme: '交通', emoji: '🚗', limit: 2, seed: 1911347,
+    levelId: 64, tier: '难', name: '小汽车', theme: '交通', emoji: '🚗', limit: 3, seed: 1911347, heavies: 2,
     art: [
       '....RRRRRRR.....',
       '...RRhhhhhRR....',
@@ -330,7 +330,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 68, tier: '中', name: '大蛋糕', theme: '美食', emoji: '🎂', limit: 2, seed: 3148460770,
+    levelId: 68, tier: '中', name: '大蛋糕', theme: '美食', emoji: '🎂', limit: 2, seed: 3148460770, heavies: 2,
     art: [
       '....Y..Y..Y....',
       '....Y..Y..Y....',
@@ -411,7 +411,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 72, tier: '易', name: '小蜜蜂', theme: '动物', emoji: '🐝', limit: 2, seed: 3431743485,
+    levelId: 72, tier: '易', name: '小蜜蜂', theme: '动物', emoji: '🐝', limit: 2, seed: 3431743485, heavies: 1,
     art: [
       '......aaa.......',
       '.....aWWWa.aaa..',
@@ -467,7 +467,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 75, tier: '爽', name: '汉堡', theme: '美食', emoji: '🍔', limit: 1, seed: 625262,
+    levelId: 75, tier: '爽', name: '汉堡', theme: '美食', emoji: '🍔', limit: 1, seed: 625262, bridges: 1,
     art: [
       '....YYOOOOYo....',
       '..YOOOOOOOOOOo..',
@@ -522,7 +522,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 78, tier: '中', name: '红枫叶', theme: '植物', emoji: '🍁', limit: 2, seed: 29820216,
+    levelId: 78, tier: '中', name: '红枫叶', theme: '植物', emoji: '🍁', limit: 2, seed: 29820216, bridges: 1,
     art: [
       '.......hR.......',
       '......hRRc......',
@@ -542,7 +542,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 79, tier: '难', name: '潜水艇', theme: '交通', emoji: '🚤', limit: 2, seed: 2308013,
+    levelId: 79, tier: '难', name: '潜水艇', theme: '交通', emoji: '🚤', limit: 3, seed: 2308013, bridges: 1,
     art: [
       '.......YYYaa....',
       '.......YY.......',
@@ -558,7 +558,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 80, tier: '爽', name: '土星', theme: '天象', emoji: '🪐', limit: 1, seed: 2878557457,
+    levelId: 80, tier: '爽', name: '土星', theme: '天象', emoji: '🪐', limit: 1, seed: 2878557457, bridges: 1,
     art: [
       '......OOOO......',
       '....OOOOOOOO....',
@@ -629,7 +629,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 84, tier: '难', name: '鸟居', theme: '建筑', emoji: '⛩️', limit: 2, seed: 33897995,
+    levelId: 84, tier: '难', name: '鸟居', theme: '建筑', emoji: '⛩️', limit: 3, seed: 33897995,
     art: [
       'kKKKKKKKKKKKKKKk',
       'hRRRRRRRRRRRRRRc',
@@ -665,7 +665,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 86, tier: '易', name: '玉米', theme: '植物', emoji: '🌽', limit: 2, seed: 1397308103,
+    levelId: 86, tier: '易', name: '玉米', theme: '植物', emoji: '🌽', limit: 2, seed: 1397308103, bridges: 1,
     art: [
       '......yYy......',
       '.....YzYzY.....',
@@ -704,7 +704,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 88, tier: '中', name: '绘本', theme: '日常', emoji: '📖', limit: 2, seed: 2858768048,
+    levelId: 88, tier: '中', name: '绘本', theme: '日常', emoji: '📖', limit: 2, seed: 2858768048, bridges: 1,
     art: [
       '..WWWW....WWWW..',
       '.WWWWWW..WWWWWW.',
@@ -722,7 +722,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 89, tier: '难', name: '直升机', theme: '交通', emoji: '🚁', limit: 2, seed: 1523865,
+    levelId: 89, tier: '难', name: '直升机', theme: '交通', emoji: '🚁', limit: 3, seed: 1523865,
     art: [
       '.nnNNNNkKkNNNNNn',
       '..kKKKKkNkKKKKKk',
@@ -758,7 +758,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 91, tier: '易', name: '小雪人', theme: '天象', emoji: '⛄', limit: 2, seed: 1419465,
+    levelId: 91, tier: '易', name: '小雪人', theme: '天象', emoji: '⛄', limit: 2, seed: 1419465, heavies: 2, bridges: 1,
     art: [
       '.....WWW.....',
       '....RRRRR....',
@@ -779,7 +779,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 92, tier: '易', name: '小绵羊', theme: '动物', emoji: '🐑', limit: 2, seed: 1199191747,
+    levelId: 92, tier: '易', name: '小绵羊', theme: '动物', emoji: '🐑', limit: 2, seed: 1199191747, heavies: 2, bridges: 1,
     art: [
       '......WW.WW.WW..',
       '....WWCWWCWWCWW.',
@@ -814,7 +814,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 94, tier: '难', name: '玫瑰花', theme: '植物', emoji: '🌹', limit: 2, seed: 31147737,
+    levelId: 94, tier: '难', name: '玫瑰花', theme: '植物', emoji: '🌹', limit: 3, seed: 31147737,
     art: [
       '...hRR.RRh..',
       '...WRrRRRRc.',
@@ -835,7 +835,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 95, tier: '爽', name: '小电车', theme: '交通', emoji: '🚊', limit: 1, seed: 4094103168,
+    levelId: 95, tier: '爽', name: '小电车', theme: '交通', emoji: '🚊', limit: 1, seed: 4094103168, heavies: 2, bridges: 1,
     art: [
       '......kkkk......',
       '.......kk.......',
@@ -892,7 +892,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 98, tier: '中', name: '地球仪', theme: '日常', emoji: '🌍', limit: 2, seed: 1316213,
+    levelId: 98, tier: '中', name: '地球仪', theme: '日常', emoji: '🌍', limit: 2, seed: 1316213, heavies: 2, bridges: 1,
     art: [
       '......YY......',
       '....SSGGSSY...',

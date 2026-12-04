@@ -3,7 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ART_PALETTE, DIRS, DV, LEVEL_PACK_FILES, MAX_GRID_DIM } from '../minigame/src/core/constants.js';
 import { compileLevel, countStanding, isSolvableWithin, simulatePush } from '../minigame/src/core/simulator.js';
+import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
+import { LEVEL_SOURCES as SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
 import { auditLevelPackDedup } from './lib/level-dedup.mjs';
+import { STYLE_LIMITS, checkLevelStyleRatchet, checkSourcePackSync } from './lib/level-style.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -109,6 +112,16 @@ for (let idx = 0; idx < levels.length; idx++) {
   if (pSpec < 0.08 || pSpec > 0.30 || turns < 1 || splits < 1) {
     throw new Error(`Lv.${def.levelId} special ratio violation: ${(pSpec * 100).toFixed(1)}% (T${turns}/S${splits}/H${heavies}/B${bridges})`);
   }
+  if (def.levelId <= STYLE_LIMITS.coreOnlyMaxLevelId && (heavies > 0 || bridges > 0)) {
+    throw new Error(`Lv.${def.levelId} violates core-only boundary (Lv.1-${STYLE_LIMITS.coreOnlyMaxLevelId} must not use heavy/bridge tiles)`);
+  }
+  const splitRatio = splits / lv.total;
+  if (splitRatio > STYLE_LIMITS.maxSplitRatio) {
+    throw new Error(
+      `Lv.${def.levelId} split-tile ratio ${(splitRatio * 100).toFixed(1)}% > ${STYLE_LIMITS.maxSplitRatio * 100}% ` +
+      '(avoid spamming split tiles; see docs/specs/art-and-level-style-guide.md)'
+    );
+  }
 
   // Replay sol & assert 100% clear + min coverage
   if (def.sol.length !== def.limit) {
@@ -162,79 +175,53 @@ for (let idx = 0; idx < levels.length; idx++) {
   console.log(`  OK Lv.${String(def.levelId).padStart(2, '0')} [${def.tier}] ${def.name} (${lv.W}x${lv.H}, n=${lv.total}, L=${def.limit}${mechTag}, ${sizes.join('+')}, L-1 proven unsolvable)`);
 }
 
-// Recognizability lint (NON-BLOCKING warnings only — never fails the build).
-// At <=16x16 a painting reads through silhouette + clear value steps between parts, so flag:
-//   1) palette bloat (> LINT_MAX_COLORS distinct colors),
-//   2) low-contrast seams: share of adjacent different-color pairs whose Rec.601 luma differs < 0.06
-//      (parts that melt together), above LINT_MAX_LOW_SEAM_RATIO,
-//   3) single-cell speckle: share of cells with no same-color 4-neighbor (noisy dithering), above
-//      LINT_MAX_SPECKLE_RATIO.
-// Thresholds calibrated so the hand-redrawn readability batch (Lv.14/33/36/48/82/90/92/96) passes clean.
-const LINT_MAX_COLORS = 7;
-const LINT_LOW_SEAM_LUMA = 0.06;
-const LINT_MAX_LOW_SEAM_RATIO = 0.10;
-const LINT_MAX_SPECKLE_RATIO = 0.12;
-/** @type {Record<string, number>} */
-const lumaOf = {};
-for (const [code, hex] of Object.entries(ART_PALETTE)) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  lumaOf[code] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+// Source <-> Pack consistency hard gate (prevents design/levels/*.src.mjs from drifting out of sync with JSON packs)
+const sourceMap = new Map([...SOURCES_021_050, ...SOURCES_051_100].map(s => [s.levelId, s]));
+const sync = checkSourcePackSync(levels, sourceMap);
+if (!sync.ok) {
+  throw new Error(`Source <-> Pack sync gate failed:\n  - ${sync.errors.join('\n  - ')}`);
 }
-const lintCounts = { colors: 0, lowSeam: 0, speckle: 0, flagged: 0 };
+console.log(`SOURCE-PACK SYNC GATE PASSED: ${sourceMap.size} Lv.21-${levels.length} source entries match production packs 100%`);
+
+// Art Style Ratchet Hard Gate (docs/specs/art-and-level-style-guide.md + design/level_style_baseline.json).
+// New or modified levels MUST pass strictly (<=7 colors, muddy seams <=10%); grandfathered legacy entries
+// are only valid while their artHash is unchanged and must be removed once redrawn (ratchet only shrinks).
+const baselinePath = path.join(ROOT, 'design/level_style_baseline.json');
+const baselineJson = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+const baseline = baselineJson.legacyExemptions || {};
+const validIdSet = new Set(levels.map(d => String(d.levelId)));
+/** @type {string[]} */
+const ratchetErrors = [];
+for (const key of Object.keys(baseline)) {
+  if (!validIdSet.has(key)) {
+    ratchetErrors.push(`design/level_style_baseline.json contains unknown levelId "${key}"`);
+  }
+}
+let strictClean = 0;
+let legacyFrozen = 0;
+let speckleWarnCount = 0;
 for (const def of levels) {
-  const art = def.art;
-  const H = art.length;
-  const W = art[0].length;
-  const palette = new Set();
-  let cells = 0;
-  let pairs = 0;
-  let lowPairs = 0;
-  let speckles = 0;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const ch = art[y][x];
-      if (ch === '.') continue;
-      cells++;
-      palette.add(ch);
-      let hasSame = false;
-      for (const d of DIRS) {
-        const ny = y + DV[d][0];
-        const nx = x + DV[d][1];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W && art[ny][nx] === ch) hasSame = true;
-      }
-      if (!hasSame) speckles++;
-      for (const [ny, nx] of [[y, x + 1], [y + 1, x]]) {
-        if (ny >= H || nx >= W) continue;
-        const other = art[ny][nx];
-        if (other === '.' || other === ch) continue;
-        pairs++;
-        if (Math.abs((lumaOf[ch] ?? 0) - (lumaOf[other] ?? 0)) < LINT_LOW_SEAM_LUMA) lowPairs++;
-      }
-    }
+  const res = checkLevelStyleRatchet(def, baseline);
+  if (!res.ok) {
+    ratchetErrors.push(...res.errors);
+  } else if (res.exempted) {
+    legacyFrozen++;
+  } else {
+    strictClean++;
   }
-  const lowRatio = pairs > 0 ? lowPairs / pairs : 0;
-  const speckRatio = cells > 0 ? speckles / cells : 0;
-  const issues = [];
-  if (palette.size > LINT_MAX_COLORS) { issues.push(`colors=${palette.size}>${LINT_MAX_COLORS}`); lintCounts.colors++; }
-  if (lowRatio > LINT_MAX_LOW_SEAM_RATIO) {
-    issues.push(`low-contrast seams=${(lowRatio * 100).toFixed(1)}%>${LINT_MAX_LOW_SEAM_RATIO * 100}%`);
-    lintCounts.lowSeam++;
+  if (res.warnings.length > 0) {
+    if (res.warnings.some(w => w.startsWith('speckle='))) speckleWarnCount++;
+    console.log(`  WARN [style] Lv.${String(def.levelId).padStart(2, '0')} ${def.name}: ${res.warnings.join(', ')}`);
   }
-  if (speckRatio > LINT_MAX_SPECKLE_RATIO) {
-    issues.push(`speckle=${(speckRatio * 100).toFixed(1)}%>${LINT_MAX_SPECKLE_RATIO * 100}%`);
-    lintCounts.speckle++;
-  }
-  if (issues.length > 0) {
-    lintCounts.flagged++;
-    console.log(`  WARN [readability] Lv.${String(def.levelId).padStart(2, '0')} ${def.name}: ${issues.join(', ')}`);
-  }
+}
+if (ratchetErrors.length > 0) {
+  throw new Error(`Art Style Ratchet gate failed:\n  - ${ratchetErrors.join('\n  - ')}`);
 }
 console.log(
-  `RECOGNIZABILITY LINT (non-blocking): ${lintCounts.flagged}/${levels.length} levels flagged ` +
-  `(colors>${LINT_MAX_COLORS}: ${lintCounts.colors}, low-contrast seams>${LINT_MAX_LOW_SEAM_RATIO * 100}%: ${lintCounts.lowSeam}, ` +
-  `speckle>${LINT_MAX_SPECKLE_RATIO * 100}%: ${lintCounts.speckle})`
+  `STYLE RATCHET GATE PASSED: ${strictClean}/${levels.length} strict-clean ` +
+  `(<= ${STYLE_LIMITS.maxColors} colors, <= ${STYLE_LIMITS.maxMuddySeamRatio * 100}% muddy seams), ` +
+  `${legacyFrozen} legacy-frozen in design/level_style_baseline.json, ` +
+  `advisory speckle warnings=${speckleWarnCount}`
 );
 
 // Cross-level deduplication & rotation gate (D4 canonical art/layout/solution + fuzzy IoU + rotation)

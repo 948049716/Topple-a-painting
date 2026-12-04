@@ -23,6 +23,9 @@ import { CanvasRenderer } from '../minigame/src/renderer/canvas-renderer.js';
 import { getMysteryTitle } from '../minigame/src/renderer/screens/play-hud.js';
 import { UIAtlas } from '../minigame/src/renderer/ui-atlas.js';
 import { drawMiniSilhouette } from '../minigame/src/renderer/ui-widgets.js';
+import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
+import { LEVEL_SOURCES as SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
+import { checkLevelStyleRatchet, checkSourcePackSync, hashLevelArt } from '../tools/lib/level-style.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEVELS = LEVEL_PACK_FILES.flatMap(rel =>
@@ -198,4 +201,68 @@ test('Mystery title reveals only the theme category & gallery teaser draws a cri
   assert.equal(ctx.rec.fillRects.length, presentCount * 2, 'contour + fill per present cell (incl. bridge tiles)');
   const fills = new Set(ctx.rec.fillRects.map(f => f.fillStyle));
   assert.deepEqual([...fills].sort(), ['#6b3b18', '#d9b98a'], 'silhouette must not leak any artwork colors');
+});
+
+test('Style Ratchet Gate rejects new/modified bloated art, expires exemptions on edit & enforces ratchet shrinking', () => {
+  const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'design/level_style_baseline.json'), 'utf8')).legacyExemptions;
+  // 1) All 100 production levels pass the ratchet cleanly
+  for (const def of LEVELS) {
+    const res = checkLevelStyleRatchet(def, baseline);
+    assert.equal(res.ok, true, `Lv.${def.levelId} failed style ratchet: ${res.errors.join('; ')}`);
+  }
+
+  // 2) Brand-new level with >7 colors is hard-rejected
+  const bloatedNew = checkLevelStyleRatchet(
+    { levelId: 101, name: '彩虹杂色', art: ['ROYG', 'SPCT', 'BKWR', 'ROYG'] },
+    baseline
+  );
+  assert.equal(bloatedNew.ok, false);
+  assert.ok(bloatedNew.errors.some(e => e.includes('colors=11>7')));
+
+  // 3) Brand-new level with >10% muddy low-contrast seams (W #ffffff vs f #fff4de) is hard-rejected
+  const muddyNew = checkLevelStyleRatchet(
+    { levelId: 102, name: '浑浊奶白', art: ['WfWf', 'fWfW', 'WfWf', 'fWfW'] },
+    baseline
+  );
+  assert.equal(muddyNew.ok, false);
+  assert.ok(muddyNew.errors.some(e => e.includes('muddy-seams=')));
+
+  // 4) Modifying a grandfathered legacy level immediately revokes its exemption
+  const legacyId = Number(Object.keys(baseline)[0]);
+  const legacyLv = LEVELS.find(l => l.levelId === legacyId);
+  const editedArt = [...legacyLv.art];
+  editedArt[0] = editedArt[0].split('').reverse().join('') === editedArt[0]
+    ? editedArt[0].replace(/[^.]/, ch => (ch === 'R' ? 'O' : 'R'))
+    : editedArt[0].split('').reverse().join('');
+  assert.notEqual(hashLevelArt(editedArt), baseline[String(legacyId)].artHash);
+  const expired = checkLevelStyleRatchet({ ...legacyLv, art: editedArt }, baseline);
+  assert.equal(expired.ok, false, 'Edited legacy art must not keep baseline exemption');
+
+  // 5) Clean level still listed in baseline fails (ratchet only shrinks)
+  const lv2 = LEVELS.find(l => l.levelId === 2);
+  const stale = checkLevelStyleRatchet(lv2, {
+    '2': { artHash: hashLevelArt(lv2.art), colors: 2, muddySeamPct: 0 }
+  });
+  assert.equal(stale.ok, false);
+  assert.ok(stale.errors.some(e => e.includes('remove stale entry')));
+});
+
+test('Source <-> Pack Sync Gate passes production corpus and catches limit/art/mechanic drift', () => {
+  const sourceMap = new Map([...SOURCES_021_050, ...SOURCES_051_100].map(s => [s.levelId, s]));
+  const prod = checkSourcePackSync(LEVELS, sourceMap);
+  assert.equal(prod.ok, true, `Production source/pack drift: ${prod.errors.join('; ')}`);
+
+  // Catch limit drift
+  const badLimitMap = new Map(sourceMap);
+  badLimitMap.set(34, { ...sourceMap.get(34), limit: 2 });
+  const rLimit = checkSourcePackSync(LEVELS, badLimitMap);
+  assert.equal(rLimit.ok, false);
+  assert.ok(rLimit.errors.some(e => e.includes('Lv.34') && e.includes('src.limit')));
+
+  // Catch heavy/bridge mechanic drift
+  const badMechMap = new Map(sourceMap);
+  badMechMap.set(92, { ...sourceMap.get(92), heavies: 0 });
+  const rMech = checkSourcePackSync(LEVELS, badMechMap);
+  assert.equal(rMech.ok, false);
+  assert.ok(rMech.errors.some(e => e.includes('Lv.92') && e.includes('src.heavies')));
 });

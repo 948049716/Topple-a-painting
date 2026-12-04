@@ -38,6 +38,7 @@ import {
 import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
 import { LEVEL_SOURCES as SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
 import { auditLevelPackDedup, checkCandidateAgainstCorpus, computeLevelFingerprint } from './lib/level-dedup.mjs';
+import { STYLE_LIMITS, analyzeLevelArtStyle } from './lib/level-style.mjs';
 import { generateOneLevel } from './generate-levels.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -262,6 +263,16 @@ for (const id of IDS) {
   if (art.some(r => r.length !== art[0].length)) throw new Error(`Lv.${id} art rows have different widths`);
   if (art.length > 16 || art[0].length > 16) throw new Error(`Lv.${id} art exceeds 16x16`);
   if (hasSingleCellIsland(art)) throw new Error(`Lv.${id} art contains a 1-cell island`);
+  const styleMetrics = analyzeLevelArtStyle(art);
+  if (styleMetrics.colors > STYLE_LIMITS.maxColors) {
+    throw new Error(`Lv.${id} art has ${styleMetrics.colors} colors (max ${STYLE_LIMITS.maxColors}; see docs/specs/art-and-level-style-guide.md)`);
+  }
+  if (styleMetrics.muddySeamRatio > STYLE_LIMITS.maxMuddySeamRatio) {
+    throw new Error(
+      `Lv.${id} art has ${(styleMetrics.muddySeamRatio * 100).toFixed(1)}% muddy seams ` +
+      `(max ${STYLE_LIMITS.maxMuddySeamRatio * 100}%; see docs/specs/art-and-level-style-guide.md)`
+    );
+  }
   const tiles = art.join('').replace(/\./g, '').length;
   if (tiles > MAX_SINGLE_PUSH_CHAIN) throw new Error(`Lv.${id} has ${tiles} tiles > MAX_SINGLE_PUSH_CHAIN ${MAX_SINGLE_PUSH_CHAIN}`);
 

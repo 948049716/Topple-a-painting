@@ -76,7 +76,7 @@
    - **关卡像素画最终规范（纯色亮面 `1×1` · 阶梯画幅 `5×6 ~ 16×16` + 原版直推）**：
      - 彻底废弃会带来过渡脏色糊感与割裂感的 `4×4` AI 缩图贴图方案（L4 门禁明确禁止打包 `level_art_4x4.png` / `level_art_4x4.json`），全 100 关回归「**1 块骨牌 = 1 颗纯色亮面像素砖**」初心设计（阶梯画幅：开篇教学 `5×6 ~ 10×11`，常规与精品大画 **`14×14 ~ 16×16`**，`MIN_CELL_PX = 18`，`360px` 逻辑屏自适应间隙 `1.5~3px` 零溢出）；**像素画稿本身禁止绘制整圈 `K` 黑外描边**（统一由渲染层 `ensureFusedCache` / `drawMiniArt` 自动勾绘精致细可可轮廓 `#3b2216`，L3 门禁强校验外沿 `K ≤ 40%` 杜绝双层粗黑边）。
      - 局内翻牌通过原生 Retina 矢量 `drawPixelTile` 直接绘制亮面圆角砖块（高光顶边 + 立体底边 + 暖可可描边，支持全 34 色 `ART_PALETTE`，**零 `drawImage` 拉伸模糊**）；过关时通过自适应节奏的对角金色波浪平滑融合成无缝完画（`ensureFusedCache` 同样零 `drawImage` 拉伸）。
-     - **辨识度增强（P3，已定稿）**：完画自动勾绘相邻异色对比度内描边（`art-contour.js`）；融合结束后完画缩入香槟金画框并铺皮肤专属纸面衬底（`drawFramedMasterpiece` / `WIN_MAT_COLORS`，全 4 套皮肤）；局内已倒同色骨牌缝隙连片（`drawSettledBridges`，不改变亮面砖块本体）；未通关标题显示「主题·??」、画廊待完成卡片显示剪影。新增/重绘画稿请跑 `npm run verify:levels` 关注 `WARN [readability]`（色数建议 `≤ 7`），单关重生成用 `node tools/regen-levels.mjs --ids=<id>`。
+     - **辨识度增强（P3，已定稿）与跨 AI 风格统一硬门禁**：完画自动勾绘相邻异色对比度内描边（`art-contour.js`）；融合结束后完画缩入香槟金画框并铺皮肤专属纸面衬底（`drawFramedMasterpiece` / `WIN_MAT_COLORS`，全 4 套皮肤）；局内已倒同色骨牌缝隙连片（`drawSettledBridges`，不改变亮面砖块本体）；未通关标题显示「主题·??」、画廊待完成卡片显示剪影。**所有新增或重绘关卡必须严格遵循 [`docs/specs/art-and-level-style-guide.md`](docs/specs/art-and-level-style-guide.md)**（`level-art-scheme-b-pipeline.md` 已废弃严禁参考），并受 L3 **风格棘轮硬门禁**（`design/level_style_baseline.json`，新增/改绘必须 `≤ 7` 色、浑浊接缝 `≤ 10%`、分岔占比 `≤ 25%`、`Lv.1–50` 禁重骨牌/桥牌）与 **真源同步硬门禁**（`design/levels/*.src.mjs` ↔ `minigame/levels/*.json` 100% 一致）强拦截。
      - **操作保持原版「单指按住直接滑推」零二次确认**（零放大镜、零剧透高亮）：拖拽时高亮按中骨牌外圈 + 2 格初始方向光束 + 避让拇指的悬浮方向箭标，滑回阈值内松手安全取消不耗推力；**4 套皮肤在所有画幅（含 `14×14 ~ 16×16`）下均严格保留各自专属骨牌配色与 AI 徽章贴图**（暖木微圆点+雕花分岔 / 星海新月星+罗盘星 / 粉樱猫爪+猫铃铛 / 翠竹熊猫脸+竹节十字，及 3D 蓝色转向箭头），并在小格尺寸下适当放大徽章占比（`0.84` / `0.90`）确保手机端清晰辨识。
    - **选关画廊（无章节、无左右翻页）**：采用 4 列裁剪视口**纵向自由滚动**，进入游戏默认自动滚动定位至当前未通关进度；底部固定提供「**回到进度**」按钮（滚离进度时高亮橙色），按下立即回到当前未通关进度。
    - **全家福海报**：按 `COLLAGE_MILESTONE_STEP = 20` 自动分套（`1~20画` ～ `81~100画`），每通关对应区间即可独立查看、保存相册与分享。
@@ -136,8 +136,12 @@ npm run compress:assets
 # 仅在负责人明确发版时使用：统一同步 4 处版本号（package.json / package-lock.json / cloudfunctions / GAME_VERSION）
 npm run set:version -- 1.0.0
 
-# 根据像素源稿确定性重新生成第 21～100 关并同步校验紧界与跨关去重
-npm run gen:levels
+# 定向重生成指定关卡（改画/调关唯一推荐命令，保留重骨牌/桥牌/3推与其余关卡；严禁直接运行全量覆盖的 gen:levels）
+npm run regen:levels -- --ids=14,33 --dry   # 仅校验不落盘
+npm run regen:levels -- --ids=14,33         # 写入关卡 JSON 并打印需回填 src.mjs 的 SEEDS
+
+# 重建全部三张关卡画册总览图（docs/assets/levels_*_art_sheet.png）
+npm run render:sheets
 
 # 新增或修改任何中文文案后，自动扫描并重建圆体最小子集字库（确认 MISSING_CJK=0）
 npm run build:font
@@ -167,8 +171,10 @@ node tools/render-wechat-icon.mjs
 | 路径 | 职责 |
 | :--- | :--- |
 | `docs/releases/v1.0.0.md` | 当前 `v1.0.0` 首发版本需求与发版清单（多 AI 共享唯一进度看板） |
-| `docs/OPTIMIZATION_TODO.md` | 全量 P0 / P1 / P2 美术、UI、玩法与工程优化 TodoList（逐项勾选追踪） |
-| `CLAUDE.md` | Claude Code 等 AI 工具自动入口，重定向至 `AGENTS.md`、版本同步、全皮肤兼容与图片压缩红线 |
+| `docs/specs/art-and-level-style-guide.md` | **唯一有效**的像素画与关卡设计风格圣经（含 6 条画风铁律、手感标准、棘轮机制与改关 SOP） |
+| `docs/OPTIMIZATION_TODO.md` | 全量 P0 / P1 / P2 / P3 美术、UI、玩法与工程优化 TodoList（逐项勾选追踪） |
+| `CLAUDE.md` / `.github/copilot-instructions.md` / `.cursor/rules/project-standards.mdc` | 多 AI 工具自动入口，统一指向 `AGENTS.md` 与《美术与关卡风格圣经》 |
+| `design/level_style_baseline.json` & `tools/lib/level-style.mjs` | 风格棘轮基线清单（不打入包，只减不增）与 `src.mjs` ↔ JSON 真源同步校验库 |
 | `project.config.json` & `minigame/project.config.json` | 根目录与 `minigame/` 双份微信开发者工具配置（部署云函数请开根目录；上传自动排除后者且 L4 校验一致） |
 | `cloudfunctions/gameApi/index.js` & `core.js` | 微信云开发后端云函数（跨设备存档合并、防作弊限幅、强制联网北京时间权威签到、OPENID 脱敏与精确全服榜、`redeem_codes` 纯服务端核验） |
 | `cloudfunctions/README.md` | 微信云开发开通、数据库集合（`users` / `redeem_codes`）建表、索引与部署指南 |

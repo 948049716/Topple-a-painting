@@ -370,7 +370,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 39, tier: '难', name: '吉他', theme: '日常', emoji: '🎸', limit: 2, seed: 2823125,
+    levelId: 39, tier: '难', name: '吉他', theme: '日常', emoji: '🎸', limit: 3, seed: 2823125,
     art: [
       '...nkBkn...',
       '....bBb....',
@@ -474,7 +474,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 44, tier: '难', name: '耳机', theme: '日常', emoji: '🎧', limit: 2, seed: 35854921,
+    levelId: 44, tier: '难', name: '耳机', theme: '日常', emoji: '🎧', limit: 3, seed: 35854921,
     art: [
       '.....nNNNNn.....',
       '....kKKKKKKk....',
@@ -571,7 +571,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 49, tier: '难', name: '椰树岛', theme: '天象', emoji: '🏝️', limit: 2, seed: 30613109,
+    levelId: 49, tier: '难', name: '椰树岛', theme: '天象', emoji: '🏝️', limit: 3, seed: 30613109,
     art: [
       '...lG......Gl...',
       '..lGGGg..gGGGl..',

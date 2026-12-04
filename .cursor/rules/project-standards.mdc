@@ -1,0 +1,18 @@
+---
+description: Mandatory project standards, multi-skin redlines, and pixel-art/level consistency gates for 《推出一幅画》
+globs:
+alwaysApply: true
+---
+
+# 《推出一幅画》AI 协作强规范入口
+
+修改任何代码、像素画或关卡前，必须先遵循以下两份唯一真源文档：
+1. `AGENTS.md`（架构、微信真机红线、版本号同步、图片防失真压缩与全 4 套皮肤兼容）
+2. `docs/specs/art-and-level-style-guide.md`（像素画与关卡设计唯一风格圣经；`docs/specs/level-art-scheme-b-pipeline.md` 已废弃严禁参考）
+
+核心铁律（全部接入 `npm run verify:all` 自动门禁）：
+- **版本号严禁擅自修改**：仅在明确指令下使用 `npm run set:version -- <X.Y.Z>`。
+- **美术与关卡棘轮硬门禁**：新建或修改任何关卡必须满足纯色 `1×1`（`<= 16×16`）、色数 `<= 7`、浑浊接缝 `<= 10%`、外沿黑边 `<= 40%`、零孤岛、非生物禁加人脸、`splitRatio <= 25%`、`Lv.1–50` 禁重骨牌/桥牌、`design/levels/*.src.mjs` 与 `minigame/levels/*.json` 100% 同步。
+- **改关唯一命令**：严禁运行全量覆盖的 `npm run gen:levels`；统一改 `design/levels/*.src.mjs` 后执行 `npm run regen:levels -- --ids=<id1,id2>`，回填 `seed`，重绘老关须从 `design/level_style_baseline.json` 删除豁免，并执行 `npm run render:sheets` 刷新总览图 + 去名盲测。
+- **全 4 套皮肤兼容**：所有渲染/布局/交互/HUD/音效改动须完整兼容 `warm_wood`、`starlight_whale`、`sakura_cat`、`bamboo_panda`。
+- **微信真机与包体底线**：严禁 `window.` / `document.` / `eval` / `createRadialGradient` / `shadowBlur` / `wx.createOffscreenCanvas` / 链式 WebAudio `.connect()`；新增光栅图必跑 `npm run compress:assets`；改动中文文案必跑 `npm run build:font`（`MISSING_CJK=0`）；提交前必跑 `npm run verify:all` 全绿。
