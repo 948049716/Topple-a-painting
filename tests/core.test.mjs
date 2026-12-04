@@ -995,8 +995,9 @@ test('Level deduplication & rotation gate catches name, D4 art/layout/sol duplic
   assert.equal(badTheme.ok, false);
   assert.ok(badTheme.errors.some(e => e.includes('题材轮换违规')));
 
+  const prevDom = rotCorpus[rotCorpus.length - 1].dominantColor;
   const badColor = checkCandidateAgainstCorpus({
-    levelId: 23, name: '测试奶油', theme: '天象', art: ['CCCC', 'CCCC', 'CCWW', 'CCCC'] // same dominant C as Lv.22
+    levelId: 23, name: '测试同色', theme: '天象', art: Array.from({ length: 4 }, () => prevDom.repeat(4)) // same dominant color as Lv.22
   }, rotCorpus, { checkRotation: true });
   assert.equal(badColor.ok, false);
   assert.ok(badColor.errors.some(e => e.includes('主色调连排违规')));
