@@ -4,6 +4,7 @@ import { buildLeaderboard } from '../../core/leaderboard.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
+import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import {
   drawFallbackAwning,
   drawHangingWoodSign,
@@ -206,10 +207,10 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const goldPillY = row2Cy - 12 + (goldPillPressed ? 1.2 : 0);
 
   ctx.save();
-  ctx.fillStyle = goldPillPressed ? 'rgba(38, 42, 82, 0.72)' : 'rgba(26, 30, 62, 0.56)';
+  ctx.fillStyle = goldPillPressed ? UI_COLORS.gallery.goldPillPressed : UI_COLORS.gallery.goldPillBg;
   roundRectPath(ctx, goldPillX, goldPillY, goldPillW, 24, 12);
   ctx.fill();
-  ctx.strokeStyle = hasMissingGold ? 'rgba(255, 208, 92, 0.74)' : 'rgba(255, 226, 174, 0.28)';
+  ctx.strokeStyle = hasMissingGold ? UI_COLORS.gallery.goldPillBorderActive : UI_COLORS.gallery.goldPillBorderIdle;
   ctx.lineWidth = hasMissingGold ? 1.4 : 1;
   ctx.stroke();
   ctx.restore();
@@ -221,19 +222,19 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     goldPillX + 10,
     goldPillY + 12,
     10.5,
-    '#ffe8b6',
+    UI_COLORS.ink.inverseHighlight,
     'left',
-    { stroke: '#23264a', lineWidth: 2.2 }
+    { stroke: UI_COLORS.ink.nightStrokePill, lineWidth: 2.2 }
   );
   if (hasMissingGold) {
     const tagW = 36;
     const tagX = goldPillX + goldPillW - tagW - 4;
     const tagY = goldPillY + 4;
     ctx.save();
-    ctx.fillStyle = '#e87c1e';
+    ctx.fillStyle = UI_COLORS.status.accentOrange;
     roundRectPath(ctx, tagX, tagY, tagW, 16, 8);
     ctx.fill();
-    ctx.fillStyle = '#fff9ee';
+    ctx.fillStyle = UI_COLORS.gallery.goldTagText;
     ctx.font = fontSpec(8.5, '900');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -248,10 +249,10 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const bw = r.logicalW - 24;
   const bh = 46;
   if (!r.atlas.drawNineSlice(ctx, 'banner_wood_bar', bx - 2, by - 2, bw + 4, bh + 6, 0.36)) {
-    ctx.fillStyle = '#8b512c';
+    ctx.fillStyle = UI_COLORS.wood.fallbackFill;
     roundRectPath(ctx, bx, by, bw, bh, 14);
     ctx.fill();
-    ctx.strokeStyle = '#3a1e0e';
+    ctx.strokeStyle = UI_COLORS.wood.fallbackStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
   }
@@ -288,9 +289,9 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     bx + 12,
     by + 16,
     12.5,
-    '#fff8eb',
+    UI_COLORS.ink.inverseTitle,
     'left',
-    { stroke: '#3b1f0e', lineWidth: 2.6, weight: '900' }
+    { stroke: UI_COLORS.ink.woodStrokeAlt, lineWidth: 2.6, weight: '900' }
   );
   drawRichText(
     r,
@@ -299,9 +300,9 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     bx + 12,
     by + 33,
     9.8,
-    '#ffe0a8',
+    UI_COLORS.ink.inverseSub,
     'left',
-    { stroke: '#3b1f0e', lineWidth: 2.1 }
+    { stroke: UI_COLORS.ink.woodStrokeAlt, lineWidth: 2.1 }
   );
 
   const ctaW = 94;
@@ -399,14 +400,14 @@ export function drawLevelSelectScreen(r, ctx, skin) {
 
     ctx.save();
     const rx = viewX + 2;
-    ctx.fillStyle = set.unlocked ? 'rgba(232, 168, 28, 0.28)' : 'rgba(64, 44, 24, 0.16)';
+    ctx.fillStyle = set.unlocked ? UI_COLORS.gallery.ribbonUnlockedBg : UI_COLORS.gallery.ribbonLockedBg;
     roundRectPath(ctx, rx, ry, innerW, rh, 9);
     ctx.fill();
-    ctx.strokeStyle = set.unlocked ? 'rgba(220, 150, 20, 0.65)' : 'rgba(84, 58, 32, 0.24)';
+    ctx.strokeStyle = set.unlocked ? UI_COLORS.gallery.ribbonUnlockedBorder : UI_COLORS.gallery.ribbonLockedBorder;
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = set.unlocked ? '#592e06' : '#4a311a';
+    ctx.fillStyle = set.unlocked ? UI_COLORS.gallery.ribbonUnlockedInk : UI_COLORS.gallery.ribbonLockedInk;
     ctx.font = fontSpec(10, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -422,7 +423,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       rx + innerW - 9,
       ry + rh / 2 + 0.5,
       9.2,
-      set.unlocked ? '#6b3808' : '#634326',
+      set.unlocked ? UI_COLORS.gallery.ribbonUnlockedSub : UI_COLORS.gallery.ribbonLockedSub,
       'right'
     );
     ctx.restore();
@@ -458,17 +459,22 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     }
     if (!r.atlas.drawSprite(ctx, cardSp, x - 1, y - 1, cw + 2, ch + 3)) {
       ctx.save();
-      ctx.fillStyle = isGold ? '#fff8df' : (rec ? '#fcf4e5' : (isNextPlayable ? '#fff3dc' : '#eae0cd'));
+      ctx.fillStyle = isGold
+        ? UI_COLORS.gallery.cardGoldBg
+        : (rec ? UI_COLORS.gallery.cardClearedBg : (isNextPlayable ? UI_COLORS.gallery.cardNextBg : UI_COLORS.gallery.cardLockedBg));
       roundRectPath(ctx, x, y, cw, ch, 10);
       ctx.fill();
-      ctx.strokeStyle = isGold ? '#e0a214' : (rec ? '#9d6f45' : (isNextPlayable ? '#ff8e24' : '#85603e'));
+      ctx.strokeStyle = isGold
+        ? UI_COLORS.gallery.cardGoldBorder
+        : (rec ? UI_COLORS.gallery.cardClearedBorder : (isNextPlayable ? UI_COLORS.gallery.cardNextBorder : UI_COLORS.gallery.cardLockedBorder));
       ctx.lineWidth = isGold ? 2.6 : (rec || isNextPlayable ? 1.8 : 1.2);
       ctx.stroke();
       ctx.restore();
     }
 
     // Helper: dainty round corner coin badge for level number (zero artwork occlusion)
-    const drawNumCoin = (bgTop, bgBot, borderCol, textCol) => {
+    const drawNumCoin = (/** @type {readonly [string, string, string, string]} */ pal) => {
+      const [bgTop, bgBot, borderCol, textCol] = pal;
       const isThreeDigit = def.levelId >= 100;
       const cx = x + (isThreeDigit ? 8 : 7.5);
       const cy = y + (isThreeDigit ? 8 : 7.5);
@@ -497,14 +503,14 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       drawMiniArt(r, ctx, lv, x + artPad, y + 9, cw - artPad * 2, ch - 29);
 
       if (isGold) {
-        drawNumCoin('#f7ce56', '#c98816', '#6b3d07', '#4a2404');
+        drawNumCoin(UI_COLORS.gallery.coinGold);
         r.atlas.drawSprite(ctx, 'icon_star_gold', x + cw - 15.5, y - 0.5, 16.5, 16.5);
       } else {
-        drawNumCoin('#c69a6d', '#986c44', '#5c381c', '#fffaf0');
+        drawNumCoin(UI_COLORS.gallery.coinCleared);
       }
 
       ctx.save();
-      ctx.fillStyle = isGold ? '#522905' : '#4a2c16';
+      ctx.fillStyle = isGold ? UI_COLORS.gallery.cardGoldInk : UI_COLORS.gallery.cardClearedInk;
       ctx.font = fontSpec(10, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -512,7 +518,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       ctx.restore();
     } else if (isNextPlayable) {
       ctx.save();
-      drawNumCoin('#ffa642', '#e06c14', '#7a3506', '#fffaf0');
+      drawNumCoin(UI_COLORS.gallery.coinNext);
 
       const iconY = y + Math.max(12, Math.floor((ch - 44) * 0.42) + 8);
       const ds = Math.min(20, Math.floor(ch * 0.28));
@@ -520,7 +526,11 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       // at level start, zero color spoilers) so players start forming a guess before entering.
       const silTop = y + 12;
       const silH = (y + ch - 32) - 4 - silTop;
-      const teased = silH >= 18 && drawMiniSilhouette(ctx, lv, x + 12, silTop, cw - 24, silH, '#d9b98a', '#6b3b18');
+      const teased = silH >= 18 && drawMiniSilhouette(
+        ctx, lv, x + 12, silTop, cw - 24, silH,
+        UI_COLORS.gallery.silhouetteFill,
+        UI_COLORS.gallery.silhouetteContour
+      );
       if (!teased) {
         drawMiniDominoIcon(r, ctx, x + (cw - ds) / 2, iconY, ds, '.', skin);
       }
@@ -530,17 +540,17 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       const tagX = x + (cw - tagW) / 2;
       const tagY = y + ch - 32;
       if (!r.atlas.drawSprite(ctx, 'tag_pending_orange', tagX - 1, tagY - 1, tagW + 2, tagH + 2)) {
-        ctx.fillStyle = '#ff8e24';
+        ctx.fillStyle = UI_COLORS.gallery.cardNextBorder;
         roundRectPath(ctx, tagX, tagY, tagW, tagH, 8);
         ctx.fill();
-        ctx.fillStyle = '#fffaf0';
+        ctx.fillStyle = UI_COLORS.ink.inverseCream;
         ctx.font = fontSpec(9, 'bold');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('待完成', x + cw / 2, tagY + tagH / 2 + 0.5);
       }
 
-      ctx.fillStyle = '#6b3b18';
+      ctx.fillStyle = UI_COLORS.gallery.cardNextInk;
       ctx.font = fontSpec(9.5, 'bold');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -550,7 +560,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       // Redesigned Locked Card ("待解锁"): cohesive muted aged-oak gallery picture frame +
       // twine-veiled sage canvas + crisp square storybook wooden-brass padlock + clean bottom nameplate.
       ctx.save();
-      drawNumCoin('#ded0b6', '#bfa888', '#6b533b', '#523b26');
+      drawNumCoin(UI_COLORS.gallery.coinLocked);
 
       // Align padlock optically centered over the twine X inside card_level_locked's recessed window
       const lockCx = (x - 1) + (cw + 2) * 0.493;
@@ -563,25 +573,25 @@ export function drawLevelSelectScreen(r, ctx, skin) {
         const lbh = lockSz * 0.52;
         const lbx = lockCx - lbw / 2;
         const lby = lockCy - lbh * 0.25;
-        ctx.strokeStyle = '#5c422c';
+        ctx.strokeStyle = UI_COLORS.wood.padlockShackle;
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(lockCx, lby, lbw * 0.30, Math.PI, 0);
         ctx.stroke();
-        ctx.fillStyle = '#c48f52';
+        ctx.fillStyle = UI_COLORS.wood.padlockBody;
         roundRectPath(ctx, lbx, lby, lbw, lbh, 4);
         ctx.fill();
-        ctx.strokeStyle = '#472414';
+        ctx.strokeStyle = UI_COLORS.wood.awningStroke;
         ctx.lineWidth = 1.6;
         ctx.stroke();
-        ctx.fillStyle = '#472414';
+        ctx.fillStyle = UI_COLORS.wood.awningStroke;
         ctx.beginPath();
         ctx.arc(lockCx, lby + lbh * 0.46, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
 
       // Clean bottom nameplate centered inside the cream mat band (clear of bottom wood bevel)
-      ctx.fillStyle = '#6f553b';
+      ctx.fillStyle = UI_COLORS.gallery.cardLockedInk;
       ctx.font = fontSpec(9.2, 'bold');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -596,13 +606,13 @@ export function drawLevelSelectScreen(r, ctx, skin) {
       const bX = x + cw - bW - 1;
       const bY = y + 1;
       ctx.save();
-      ctx.fillStyle = '#2f8f4e';
+      ctx.fillStyle = UI_COLORS.gallery.giftBadgeBg;
       roundRectPath(ctx, bX, bY, bW, bH, 7);
       ctx.fill();
-      ctx.strokeStyle = '#dcffd6';
+      ctx.strokeStyle = UI_COLORS.gallery.giftBadgeBorder;
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = UI_COLORS.ink.inverse;
       ctx.font = fontSpec(8, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -632,11 +642,11 @@ export function drawLevelSelectScreen(r, ctx, skin) {
     const trackY = viewY + 4;
     const trackH = Math.max(24, viewH - 8);
     const thumb = r.galleryScroll.getThumbMetrics(trackH, totalContentH, viewH);
-    ctx.fillStyle = `rgba(72, 48, 24, ${(0.12 + r.galleryScroll.activeAlpha * 0.12).toFixed(3)})`;
+    ctx.fillStyle = rgba(UI_RGB.scrollTrack, 0.12 + r.galleryScroll.activeAlpha * 0.12);
     roundRectPath(ctx, trackX, trackY, 3.5, trackH, 2);
     ctx.fill();
 
-    ctx.fillStyle = `rgba(128, 76, 36, ${(0.42 + r.galleryScroll.activeAlpha * 0.36).toFixed(3)})`;
+    ctx.fillStyle = rgba(UI_RGB.scrollThumbGallery, 0.42 + r.galleryScroll.activeAlpha * 0.36);
     roundRectPath(ctx, trackX, trackY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
     ctx.fill();
   }

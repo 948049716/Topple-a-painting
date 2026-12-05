@@ -16,6 +16,8 @@
     "set:version": "node tools/set-version.mjs",
     "compress:assets": "node tools/compress-assets.mjs",
     "build:font": "node tools/build-font-subset.mjs",
+    "test:visual": "node tools/visual-regression.mjs",
+    "test:visual:update": "node tools/visual-regression.mjs --update",
     "preview": "node preview/serve.mjs"
   },
   "devDependencies": {

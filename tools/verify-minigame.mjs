@@ -50,6 +50,56 @@ const OPEN_DATA_FORBIDDEN = [
   { name: 'openDataContext canvas.height mutation', re: /\b(?:canvas|sharedCanvas)\s*\.\s*height\s*=/ }
 ];
 
+// L4 Governance Gate A: Centralized UI design tokens (docs/specs/ui-design-system.md)
+// No literal #hex or CSS rgb()/rgba() inside minigame/src/renderer/** outside ui-tokens.js & art-contour.js.
+const RENDERER_TOKEN_EXEMPT = new Set([
+  'src/renderer/ui-tokens.js',
+  'src/renderer/art-contour.js'
+]);
+const RENDERER_FORBIDDEN = [
+  { name: 'hardcoded #hex color literal (use UI_COLORS / ui-tokens.js)', re: /#[0-9a-fA-F]{3,8}\b/ },
+  { name: 'hardcoded CSS rgb()/rgba() literal (use UI_COLORS or rgba(UI_RGB.*))', re: /['"`]\s*rgba?\s*\(|\brgba?\s*\(\s*\d/ },
+  { name: 'raw ★ inside fillText() (use drawRichText for AI icon_star_gold sprite)', re: /\bfillText\s*\([^;\n]*★/ }
+];
+
+// L4 Governance Gate B: Copywriting & WeChat compliance redlines (docs/specs/copywriting-guide.md)
+const COPY_COMPLIANCE_FORBIDDEN = [
+  {
+    name: 'incentivized share copy (forbidden by WeChat policy)',
+    re: /(?:分享|转发|邀请)[^'"`\n]{0,12}(?:解锁|领取|获得|奖励|送皮肤|加推力|补提示|免费领)/
+  },
+  {
+    name: 'reward-for-share copy (forbidden by WeChat policy)',
+    re: /(?:解锁|领取|获得|奖励|免费领)[^'"`\n]{0,12}(?:分享|转发|邀请)/
+  },
+  {
+    name: 'prohibited ad-law superlative / cash-out copy',
+    re: /(?:全网第一|全网最强|最顶级|100%免费|现金红包|免费提现|立刻提现)/
+  }
+];
+
+// L4 Governance Gate C: File-size ratchet for minigame/src/**/*.js (docs/specs/code-conventions.md)
+// Any new file must stay <= DEFAULT_MAX_MODULE_LINES (500). Existing oversized files are frozen at
+// their current line count so they can only shrink or be split — never bloat further.
+const DEFAULT_MAX_MODULE_LINES = 500;
+/** @type {Record<string, number>} */
+const LEGACY_FILE_LINE_LIMITS = {
+  'src/core/simulator.js': 501,
+  'src/app/action-dispatcher.js': 504,
+  'src/core/save.js': 541,
+  'src/core/engine.js': 600,
+  'src/renderer/mascot-controller.js': 611,
+  'src/renderer/ui-widgets.js': 666,
+  'src/renderer/ui-tokens.js': 900, // Pure centralized design-token registry (grows only for new skins/tokens)
+  'src/renderer/screens/gallery-screen.js': 703,
+  'src/audio/sound-engine.js': 710,
+  'src/renderer/screens/play-hud.js': 768,
+  'src/renderer/board-decor.js': 798,
+  'src/renderer/board-renderer.js': 955,
+  'src/platform/wx-adapter.js': 958,
+  'src/renderer/canvas-renderer.js': 1090
+};
+
 /**
  * Strip block comments and line comments (both full-line and trailing) outside string literals
  * so static rules never false-positive on comments or URLs inside strings.
@@ -169,6 +219,37 @@ function walk(dir) {
       }
     }
 
+    // L4 Governance Gate A: Renderer UI token hard gate
+    if (relFromMg.startsWith('src/renderer/') && !RENDERER_TOKEN_EXEMPT.has(relFromMg)) {
+      for (const rule of RENDERER_FORBIDDEN) {
+        const m = src.match(rule.re);
+        if (m) {
+          throw new Error(`UI Token Gate failed in ${rel}: ${rule.name} (matched "${m[0]}")`);
+        }
+      }
+    }
+
+    // L4 Governance Gate B: Copywriting & WeChat compliance redlines
+    if (relFromMg.startsWith('src/') || relFromMg.startsWith('openDataContext/')) {
+      for (const rule of COPY_COMPLIANCE_FORBIDDEN) {
+        const m = src.match(rule.re);
+        if (m) {
+          throw new Error(`Copy Compliance Gate failed in ${rel}: ${rule.name} (matched "${m[0]}")`);
+        }
+      }
+    }
+
+    // L4 Governance Gate C: File-size ratchet for minigame/src/**/*.js
+    if (relFromMg.startsWith('src/')) {
+      const lineCount = raw.length === 0 ? 0 : raw.replace(/\n$/, '').split('\n').length;
+      const limit = LEGACY_FILE_LINE_LIMITS[relFromMg] ?? DEFAULT_MAX_MODULE_LINES;
+      if (lineCount > limit) {
+        throw new Error(
+          `File-Size Ratchet Gate failed in ${rel}: ${lineCount} lines exceeds limit ${limit} (split into smaller modules; see docs/specs/code-conventions.md).`
+        );
+      }
+    }
+
     // Verify every relative runtime ES import ends with explicit .js
     for (const m of src.matchAll(/\b(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?['"](\.[^'"]+)['"]/g)) {
       const spec = m[1];
@@ -184,6 +265,18 @@ function walk(dir) {
 }
 
 walk(MG_DIR);
+
+// Also run Copywriting Compliance Gate on cloudfunctions/gameApi/core.js
+const cloudCorePath = path.join(ROOT, 'cloudfunctions', 'gameApi', 'core.js');
+if (fs.existsSync(cloudCorePath)) {
+  const cloudCoreSrc = stripComments(fs.readFileSync(cloudCorePath, 'utf8'));
+  for (const rule of COPY_COMPLIANCE_FORBIDDEN) {
+    const m = cloudCoreSrc.match(rule.re);
+    if (m) {
+      throw new Error(`Copy Compliance Gate failed in cloudfunctions/gameApi/core.js: ${rule.name} (matched "${m[0]}")`);
+    }
+  }
+}
 
 // 1) Enforce strict single-source version consistency across package.json, package-lock.json, gameApi/package.json & GAME_VERSION
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
@@ -321,4 +414,7 @@ console.log(
 );
 console.log(
   `  SUBPACKAGES: ${subpkgSummary} (total=${(totalBytes / 1024).toFixed(1)} KB / 30720 KB)`
+);
+console.log(
+  `  GOVERNANCE GATES: ui-tokens=PASS, copy-compliance=PASS, file-size-ratchet=PASS (new<=${DEFAULT_MAX_MODULE_LINES}L)`
 );

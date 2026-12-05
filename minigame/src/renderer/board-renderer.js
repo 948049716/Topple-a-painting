@@ -10,6 +10,9 @@ import { drawArtSeams } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
 import { fontSpec } from './ui-atlas.js';
+import { UI_COLORS, UI_RGB, WIN_MAT_COLORS, rgba } from './ui-tokens.js';
+
+export { WIN_MAT_COLORS };
 
 /** @typedef {import('../../../types/domain.d.ts').Dir} Dir */
 /** @typedef {import('../../../types/domain.d.ts').CompiledLevel} CompiledLevel */
@@ -31,7 +34,7 @@ import { fontSpec } from './ui-atlas.js';
  */
 export function drawPixelTile(_r, ctx, x, y, cs, code, fusionT = 0, gap = 0) {
   if (!code) return;
-  const col = ART_PALETTE[code] || '#f59d45';
+  const col = ART_PALETTE[code] || UI_COLORS.pixel.fallbackOrange;
   const expand = gap * fusionT;
   const bx = x - expand * 0.5;
   const by = y - expand * 0.5;
@@ -58,19 +61,19 @@ export function drawPixelTile(_r, ctx, x, y, cs, code, fusionT = 0, gap = 0) {
   if (h >= 8 && rimAlpha > 0.06) {
     // Tactile bottom bevel depth
     const sh = Math.max(1.6, h * 0.14);
-    ctx.fillStyle = `rgba(38, 16, 12, ${(0.16 * rimAlpha).toFixed(3)})`;
+    ctx.fillStyle = rgba(UI_RGB.tileBevelShadow, 0.16 * rimAlpha);
     roundRectPath(ctx, bx + pad, by + pad + h - sh, w, sh, rad * 0.5);
     ctx.fill();
     // Crisp glossy top highlight gleam (the Level 1 signature!)
     const hi = Math.max(1.6, h * 0.15);
     const hiInset = Math.max(1.2, w * 0.09);
-    ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * rimAlpha).toFixed(3)})`;
+    ctx.fillStyle = rgba(UI_RGB.tileTopHighlight, 0.34 * rimAlpha);
     roundRectPath(ctx, bx + pad + hiInset, by + pad + Math.max(0.8, h * 0.06), Math.max(1, w - hiInset * 2), hi, rad * 0.4);
     ctx.fill();
   }
 
   if (rimAlpha > 0.06) {
-    ctx.strokeStyle = `rgba(58, 30, 14, ${(0.48 * rimAlpha).toFixed(3)})`;
+    ctx.strokeStyle = rgba(UI_RGB.tileOutline, 0.48 * rimAlpha);
     ctx.lineWidth = Math.max(0.85, Math.min(1.4, w * 0.055));
     roundRectPath(ctx, bx + pad + 0.45, by + pad + 0.45, Math.max(1, w - 0.9), Math.max(1, h - 0.9), rad);
     ctx.stroke();
@@ -245,7 +248,7 @@ export function ensureFusedCache(r, level) {
 
   const outPx = Math.max(1.5, Math.min(4, Math.round(step * 0.16)));
 
-  fctx.fillStyle = 'rgba(34, 20, 10, 0.24)';
+  fctx.fillStyle = UI_COLORS.pixel.contourShadow;
   for (let gy = 0; gy < level.H; gy++) {
     for (let gx = 0; gx < level.W; gx++) {
       if (!level.colors[gy * level.W + gx]) continue;
@@ -261,7 +264,7 @@ export function ensureFusedCache(r, level) {
     }
   }
 
-  fctx.fillStyle = '#3b2216';
+  fctx.fillStyle = UI_COLORS.pixel.contourDark;
   for (let gy = 0; gy < level.H; gy++) {
     for (let gx = 0; gx < level.W; gx++) {
       if (!level.colors[gy * level.W + gx]) continue;
@@ -283,7 +286,7 @@ export function ensureFusedCache(r, level) {
       if (!ch) continue;
       const rightFilled = gx + 1 < level.W && Boolean(level.colors[gy * level.W + (gx + 1)]);
       const botFilled = gy + 1 < level.H && Boolean(level.colors[(gy + 1) * level.W + gx]);
-      fctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+      fctx.fillStyle = ART_PALETTE[ch] || UI_COLORS.pixel.fallbackOrange;
       fctx.fillRect(
         px[gx],
         py[gy],
@@ -305,11 +308,11 @@ export function ensureFusedCache(r, level) {
       const topEmpty = gy === 0 || !level.colors[(gy - 1) * level.W + gx];
       const botEmpty = gy === level.H - 1 || !level.colors[(gy + 1) * level.W + gx];
       if (topEmpty) {
-        fctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        fctx.fillStyle = UI_COLORS.pixel.fusedTopHighlight;
         fctx.fillRect(px[gx], py[gy], w, Math.max(1.5, Math.min(2.5, h * 0.16)));
       }
       if (botEmpty) {
-        fctx.fillStyle = 'rgba(38, 12, 16, 0.16)';
+        fctx.fillStyle = UI_COLORS.pixel.fusedBotShadow;
         const bh = Math.max(1.5, Math.min(2.5, h * 0.16));
         fctx.fillRect(px[gx], py[gy + 1] - bh, w, bh);
       }
@@ -321,7 +324,7 @@ export function ensureFusedCache(r, level) {
 }
 
 /**
- * Soft gallery felt mat that gently melts away empty recessed grid slots on victory (Scheme B).
+ * Soft gallery felt mat that gently melts away empty recessed grid slots on victory.
  * @param {CanvasRenderer} r
  * @param {CanvasRenderingContext2D} ctx
  * @param {SkinDef} skin
@@ -340,9 +343,9 @@ export function drawTableWinBackdrop(r, ctx, skin, alpha) {
   ctx.globalAlpha = Math.min(1, alpha) * 0.96;
   const grad = ctx.createLinearGradient(ix, iy, ix, iy + ih);
   if (skin.id === 'warm_wood') {
-    grad.addColorStop(0, '#acc491');
-    grad.addColorStop(0.55, '#9ab680');
-    grad.addColorStop(1, '#87a36e');
+    grad.addColorStop(0, UI_COLORS.winBackdrop.warmWoodTop);
+    grad.addColorStop(0.55, UI_COLORS.winBackdrop.warmWoodMid);
+    grad.addColorStop(1, UI_COLORS.winBackdrop.warmWoodBot);
   } else {
     grad.addColorStop(0, skin.feltBg);
     grad.addColorStop(1, skin.feltBgBot || skin.feltBg);
@@ -352,8 +355,8 @@ export function drawTableWinBackdrop(r, ctx, skin, alpha) {
   ctx.fill();
 
   ctx.strokeStyle = skin.id === 'starlight_whale'
-    ? 'rgba(244, 214, 138, 0.45)'
-    : (skin.id === 'sakura_cat' ? 'rgba(255, 236, 240, 0.48)' : 'rgba(255, 246, 214, 0.48)');
+    ? UI_COLORS.winBackdrop.borderStarlight
+    : (skin.id === 'sakura_cat' ? UI_COLORS.winBackdrop.borderSakura : UI_COLORS.winBackdrop.borderDefault);
   ctx.lineWidth = 1.6;
   roundRectPath(ctx, ix + 6, iy + 22, iw - 12, ih - 28, 8);
   ctx.stroke();
@@ -455,7 +458,7 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
     if (snap.activeHint && snap.activeHint.y * W + snap.activeHint.x === i) {
       const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.008);
       ctx.save();
-      ctx.strokeStyle = `rgba(255,218,68,${0.6 + pulse * 0.4})`;
+      ctx.strokeStyle = rgba(UI_RGB.hintPulseGold, 0.6 + pulse * 0.4);
       ctx.lineWidth = 3;
       roundRectPath(ctx, x - 1, y - 1, cellSize + 2, cellSize + 2, 8);
       ctx.stroke();
@@ -472,7 +475,7 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
       if (flashEl >= 0 && flashEl < 300) {
         const p = 1 - flashEl / 300;
         ctx.save();
-        ctx.strokeStyle = `rgba(255, 240, 148, ${(0.85 * p).toFixed(3)})`;
+        ctx.strokeStyle = rgba(UI_RGB.bridgeFlashGold, 0.85 * p);
         ctx.lineWidth = 2.4;
         roundRectPath(ctx, x - 1.5, y - 1.5, cellSize + 3, cellSize + 3, Math.max(4, cellSize * 0.22));
         ctx.stroke();
@@ -542,18 +545,6 @@ export function drawFallingAnims(r, ctx, nowMs) {
   });
 }
 
-/**
- * Per-skin gallery mat tint behind the finished painting (keeps each skin's mood while giving every
- * artwork — including green subjects on green felt — a calm, high-contrast paper backdrop).
- * @type {Record<string, string>}
- */
-export const WIN_MAT_COLORS = {
-  warm_wood: '#fbf3e1',
-  starlight_whale: '#eef1fa',
-  sakura_cat: '#fff1f4',
-  bamboo_panda: '#f2f6e6'
-};
-
 /** Final on-board scale cap of the framed painting (smaller pixel art reads as a picture, not blocks). */
 export const WIN_FRAME_MAX_SCALE = 0.8;
 /** Max logical size of one art pixel inside the settled frame. */
@@ -606,39 +597,40 @@ export function drawGoldPictureFrame(ctx, x, y, w, h, border, matColor, alpha) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, alpha);
 
-  ctx.fillStyle = 'rgba(28, 14, 6, 0.26)';
+  const gf = UI_COLORS.goldFrame;
+  ctx.fillStyle = gf.shadow;
   roundRectPath(ctx, x + 2, y + 5, w, h, 6);
   ctx.fill();
 
   const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, '#fbe6a2');
-  g.addColorStop(0.35, '#e2b552');
-  g.addColorStop(0.7, '#c99430');
-  g.addColorStop(1, '#9c6a1c');
+  g.addColorStop(0, gf.stop0);
+  g.addColorStop(0.35, gf.stop1);
+  g.addColorStop(0.7, gf.stop2);
+  g.addColorStop(1, gf.stop3);
   ctx.fillStyle = g;
   roundRectPath(ctx, x, y, w, h, 6);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(92, 56, 14, 0.9)';
+  ctx.strokeStyle = gf.outerStroke;
   ctx.lineWidth = 1.2;
   roundRectPath(ctx, x + 0.6, y + 0.6, w - 1.2, h - 1.2, 6);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255, 244, 200, 0.78)';
+  ctx.strokeStyle = gf.innerHighlight;
   ctx.lineWidth = 1;
   roundRectPath(ctx, x + 2.4, y + 2.4, w - 4.8, h - 4.8, 4.5);
   ctx.stroke();
 
   // Inner dark lip + paper mat
-  ctx.fillStyle = '#7a4e16';
+  ctx.fillStyle = gf.lip;
   roundRectPath(ctx, x + border - 1.6, y + border - 1.6, w - border * 2 + 3.2, h - border * 2 + 3.2, 3);
   ctx.fill();
   ctx.fillStyle = matColor;
   ctx.fillRect(x + border, y + border, w - border * 2, h - border * 2);
-  ctx.fillStyle = 'rgba(90, 60, 30, 0.12)';
+  ctx.fillStyle = gf.innerShadow;
   ctx.fillRect(x + border, y + border, w - border * 2, 2);
   ctx.fillRect(x + border, y + border, 2, h - border * 2);
 
   // Tiny bright corner studs on the moulding
-  ctx.fillStyle = '#fff3c4';
+  ctx.fillStyle = gf.stud;
   const s = Math.max(1.6, border * 0.28);
   const off = border * 0.5;
   for (const [sx, sy] of [[x + off, y + off], [x + w - off, y + off], [x + off, y + h - off], [x + w - off, y + h - off]]) {
@@ -767,7 +759,7 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
             const expand = gap * fusionT;
             const bw = cellSize + expand;
             const bh = cellSize + expand;
-            ctx.fillStyle = `rgba(255, 250, 214, ${(flash * 0.65).toFixed(3)})`;
+            ctx.fillStyle = rgba(UI_RGB.winFlashCream, flash * 0.65);
             ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
           }
         }
@@ -786,9 +778,9 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
       ctx.translate(frameX + pos, frameY + 20);
       ctx.rotate((28 * Math.PI) / 180);
       const sheen = ctx.createLinearGradient(-bandW, 0, bandW, 0);
-      sheen.addColorStop(0, 'rgba(255, 252, 230, 0)');
-      sheen.addColorStop(0.5, 'rgba(255, 252, 230, 0.36)');
-      sheen.addColorStop(1, 'rgba(255, 252, 230, 0)');
+      sheen.addColorStop(0, UI_COLORS.winBackdrop.glossEdge);
+      sheen.addColorStop(0.5, UI_COLORS.winBackdrop.glossPeak);
+      sheen.addColorStop(1, UI_COLORS.winBackdrop.glossEdge);
       ctx.fillStyle = sheen;
       ctx.fillRect(-bandW, -frameH, bandW * 2, frameH * 3);
       ctx.restore();
@@ -858,7 +850,7 @@ export function drawSwipePreview(r, ctx, snap) {
 
   ctx.save();
   // Crisp highlight around pressed domino so player immediately verifies contact tile
-  ctx.strokeStyle = isTurnTile ? '#3fa9ff' : '#ff6b22';
+  ctx.strokeStyle = isTurnTile ? UI_COLORS.guide.swipeTurnStroke : UI_COLORS.guide.swipeNormalStroke;
   ctx.lineWidth = 2.4;
   roundRectPath(ctx, bx - 1.5, by - 1.5, cellSize + 3, cellSize + 3, Math.max(4, cellSize * 0.22));
   ctx.stroke();
@@ -877,8 +869,8 @@ export function drawSwipePreview(r, ctx, snap) {
     const ni = ny * W + nx;
     if (!present[ni] || snap.fallen[ni] === 1) break;
     ctx.fillStyle = isTurnTile
-      ? (s === 1 ? 'rgba(92, 192, 255, 0.42)' : 'rgba(92, 192, 255, 0.22)')
-      : (s === 1 ? 'rgba(255, 217, 66, 0.44)' : 'rgba(255, 217, 66, 0.22)');
+      ? (s === 1 ? UI_COLORS.guide.swipeTurnBeamNear : UI_COLORS.guide.swipeTurnBeamFar)
+      : (s === 1 ? UI_COLORS.guide.swipeNormalBeamNear : UI_COLORS.guide.swipeNormalBeamFar);
     roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, Math.max(3, cellSize * 0.18));
     ctx.fill();
   }
@@ -888,8 +880,8 @@ export function drawSwipePreview(r, ctx, snap) {
   const offset = Math.max(16, cellSize * 0.85);
   ctx.translate(cx + dx * offset, cy + dy * offset);
   ctx.rotate(rad);
-  ctx.fillStyle = isTurnTile ? 'rgba(116, 208, 255, 0.98)' : 'rgba(255, 198, 42, 0.98)';
-  ctx.strokeStyle = isTurnTile ? '#143c6b' : '#4a240a';
+  ctx.fillStyle = isTurnTile ? UI_COLORS.guide.swipeTurnArrow : UI_COLORS.guide.swipeNormalArrow;
+  ctx.strokeStyle = isTurnTile ? UI_COLORS.guide.swipeTurnOutline : UI_COLORS.guide.swipeNormalOutline;
   ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -937,7 +929,7 @@ export function drawGuideHand(r, ctx, snap, nowMs) {
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = '#ffe052';
+  ctx.strokeStyle = UI_COLORS.guide.handLine;
   ctx.lineWidth = 3;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -947,14 +939,14 @@ export function drawGuideHand(r, ctx, snap, nowMs) {
 
   const hx = cx + dx * dist * moveT;
   const hy = cy + dy * dist * moveT;
-  ctx.fillStyle = '#ffd645';
-  ctx.strokeStyle = '#4a2610';
+  ctx.fillStyle = UI_COLORS.guide.handFill;
+  ctx.strokeStyle = UI_COLORS.guide.handStroke;
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.arc(hx, hy, 10.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#4a2610';
+  ctx.fillStyle = UI_COLORS.guide.handStroke;
   ctx.font = fontSpec(11, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

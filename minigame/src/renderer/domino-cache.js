@@ -1,5 +1,6 @@
 // @ts-check
 import { DIR_RAD } from '../core/constants.js';
+import { SPECIAL_TILE_PALETTES, UI_COLORS } from './ui-tokens.js';
 
 /** @typedef {import('../../../types/domain.d.ts').DominoCellType} DominoCellType */
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
@@ -44,36 +45,10 @@ const SLOT_MAP = {
  * @param {SkinDef} skin
  */
 export function getSpecialTilePalette(skin) {
-  if (skin.id === 'starlight_whale') {
-    return {
-      heavyTop: '#8b98cf', heavyBot: '#616ea6', heavyEdge: '#2e3866', heavyRim: '#e4d6ff',
-      crackTop: '#b7a9df', crackBot: '#8b7db8', crackLine: '#2d2352',
-      badgeBg: '#27305c', badgeText: '#ffe994', crackBadgeBg: '#d96b1f', crackBadgeText: '#fff9e6',
-      bridgeRail: '#32528e', bridgeDeckTop: '#a9d7ff', bridgeDeckBot: '#73b0ec', bridgePost: '#f0e2b4'
-    };
-  }
-  if (skin.id === 'sakura_cat') {
-    return {
-      heavyTop: '#d7969e', heavyBot: '#b36b76', heavyEdge: '#662b38', heavyRim: '#ffe4e9',
-      crackTop: '#eab8be', crackBot: '#c98892', crackLine: '#5c2230',
-      badgeBg: '#5e2431', badgeText: '#fff2b6', crackBadgeBg: '#de6a20', crackBadgeText: '#fff9e6',
-      bridgeRail: '#7a2c44', bridgeDeckTop: '#fff0cf', bridgeDeckBot: '#e8c186', bridgePost: '#fff7e2'
-    };
-  }
-  if (skin.id === 'bamboo_panda') {
-    return {
-      heavyTop: '#80ac95', heavyBot: '#58826e', heavyEdge: '#264938', heavyRim: '#dbf6e5',
-      crackTop: '#a8ceb8', crackBot: '#7aa58f', crackLine: '#1f3e2f',
-      badgeBg: '#204031', badgeText: '#fff2b4', crackBadgeBg: '#dc6d1e', crackBadgeText: '#fff9e6',
-      bridgeRail: '#35663a', bridgeDeckTop: '#cce8b4', bridgeDeckBot: '#98c77f', bridgePost: '#f5e8c2'
-    };
-  }
-  return {
-    heavyTop: '#be9574', heavyBot: '#906749', heavyEdge: '#482b18', heavyRim: '#fbe2be',
-    crackTop: '#d8b493', crackBot: '#b08664', crackLine: '#442412',
-    badgeBg: '#462612', badgeText: '#ffea98', crackBadgeBg: '#df6c1c', crackBadgeText: '#fff9e6',
-    bridgeRail: '#75421f', bridgeDeckTop: '#efd09b', bridgeDeckBot: '#cfa467', bridgePost: '#fff1d0'
-  };
+  if (skin.id === 'starlight_whale') return SPECIAL_TILE_PALETTES.starlight_whale;
+  if (skin.id === 'sakura_cat') return SPECIAL_TILE_PALETTES.sakura_cat;
+  if (skin.id === 'bamboo_panda') return SPECIAL_TILE_PALETTES.bamboo_panda;
+  return SPECIAL_TILE_PALETTES.warm_wood;
 }
 
 /**
@@ -174,12 +149,12 @@ export class DominoCache {
     if (tp === '=') {
       ctx.save();
       // Soft under-arch shadow
-      ctx.fillStyle = 'rgba(20, 26, 44, 0.24)';
+      ctx.fillStyle = UI_COLORS.domino.bridgeShadow;
       roundRectPath(ctx, x + 0.6, y + depth + 1.4, w - 1.2, h, r);
       ctx.fill();
 
       // Recessed translucent archway base
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+      ctx.fillStyle = UI_COLORS.domino.bridgeArch;
       roundRectPath(ctx, x + 1, y + 1, w - 2, h + depth * 0.5, r);
       ctx.fill();
 
@@ -192,7 +167,7 @@ export class DominoCache {
       ctx.fill();
 
       // Subtle vertical plank grooves
-      ctx.strokeStyle = 'rgba(58, 34, 16, 0.22)';
+      ctx.strokeStyle = UI_COLORS.domino.bridgePlank;
       ctx.lineWidth = compact ? 0.7 : 0.9;
       for (let k = 1; k <= 2; k++) {
         const px = x + (w * k) / 3;
@@ -252,8 +227,8 @@ export class DominoCache {
 
     // 1) Gentle grounded shadow on felt harmonized with current skin
     ctx.fillStyle = skin.id === 'starlight_whale'
-      ? 'rgba(18, 24, 58, 0.24)'
-      : (skin.id === 'sakura_cat' ? 'rgba(66, 30, 42, 0.20)' : 'rgba(34, 48, 22, 0.18)');
+      ? UI_COLORS.domino.shadowStarlight
+      : (skin.id === 'sakura_cat' ? UI_COLORS.domino.shadowSakura : UI_COLORS.domino.shadowDefault);
     roundRectPath(ctx, x + 0.4, y + depth + 1.1, w - 0.8, h, r);
     ctx.fill();
 
@@ -272,7 +247,7 @@ export class DominoCache {
     ctx.fill();
 
     // 4) Crisp inner top sheen & border (Heavy gets double armored bezel)
-    ctx.strokeStyle = isHeavy ? specPal.heavyRim : 'rgba(255, 255, 255, 0.50)';
+    ctx.strokeStyle = isHeavy ? specPal.heavyRim : UI_COLORS.domino.topSheen;
     ctx.lineWidth = isHeavy ? (compact ? 1.15 : 1.55) : (compact ? 0.8 : 1);
     roundRectPath(ctx, x + 0.9, y + 0.9, w - 1.8, h - 1.8, Math.max(2, r - 0.8));
     ctx.stroke();
@@ -319,7 +294,7 @@ export class DominoCache {
       ctx.fillStyle = isCracked ? specPal.crackBadgeBg : specPal.badgeBg;
       roundRectPath(ctx, cx - pillW / 2, cy - pillH / 2, pillW, pillH, pillH * 0.42);
       ctx.fill();
-      ctx.strokeStyle = isCracked ? '#ffe082' : specPal.heavyRim;
+      ctx.strokeStyle = isCracked ? UI_COLORS.domino.crackedBadgeBorder : specPal.heavyRim;
       ctx.lineWidth = compact ? 0.8 : 1.05;
       ctx.stroke();
 
@@ -368,7 +343,7 @@ export class DominoCache {
         ctx.lineTo(cx - waist, cy - waist);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#ffdf88';
+        ctx.fillStyle = UI_COLORS.domino.splitStarCore;
         ctx.beginPath();
         ctx.arc(cx, cy, w * 0.11, 0, Math.PI * 2);
         ctx.fill();

@@ -3,3 +3,4 @@ node_modules/
 *.log
 *.key
 __pycache__/
+tmp-visual-diffs/

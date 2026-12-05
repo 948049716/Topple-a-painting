@@ -1,4 +1,5 @@
 // @ts-check
+import { UI_COLORS } from './ui-tokens.js';
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 
 /**
@@ -81,9 +82,9 @@ export class UIAtlas {
       }
     }
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2a2f57');
-    g.addColorStop(0.5, '#3d4476');
-    g.addColorStop(1, '#2b3059');
+    g.addColorStop(0, UI_COLORS.backdrop.skyTop);
+    g.addColorStop(0.5, UI_COLORS.backdrop.skyMid);
+    g.addColorStop(1, UI_COLORS.backdrop.skyBot);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   }

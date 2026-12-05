@@ -1,18 +1,19 @@
 ---
-description: Mandatory project standards, multi-skin redlines, and pixel-art/level consistency gates for 《推出一幅画》
+description: Mandatory project standards, UI tokens, multi-skin redlines, and pixel-art/level consistency gates for 《推出一幅画》
 globs:
 alwaysApply: true
 ---
 
 # 《推出一幅画》AI 协作强规范入口
 
-修改任何代码、像素画或关卡前，必须先遵循以下两份唯一真源文档：
-1. `AGENTS.md`（架构、微信真机红线、版本号同步、图片防失真压缩与全 4 套皮肤兼容）
-2. `docs/specs/art-and-level-style-guide.md`（像素画与关卡设计唯一风格圣经；`docs/specs/level-art-scheme-b-pipeline.md` 已废弃严禁参考）
+修改任何代码、UI、像素画或关卡前，必须先遵循以下唯一真源文档：
+1. `AGENTS.md`（版本锁、AI 决策红线、全量规范导航与常用命令）
+2. `docs/DECISIONS.md`（已锁定 ADR 决策与被否决老方案，严禁推翻）
+3. `docs/specs/` 专题规范：`ui-design-system.md` / `art-and-level-style-guide.md` / `copywriting-guide.md` / `ai-asset-prompt-guide.md` / `skin-authoring-guide.md` / `mechanics-spec.md` / `code-conventions.md`（废弃方案在 `docs/archive/` 严禁参考）
 
-核心铁律（全部接入 `npm run verify:all` 自动门禁）：
-- **版本号严禁擅自修改**：仅在明确指令下使用 `npm run set:version -- <X.Y.Z>`。
-- **美术与关卡棘轮硬门禁**：新建或修改任何关卡必须满足纯色 `1×1`（`<= 16×16`）、色数 `<= 7`、浑浊接缝 `<= 10%`、外沿黑边 `<= 40%`、零孤岛、非生物禁加人脸、`splitRatio <= 25%`、`Lv.1–50` 禁重骨牌/桥牌、`design/levels/*.src.mjs` 与 `minigame/levels/*.json` 100% 同步。
-- **改关唯一命令**：严禁运行全量覆盖的 `npm run gen:levels`；统一改 `design/levels/*.src.mjs` 后执行 `npm run regen:levels -- --ids=<id1,id2>`，回填 `seed`，重绘老关须从 `design/level_style_baseline.json` 删除豁免，并执行 `npm run render:sheets` 刷新总览图 + 去名盲测。
+核心铁律（全部接入 `npm run verify:all` + `npm run test:visual` 自动门禁）：
+- **版本号与决策边界**：严禁擅自修改版本号（仅明确指令下使用 `npm run set:version -- <X.Y.Z>`）；涉及商业化、新机关、存档/云表破坏性改动、分包或推翻 ADR 须先请示负责人。
+- **UI 设计令牌与视觉回归**：`minigame/src/renderer/**`（除 `ui-tokens.js` 与 `art-contour.js`）严禁硬编码 `#hex` / `rgb()` / `rgba()`，严禁 `fillText()` 裸画 `★`；修改渲染后必跑 `npm run test:visual`。
+- **美术与关卡棘轮（0 豁免）**：纯色 `1×1`（`<= 16×16`）、色数 `<= 7`、浑浊接缝 `<= 10%`、外沿黑边 `<= 40%`、零孤岛、非生物禁加人脸、`splitRatio <= 25%`、`Lv.1–50` 禁重骨牌/桥牌、`src.mjs` ↔ JSON 100% 同步；改关严禁跑 `gen:levels`，统一走 `npm run regen:levels -- --ids=<id1,id2>` 并跑 `npm run render:sheets`。
 - **全 4 套皮肤兼容**：所有渲染/布局/交互/HUD/音效改动须完整兼容 `warm_wood`、`starlight_whale`、`sakura_cat`、`bamboo_panda`。
-- **微信真机与包体底线**：严禁 `window.` / `document.` / `eval` / `createRadialGradient` / `shadowBlur` / `wx.createOffscreenCanvas` / 链式 WebAudio `.connect()`；新增光栅图必跑 `npm run compress:assets`；改动中文文案必跑 `npm run build:font`（`MISSING_CJK=0`）；提交前必跑 `npm run verify:all` 全绿。
+- **微信真机、合规与行数棘轮**：禁 `window.`/`document.`/`eval`/`createRadialGradient`/`shadowBlur`/`wx.createOffscreenCanvas`/链式 `.connect()`；禁诱导分享文案；新模块 `<= 500` 行；新光栅图必跑 `npm run compress:assets`；改中文文案必跑 `npm run build:font`（`MISSING_CJK=0`）；提交前必跑 `npm run verify:all` 全绿。

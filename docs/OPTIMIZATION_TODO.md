@@ -118,7 +118,7 @@
   - 累计重绘 **36 / 100 关**，全部重跑精确 `L-1` BFS 紧界证明、D4 去重（`maxSil=88.9%`）与色系轮换门禁，重骨牌/桥牌/`L=3`/`爽` 1～5 解限制与 `Lv.99` 202 连全部保留，三张文档总览图已同步刷新，54 项单测与四级门禁全绿（主包 `3922.2 KB / 4096 KB`）。
 - [x] **P3-7｜多 AI 跨迭代一致性治理与棘轮硬门禁**
   - **已完成**：
-    - 新增唯一有效风格文档 [`docs/specs/art-and-level-style-guide.md`](specs/art-and-level-style-guide.md)（6 条像素画风格铁律、玩法分档标准、棘轮机制与唯一改关 SOP），并将已废弃的 [`docs/specs/level-art-scheme-b-pipeline.md`](specs/level-art-scheme-b-pipeline.md) 显式标注 `[DEPRECATED]` 防误读；
+    - 新增唯一有效风格文档 [`docs/specs/art-and-level-style-guide.md`](specs/art-and-level-style-guide.md)（6 条像素画风格铁律、玩法分档标准、棘轮机制与唯一改关 SOP），并将已废弃的 [`docs/archive/level-art-scheme-b-pipeline.md`](archive/level-art-scheme-b-pipeline.md) 显式标注 `[DEPRECATED]` 并归档防误读；
     - 补齐 `design/levels/*.src.mjs` 与 `minigame/levels/*.json` 真源同步（修正 10 关 `limit: 3` 漂移并补录全部 16 关 `heavies`/`bridges` 声明），在 `tools/generate-levels.mjs` 加 `--force-overwrite-all` 误操作保护锁，并在 `package.json` 暴露 `npm run regen:levels` / `npm run render:sheets`；
     - 新增共享校验库 `tools/lib/level-style.mjs` 与存量豁免清单 `design/level_style_baseline.json`（46 关旧画冻结，只减不增），接入 `tools/verify-levels.mjs` 与 `tools/regen-levels.mjs` 升级为 **风格棘轮硬门禁**（新增/改绘强检 `<= 7` 色、`<= 10%` 浑浊接缝、分岔占比 `<= 25%`、`Lv.1–50` 禁重骨牌/桥牌）与 **真源强同步门禁**；
     - 补齐多 AI 工具自动加载入口（`.github/copilot-instructions.md`、`.cursor/rules/project-standards.mdc`、`AGENTS.md`、`CLAUDE.md`），并在 `tests/readability.test.mjs` 新增棘轮与真源同步回归单测。

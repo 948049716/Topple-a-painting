@@ -2,11 +2,12 @@
 import { GAME_TITLE, GAME_VERSION } from '../../core/constants.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
+import { UI_COLORS, UI_MOTION } from '../ui-tokens.js';
 import { drawMiniArt } from '../ui-widgets.js';
 
 /** @typedef {import('../canvas-renderer.js').CanvasRenderer} CanvasRenderer */
 
-export const SPLASH_DURATION_MS = 1850;
+export const SPLASH_DURATION_MS = UI_MOTION.splashDurationMs;
 
 // =========================================================================
 // SCREEN 01: STARTUP SHOWCASE SPLASH (Heart Hero + Bursting Flying Paintings)
@@ -40,9 +41,9 @@ export function drawSplashScreen(r, ctx, nowMs) {
   // Soft warm layered starlight glow behind center artwork (zero shadowBlur / radialGradient)
   ctx.save();
   for (const ring of [
-    { rad: 158, col: 'rgba(255, 214, 150, 0.06)' },
-    { rad: 120, col: 'rgba(255, 178, 178, 0.10)' },
-    { rad: 86, col: 'rgba(255, 224, 168, 0.15)' }
+    { rad: 158, col: UI_COLORS.splash.auraOuter },
+    { rad: 120, col: UI_COLORS.splash.auraMid },
+    { rad: 86, col: UI_COLORS.splash.auraInner }
   ]) {
     ctx.fillStyle = ring.col;
     ctx.beginPath();
@@ -76,17 +77,17 @@ export function drawSplashScreen(r, ctx, nowMs) {
 
     const cw = f.w;
     const ch = f.h;
-    ctx.fillStyle = 'rgba(14, 14, 34, 0.30)';
+    ctx.fillStyle = UI_COLORS.splash.flyerShadow;
     roundRectPath(ctx, -cw / 2 + 2, -ch / 2 + 6, cw, ch, 12);
     ctx.fill();
     const sp = r.atlas.has('card_level_cleared') ? 'card_level_cleared' : 'card_level_gold';
     if (!r.atlas.drawSprite(ctx, sp, -cw / 2, -ch / 2, cw, ch)) {
-      ctx.fillStyle = '#fdf6ea';
+      ctx.fillStyle = UI_COLORS.splash.flyerFallback;
       roundRectPath(ctx, -cw / 2, -ch / 2, cw, ch, 10);
       ctx.fill();
     }
     drawMiniArt(r, ctx, lv, -cw / 2 + 10, -ch / 2 + 10, cw - 20, ch - 30);
-    ctx.fillStyle = '#5c381c';
+    ctx.fillStyle = UI_COLORS.splash.flyerInk;
     ctx.font = fontSpec(9.5, '900');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
@@ -107,15 +108,15 @@ export function drawSplashScreen(r, ctx, nowMs) {
   ctx.rotate((Math.sin(nowMs * 0.0015) * 1.4 * Math.PI) / 180);
 
   // Warm soft shadow cushion behind hero gold frame
-  ctx.fillStyle = 'rgba(20, 14, 38, 0.36)';
+  ctx.fillStyle = UI_COLORS.splash.heroShadow;
   roundRectPath(ctx, -hw / 2 + 3, -hh / 2 + 9, hw, hh, 18);
   ctx.fill();
 
   if (!r.atlas.drawSprite(ctx, 'card_level_gold', -hw / 2, -hh / 2, hw, hh)) {
-    ctx.fillStyle = '#f5cc58';
+    ctx.fillStyle = UI_COLORS.splash.heroGoldFallback;
     roundRectPath(ctx, -hw / 2, -hh / 2, hw, hh, 16);
     ctx.fill();
-    ctx.fillStyle = '#92a878';
+    ctx.fillStyle = UI_COLORS.splash.heroFeltFallback;
     roundRectPath(ctx, -hw / 2 + 12, -hh / 2 + 12, hw - 24, hh - 46, 10);
     ctx.fill();
   }
@@ -127,7 +128,7 @@ export function drawSplashScreen(r, ctx, nowMs) {
   r.atlas.drawSprite(ctx, 'icon_star_gold', hw / 2 - 22, -hh / 2 - 6, 26, 26);
 
   // Hero painting nameplate centered cleanly inside the bottom gilded ribbon
-  ctx.fillStyle = '#5c2d08';
+  ctx.fillStyle = UI_COLORS.splash.heroInk;
   ctx.font = fontSpec(13.5, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -158,7 +159,7 @@ export function drawSplashScreen(r, ctx, nowMs) {
 
   // Soft glowing starlight ribbon behind floating title
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 224, 152, 0.14)';
+  ctx.fillStyle = UI_COLORS.splash.titleRibbon;
   roundRectPath(ctx, cx - 122, titleY - 26, 244, 52, 26);
   ctx.fill();
   ctx.restore();
@@ -178,22 +179,22 @@ export function drawSplashScreen(r, ctx, nowMs) {
     ctx.lineCap = 'round';
 
     // Extruded warm 3D drop shadow
-    ctx.fillStyle = '#3a1a0a';
-    ctx.strokeStyle = '#3a1a0a';
+    ctx.fillStyle = UI_COLORS.splash.titleExtrude;
+    ctx.strokeStyle = UI_COLORS.splash.titleExtrude;
     ctx.lineWidth = 8.5;
     ctx.strokeText(ch, 0, 4);
     ctx.fillText(ch, 0, 4);
 
     // Rich chocolate-amber outer contour
-    ctx.strokeStyle = '#5c2b0e';
+    ctx.strokeStyle = UI_COLORS.splash.titleContour;
     ctx.lineWidth = 7.2;
     ctx.strokeText(ch, 0, 0);
 
     // Luscious warm cream-to-honey-gold vertical gradient fill
     const tg = ctx.createLinearGradient(0, -18, 0, 18);
-    tg.addColorStop(0.0, '#fffef6');
-    tg.addColorStop(0.45, '#ffefc0');
-    tg.addColorStop(1.0, '#ffb952');
+    tg.addColorStop(0.0, UI_COLORS.splash.titleGrad0);
+    tg.addColorStop(0.45, UI_COLORS.splash.titleGrad1);
+    tg.addColorStop(1.0, UI_COLORS.splash.titleGrad2);
     ctx.fillStyle = tg;
     ctx.fillText(ch, 0, 0);
     ctx.restore();
@@ -208,15 +209,15 @@ export function drawSplashScreen(r, ctx, nowMs) {
   const subH = 24;
   const subY = titleY + 38;
   ctx.save();
-  ctx.fillStyle = 'rgba(26, 30, 62, 0.56)';
+  ctx.fillStyle = UI_COLORS.splash.subBg;
   roundRectPath(ctx, cx - subW / 2, subY - subH / 2, subW, subH, 12);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 224, 162, 0.42)';
+  ctx.strokeStyle = UI_COLORS.splash.subBorder;
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
   ctx.font = fontSpec(11, 'bold');
-  drawOutlinedText(ctx, '单指多米诺 · 连锁像素画', cx, subY + 0.5, '#ffefd0', '#24274c', 2.2);
+  drawOutlinedText(ctx, '单指多米诺 · 连锁像素画', cx, subY + 0.5, UI_COLORS.splash.subText, UI_COLORS.splash.subStroke, 2.2);
 
   // -----------------------------------------------------------------------
   // 4) BOTTOM LOADING BAR + CLEAN 2-LINE HEALTH GAME ADVICE + VERSION CAPTION
@@ -225,19 +226,19 @@ export function drawSplashScreen(r, ctx, nowMs) {
   const barW = r.logicalW - 112;
   const barH = 18;
   if (!r.atlas.drawNineSlice(ctx, 'progress_bar_track', barX, barY, barW, barH, 0.4)) {
-    ctx.fillStyle = '#4f2a13';
+    ctx.fillStyle = UI_COLORS.progress.splashTrackFallback;
     roundRectPath(ctx, barX, barY, barW, barH, 9);
     ctx.fill();
   }
   const fillW = Math.max(16, Math.round((barW - 8) * progress));
   if (!r.atlas.drawNineSlice(ctx, 'progress_bar_fill', barX + 4, barY + 3, fillW, barH - 6, 0.35)) {
-    ctx.fillStyle = '#ff9633';
+    ctx.fillStyle = UI_COLORS.progress.splashFillFallback;
     roundRectPath(ctx, barX + 4, barY + 3, fillW, barH - 6, 6);
     ctx.fill();
   }
 
   ctx.font = fontSpec(11, 'bold');
-  drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, cx, barY + 29, '#e8ebff', '#23274a', 2.6);
+  drawOutlinedText(ctx, `正在摆放骨牌与颜料... ${Math.round(progress * 100)}%`, cx, barY + 29, UI_COLORS.splash.loadingText, UI_COLORS.splash.loadingStroke, 2.6);
 
   const adviceY1 = r.logicalH - safeBot - 39;
   const adviceY2 = r.logicalH - safeBot - 26;
@@ -249,8 +250,8 @@ export function drawSplashScreen(r, ctx, nowMs) {
     '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
     cx,
     adviceY1,
-    '#dce0f8',
-    '#202446',
+    UI_COLORS.splash.adviceText,
+    UI_COLORS.ink.nightStroke,
     2.0,
     'center'
   );
@@ -259,14 +260,14 @@ export function drawSplashScreen(r, ctx, nowMs) {
     '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。',
     cx,
     adviceY2,
-    '#dce0f8',
-    '#202446',
+    UI_COLORS.splash.adviceText,
+    UI_COLORS.ink.nightStroke,
     2.0,
     'center'
   );
   ctx.globalAlpha = 0.68;
   ctx.font = fontSpec(8.8, 'bold');
-  drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, cx, r.logicalH - safeBot - 10, '#cfd4f2', '#202446', 2.0);
+  drawOutlinedText(ctx, `v${GAME_VERSION} · 点击屏幕直接进入`, cx, r.logicalH - safeBot - 10, UI_COLORS.ink.inverseFooter, UI_COLORS.ink.nightStroke, 2.0);
   ctx.restore();
 
   r.hitBoxes.push({ id: 'skip_splash', x: 0, y: 0, w: r.logicalW, h: r.logicalH });

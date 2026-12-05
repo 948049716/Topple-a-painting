@@ -11,6 +11,7 @@ import { DominoCache } from './domino-cache.js';
 import { ParticlePool } from './particle-pool.js';
 import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
 import { UIAtlas } from './ui-atlas.js';
+import { UI_COLORS, UI_RGB, rgba } from './ui-tokens.js';
 import { drawComplianceFooter } from './ui-widgets.js';
 import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, drawSkinAmbientBackdrop, ensureTableCache } from './board-decor.js';
 import {
@@ -955,7 +956,7 @@ export class CanvasRenderer {
         // ignore read-only property
       }
     }
-    ctx.fillStyle = '#262b4f';
+    ctx.fillStyle = UI_COLORS.backdrop.physical;
     ctx.fillRect(0, 0, this.vp.width, this.vp.height);
 
     // Logical transform
@@ -1060,7 +1061,7 @@ export class CanvasRenderer {
     if (this.overlay !== 'none') {
       const pop = this.getModalPopState(nowMs);
       ctx.save();
-      ctx.fillStyle = `rgba(14, 16, 36, ${(0.64 * pop.alpha).toFixed(3)})`;
+      ctx.fillStyle = rgba(UI_RGB.modalScrim, 0.64 * pop.alpha);
       ctx.fillRect(0, 0, this.logicalW, this.logicalH);
       ctx.globalAlpha = pop.alpha;
       if (Math.abs(pop.scale - 1) > 0.001) {

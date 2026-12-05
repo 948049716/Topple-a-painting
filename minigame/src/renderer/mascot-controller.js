@@ -1,4 +1,6 @@
 // @ts-check
+import { UI_COLORS, UI_RGB, rgba } from './ui-tokens.js';
+
 /** @typedef {import('../../../types/domain.d.ts').EngineSnapshot} EngineSnapshot */
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('./canvas-renderer.js').CanvasRenderer} CanvasRenderer */
@@ -49,10 +51,10 @@ export function spawnMascotFx(r, skinId, mode, count) {
     ? ['star', 'drop', 'star']
     : ['leaf', 'note', 'star'];
   const colors = skinId === 'sakura_cat'
-    ? ['#ff7aa2', '#ffb6cc', '#ffd966']
+    ? UI_COLORS.mascot.fxColors.sakura_cat
     : skinId === 'starlight_whale'
-    ? ['#ffd966', '#7fd4ff', '#ff94b8']
-    : ['#74c958', '#ffd966', '#ff85a8'];
+    ? UI_COLORS.mascot.fxColors.starlight_whale
+    : UI_COLORS.mascot.fxColors.bamboo_panda;
 
   for (let i = 0; i < count; i++) {
     if (r.mascot.fx.length >= 24) r.mascot.fx.shift();
@@ -340,7 +342,7 @@ export function updateAndDrawMascotFx(r, ctx, dtSec) {
     ctx.scale(sc, sc);
     const s = p.size;
     ctx.fillStyle = p.color;
-    ctx.strokeStyle = '#472518';
+    ctx.strokeStyle = UI_COLORS.mascot.fxOutline;
     ctx.lineWidth = 1.1;
 
     if (p.kind === 'heart') {
@@ -572,7 +574,7 @@ export function drawLiveMascot(r, ctx, skin, snap, nowMs, dtSec) {
   const shadowScaleY = Math.max(0.58, 1 - liftRatio * 0.28);
   const shadowAlpha = Math.max(0.10, 0.23 * (1 - liftRatio * 0.45));
   ctx.save();
-  ctx.fillStyle = `rgba(32, 18, 28, ${shadowAlpha.toFixed(3)})`;
+  ctx.fillStyle = rgba(UI_RGB.mascotShadow, shadowAlpha);
   ctx.translate(pivotX, anchor.baseY + 1.5);
   ctx.scale(sz * 0.30 * shadowScaleX, sz * 0.065 * shadowScaleY);
   ctx.beginPath();

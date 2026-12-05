@@ -4,6 +4,7 @@ import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { selectMascotFrame } from '../mascot-controller.js';
 import { fontSpec } from '../ui-atlas.js';
+import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import { drawMiniDominoIcon, drawModalBackdrop, drawWoodBtn } from '../ui-widgets.js';
 
 /** @typedef {import('../../../../types/domain.d.ts').SkinDef} SkinDef */
@@ -79,7 +80,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
 
     const cardSp = isActive ? 'card_rank_row_me' : 'card_rank_row_normal';
     if (!r.atlas.drawNineSlice(ctx, cardSp, listX - 1, cy - 1, cardW + 2, cardH + 2, 0.35)) {
-      ctx.fillStyle = isActive ? '#fff2d4' : '#f4e6ce';
+      ctx.fillStyle = isActive ? UI_COLORS.surface.parchmentSkinActive : UI_COLORS.surface.parchmentRow;
       roundRectPath(ctx, listX, cy, cardW, cardH, 12);
       ctx.fill();
     }
@@ -95,7 +96,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
     // Audition golden highlight pulse around the preview board while playing timbre
     if (isAuditioning) {
       ctx.save();
-      ctx.strokeStyle = `rgba(255, 206, 74, ${(0.88 * (1 - audT * 0.7)).toFixed(3)})`;
+      ctx.strokeStyle = rgba(UI_RGB.auditionGold, 0.88 * (1 - audT * 0.7));
       ctx.lineWidth = 2.4;
       roundRectPath(ctx, sx - 1.5, sy - 1.5, sw + 3, sh + 3, 10);
       ctx.stroke();
@@ -137,8 +138,8 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         [sx + 4, sy + sh - 4],
         [sx + sw - 4, sy + sh - 4]
       ];
-      ctx.fillStyle = '#e5b864';
-      ctx.strokeStyle = '#472112';
+      ctx.fillStyle = UI_COLORS.wood.brassPinSmall;
+      ctx.strokeStyle = UI_COLORS.wood.brassStroke;
       ctx.lineWidth = 0.8;
       for (const [px, py] of pins) {
         ctx.beginPath();
@@ -170,10 +171,10 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
     const pillH = 13;
     const pillX = sx + (sw - pillW) / 2;
     const pillY = sy + sh - pillH - 4;
-    ctx.fillStyle = isAuditioning ? '#f08624' : 'rgba(42, 26, 16, 0.72)';
+    ctx.fillStyle = isAuditioning ? UI_COLORS.skins.auditionActiveBg : UI_COLORS.skins.auditionIdleBg;
     roundRectPath(ctx, pillX, pillY, pillW, pillH, 6.5);
     ctx.fill();
-    ctx.fillStyle = '#fff9ec';
+    ctx.fillStyle = UI_COLORS.skins.auditionText;
     const barHeights = isAuditioning
       ? [3.5 + Math.sin(audT * 18) * 1.5, 6.2, 4.2 + Math.cos(audT * 18) * 1.5]
       : [3.2, 5.6, 3.8];
@@ -202,19 +203,19 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
 
     // Skin title & sound label
     const infoX = sx + sw + 9;
-    ctx.fillStyle = '#422613';
+    ctx.fillStyle = UI_COLORS.ink.primaryDark;
     ctx.font = fontSpec(13, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(s.name, infoX, cy + 23);
 
-    ctx.fillStyle = '#855c39';
+    ctx.fillStyle = UI_COLORS.ink.body;
     ctx.font = fontSpec(9.8, 'bold');
     ctx.fillText(`音色：${s.soundName}`, infoX, cy + 44);
 
     // Unlock status / progress row
     if (isTrialActive && trial) {
-      ctx.fillStyle = '#d45a0a';
+      ctx.fillStyle = UI_COLORS.status.warningHighlight;
       ctx.font = fontSpec(9.8, '900');
       ctx.fillText(`试用中 · 试用剩 ${trial.remainingLevels} 关`, infoX, cy + 66);
     } else if (unlocked) {
@@ -225,17 +226,17 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
           : (s.unlockType === 'checkin'
             ? (checkInCount >= s.unlockTarget ? '✓ 签到满 3 天已解锁' : '✓ 已通过兑换码解锁')
             : (clearedLevels[s.unlockTarget] ? `✓ 通关第 ${s.unlockTarget} 关已解锁` : '✓ 已通过兑换码解锁')));
-      ctx.fillStyle = '#3f8f4d';
+      ctx.fillStyle = UI_COLORS.status.successText;
       ctx.font = fontSpec(9.8, 'bold');
       ctx.fillText(doneLabel, infoX, cy + 66);
     } else if (s.unlockType === 'free_gift') {
-      ctx.fillStyle = '#d45a0a';
+      ctx.fillStyle = UI_COLORS.status.warningHighlight;
       ctx.font = fontSpec(9.8, 'bold');
       ctx.fillText('限时福利 · 直接免费送', infoX, cy + 66);
     } else if (s.unlockType === 'checkin') {
       const shown = Math.min(s.unlockTarget, checkInCount);
       const label = `签到 ${shown}/${s.unlockTarget} 天`;
-      ctx.fillStyle = '#b86c14';
+      ctx.fillStyle = UI_COLORS.status.warningMuted;
       ctx.font = fontSpec(9.8, 'bold');
       ctx.fillText(label, infoX, cy + 66);
       const labelW = ctx.measureText(label).width;
@@ -244,15 +245,15 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         const dotX = infoX + labelW + 9 + d * 13;
         const dotY = cy + 66;
         const done = d < shown;
-        ctx.fillStyle = done ? '#52b362' : '#e6d4b5';
-        ctx.strokeStyle = done ? '#2c6e37' : '#a8895e';
+        ctx.fillStyle = done ? UI_COLORS.status.successStamp : UI_COLORS.skins.stampTodoBg;
+        ctx.strokeStyle = done ? UI_COLORS.status.successStampBorder : UI_COLORS.skins.stampTodoBorder;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(dotX, dotY, 4.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         if (done) {
-          ctx.fillStyle = '#fff';
+          ctx.fillStyle = UI_COLORS.ink.inverseShort;
           ctx.font = fontSpec(7, '900');
           ctx.textAlign = 'center';
           ctx.fillText('✓', dotX, dotY + 0.5);
@@ -260,7 +261,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
         }
       }
     } else {
-      ctx.fillStyle = '#b86c14';
+      ctx.fillStyle = UI_COLORS.status.warningMuted;
       ctx.font = fontSpec(9.8, 'bold');
       ctx.fillText(`通关第 ${s.unlockTarget} 关解锁`, infoX, cy + 66);
     }
@@ -334,7 +335,7 @@ export function drawSkinsOverlay(r, ctx, _skin, nowMs = 0) {
 
   if (maxScrollY > 0) {
     const thumb = r.skinsScroll.getThumbMetrics(listH, totalContentH, listH);
-    ctx.fillStyle = `rgba(130, 92, 56, ${(0.28 + r.skinsScroll.activeAlpha * 0.34).toFixed(3)})`;
+    ctx.fillStyle = rgba(UI_RGB.scrollThumbModal, 0.28 + r.skinsScroll.activeAlpha * 0.34);
     roundRectPath(ctx, listX + listW - 4, listY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
     ctx.fill();
   }

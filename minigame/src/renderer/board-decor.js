@@ -1,5 +1,6 @@
 // @ts-check
 import { roundRectPath } from './domino-cache.js';
+import { SKIN_AMBIENT_PALETTES, SKIN_FRAME_PALETTES, UI_COLORS, rgba } from './ui-tokens.js';
 
 /** @typedef {import('../../../types/domain.d.ts').SkinDef} SkinDef */
 /** @typedef {import('./canvas-renderer.js').CanvasRenderer} CanvasRenderer */
@@ -22,7 +23,7 @@ export function drawFallbackAwning(ctx, x, y, w, h, count) {
   ctx.save();
   for (let i = 0; i < count; i++) {
     const sx = x + i * sw;
-    ctx.fillStyle = i % 2 === 0 ? '#c44237' : '#f4dec0';
+    ctx.fillStyle = i % 2 === 0 ? UI_COLORS.wood.awningRed : UI_COLORS.wood.awningCream;
     ctx.beginPath();
     ctx.moveTo(sx, y);
     ctx.lineTo(sx + sw, y);
@@ -30,7 +31,7 @@ export function drawFallbackAwning(ctx, x, y, w, h, count) {
     ctx.arc(sx + sw / 2, y + h - sw * 0.4, sw / 2, 0, Math.PI);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#472414';
+    ctx.strokeStyle = UI_COLORS.wood.awningStroke;
     ctx.lineWidth = 1.4;
     ctx.stroke();
   }
@@ -50,16 +51,16 @@ export function drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
   ctx.translate(cx, cy);
   if (motif === 'dot') {
     const rad = Math.max(1.5, cs * 0.068);
-    ctx.fillStyle = 'rgba(42, 66, 30, 0.24)';
+    ctx.fillStyle = UI_COLORS.slotMotif.dotShadow;
     ctx.beginPath();
     ctx.arc(0, 0, rad, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 250, 224, 0.16)';
+    ctx.fillStyle = UI_COLORS.slotMotif.dotHighlight;
     ctx.beginPath();
     ctx.arc(0, rad * 0.42, rad * 0.65, 0, Math.PI * 2);
     ctx.fill();
   } else if (motif === 'paw') {
-    ctx.fillStyle = 'rgba(78, 32, 48, 0.14)';
+    ctx.fillStyle = UI_COLORS.slotMotif.paw;
     const rad = cs * 0.145;
     ctx.beginPath();
     ctx.arc(0, rad * 0.55, rad * 0.92, 0, Math.PI * 2);
@@ -76,7 +77,7 @@ export function drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
       ctx.fill();
     }
   } else if (motif === 'star') {
-    ctx.fillStyle = 'rgba(22, 32, 74, 0.18)';
+    ctx.fillStyle = UI_COLORS.slotMotif.star;
     const arm = cs * 0.23;
     const waist = cs * 0.068;
     ctx.beginPath();
@@ -98,8 +99,8 @@ export function drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
       ctx.fill();
     }
   } else if (motif === 'bamboo') {
-    ctx.strokeStyle = 'rgba(24, 62, 52, 0.16)';
-    ctx.fillStyle = 'rgba(24, 62, 52, 0.15)';
+    ctx.strokeStyle = UI_COLORS.slotMotif.bambooStroke;
+    ctx.fillStyle = UI_COLORS.slotMotif.bambooFill;
     ctx.lineWidth = Math.max(1.1, cs * 0.042);
     ctx.lineCap = 'round';
     const h = cs * 0.24;
@@ -141,22 +142,22 @@ export function drawRecessedSlotMotif(ctx, motif, cx, cy, cs) {
  */
 export function drawBrassPinStud(ctx, cx, cy) {
   ctx.save();
-  ctx.fillStyle = 'rgba(42, 18, 10, 0.36)';
+  ctx.fillStyle = UI_COLORS.wood.brassShadow;
   ctx.beginPath();
   ctx.arc(cx, cy + 1.0, 3.6, 0, Math.PI * 2);
   ctx.fill();
   const g = ctx.createLinearGradient(cx, cy - 3.2, cx, cy + 3.2);
-  g.addColorStop(0, '#f5d280');
-  g.addColorStop(0.55, '#d69e46');
-  g.addColorStop(1, '#9d6822');
+  g.addColorStop(0, UI_COLORS.wood.brassTop);
+  g.addColorStop(0.55, UI_COLORS.wood.brassMid);
+  g.addColorStop(1, UI_COLORS.wood.brassBot);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx, cy, 3.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#472112';
+  ctx.strokeStyle = UI_COLORS.wood.brassStroke;
   ctx.lineWidth = 1.1;
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255, 250, 226, 0.72)';
+  ctx.fillStyle = UI_COLORS.wood.brassSheen;
   ctx.beginPath();
   ctx.arc(cx - 1.0, cy - 1.0, 1.0, 0, Math.PI * 2);
   ctx.fill();
@@ -182,10 +183,10 @@ export function drawBambooCornerStubs(ctx, ox, oy, fw, fh) {
     [ox + fw - 8, oy + 20, 14, 9]
   ];
   for (const [sx, sy, sw, sh] of stubs) {
-    ctx.fillStyle = '#7bb84d';
+    ctx.fillStyle = UI_COLORS.wood.bambooStub;
     roundRectPath(ctx, sx, sy, sw, sh, 4);
     ctx.fill();
-    ctx.strokeStyle = '#2d4217';
+    ctx.strokeStyle = UI_COLORS.wood.bambooStroke;
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
@@ -248,10 +249,10 @@ export function drawSkinFrameDecor(r, ctx, skin, ox, oy, fw, fh) {
     for (let i = 1; i < sideSegs; i++) {
       const ny = oy + 30 + ((fh - 50) * i) / sideSegs;
       for (const nx of [ox + 1, ox + fw - 10]) {
-        ctx.fillStyle = '#477328';
+        ctx.fillStyle = UI_COLORS.wood.bambooNodeDark;
         roundRectPath(ctx, nx, ny - 2, 9, 4.2, 2);
         ctx.fill();
-        ctx.fillStyle = '#c2ec94';
+        ctx.fillStyle = UI_COLORS.wood.bambooNodeLight;
         roundRectPath(ctx, nx + 1, ny - 1.2, 7, 1.5, 1);
         ctx.fill();
       }
@@ -260,10 +261,10 @@ export function drawSkinFrameDecor(r, ctx, skin, ox, oy, fw, fh) {
     for (let i = 1; i < botSegs; i++) {
       const nx = ox + 28 + ((fw - 56) * i) / botSegs;
       const ny = oy + fh - 10;
-      ctx.fillStyle = '#477328';
+      ctx.fillStyle = UI_COLORS.wood.bambooNodeDark;
       roundRectPath(ctx, nx - 2, ny, 4.2, 9, 2);
       ctx.fill();
-      ctx.fillStyle = '#c2ec94';
+      ctx.fillStyle = UI_COLORS.wood.bambooNodeLight;
       roundRectPath(ctx, nx - 1.2, ny + 1, 1.5, 7, 1);
       ctx.fill();
     }
@@ -360,7 +361,7 @@ function drawWoodGrain(ctx, x, y, w, h, r, k) {
   ctx.save();
   roundRectPath(ctx, x, y, w, h, r);
   ctx.clip();
-  ctx.strokeStyle = 'rgba(58, 28, 12, 0.11)';
+  ctx.strokeStyle = UI_COLORS.surface.woodGrain;
   ctx.lineWidth = Math.max(0.7, 1.8 * k);
   // Subtle natural vertical wood grain along left & right frame stiles (zero horizontal cross-marks)
   const offsets = [7.5 * k, 14 * k];
@@ -403,35 +404,36 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
 
   ctx.save();
   // Grounded ambient drop shadow
-  ctx.fillStyle = 'rgba(14, 16, 38, 0.36)';
+  ctx.fillStyle = UI_COLORS.surface.boardDropShadow;
   roundRectPath(ctx, x + 2 * k, y + 9 * k, w, h, 34 * k);
   ctx.fill();
 
   const style = skin.id;
   if (style === 'sakura_cat') {
+    const fp = SKIN_FRAME_PALETTES.sakura_cat;
     const pad = 24 * k;
-    ctx.fillStyle = '#995e25';
+    ctx.fillStyle = fp.lip;
     roundRectPath(ctx, x, y + 6 * k, w, h, 32 * k);
     ctx.fill();
-    ctx.strokeStyle = '#472410';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
     const fg = ctx.createLinearGradient(x, y, x, y + h);
-    fg.addColorStop(0.0, '#f4ca84');
-    fg.addColorStop(0.45, '#dea358');
-    fg.addColorStop(1.0, '#be7e39');
+    fg.addColorStop(0.0, fp.grad0);
+    fg.addColorStop(0.45, fp.grad1);
+    fg.addColorStop(1.0, fp.grad2);
     ctx.fillStyle = fg;
     roundRectPath(ctx, x, y, w, h, 32 * k);
     ctx.fill();
     drawWoodGrain(ctx, x, y, w, h, 32 * k, k);
 
-    ctx.strokeStyle = 'rgba(255, 244, 212, 0.56)';
+    ctx.strokeStyle = fp.innerHighlight;
     ctx.lineWidth = Math.max(0.8, 3 * k);
     roundRectPath(ctx, x + 4.5 * k, y + 4.5 * k, w - 9 * k, h - 9 * k, 28 * k);
     ctx.stroke();
 
-    ctx.fillStyle = '#965b28';
+    ctx.fillStyle = fp.recess;
     roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 20 * k);
     ctx.fill();
 
@@ -439,50 +441,51 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
       ctx.fillStyle = innerBgOverride;
     } else {
       const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-      bg.addColorStop(0, skin.feltBg || '#ba8f96');
-      bg.addColorStop(1, skin.feltBgBot || '#a37881');
+      bg.addColorStop(0, skin.feltBg || fp.feltFallbackTop);
+      bg.addColorStop(1, skin.feltBgBot || fp.feltFallbackBot);
       ctx.fillStyle = bg;
     }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16 * k);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(72, 34, 46, 0.32)';
+    ctx.strokeStyle = fp.innerStroke;
     ctx.lineWidth = Math.max(0.8, 2.6 * k);
     ctx.stroke();
 
-    ctx.strokeStyle = '#472410';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     roundRectPath(ctx, x, y, w, h, 32 * k);
     ctx.stroke();
   } else if (style === 'starlight_whale') {
+    const fp = SKIN_FRAME_PALETTES.starlight_whale;
     const pad = 24 * k;
-    ctx.fillStyle = '#152245';
+    ctx.fillStyle = fp.lip;
     roundRectPath(ctx, x, y + 6 * k, w, h, 30 * k);
     ctx.fill();
-    ctx.strokeStyle = '#0e1730';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
     const fg = ctx.createLinearGradient(x, y, x, y + h);
-    fg.addColorStop(0.0, '#3e5a96');
-    fg.addColorStop(0.5, '#273f73');
-    fg.addColorStop(1.0, '#1b2d57');
+    fg.addColorStop(0.0, fp.grad0);
+    fg.addColorStop(0.5, fp.grad1);
+    fg.addColorStop(1.0, fp.grad2);
     ctx.fillStyle = fg;
     roundRectPath(ctx, x, y, w, h, 30 * k);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(176, 204, 255, 0.32)';
+    ctx.strokeStyle = fp.innerHighlight;
     ctx.lineWidth = Math.max(0.8, 2.6 * k);
     roundRectPath(ctx, x + 4 * k, y + 4 * k, w - 8 * k, h - 8 * k, 26 * k);
     ctx.stroke();
 
     const goldG = ctx.createLinearGradient(x, y, x + w, y + h);
-    goldG.addColorStop(0.0, '#f5d98e');
-    goldG.addColorStop(0.5, '#d4a652');
-    goldG.addColorStop(1.0, '#b58435');
+    goldG.addColorStop(0.0, fp.gold0);
+    goldG.addColorStop(0.5, fp.gold1);
+    goldG.addColorStop(1.0, fp.gold2);
     ctx.fillStyle = goldG;
     roundRectPath(ctx, x + pad - 7 * k, y + pad - 7 * k, w - (pad - 7 * k) * 2, h - (pad - 7 * k) * 2, 21 * k);
     ctx.fill();
-    ctx.strokeStyle = '#1b274a';
+    ctx.strokeStyle = fp.goldStroke;
     ctx.lineWidth = Math.max(0.7, 2 * k);
     ctx.stroke();
 
@@ -490,43 +493,44 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
       ctx.fillStyle = innerBgOverride;
     } else {
       const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-      bg.addColorStop(0, skin.feltBg || '#7080b0');
-      bg.addColorStop(1, skin.feltBgBot || '#5b6a99');
+      bg.addColorStop(0, skin.feltBg || fp.feltFallbackTop);
+      bg.addColorStop(1, skin.feltBgBot || fp.feltFallbackBot);
       ctx.fillStyle = bg;
     }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 15 * k);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(18, 26, 62, 0.36)';
+    ctx.strokeStyle = fp.innerStroke;
     ctx.lineWidth = Math.max(0.8, 2.6 * k);
     ctx.stroke();
 
-    ctx.strokeStyle = '#0e1730';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     roundRectPath(ctx, x, y, w, h, 30 * k);
     ctx.stroke();
   } else if (style === 'bamboo_panda') {
+    const fp = SKIN_FRAME_PALETTES.bamboo_panda;
     const pad = 24 * k;
-    ctx.fillStyle = '#3f6b24';
+    ctx.fillStyle = fp.lip;
     roundRectPath(ctx, x, y + 6 * k, w, h, 28 * k);
     ctx.fill();
-    ctx.strokeStyle = '#2d4217';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
     const fg = ctx.createLinearGradient(x, y, x, y + h);
-    fg.addColorStop(0.0, '#a6db74');
-    fg.addColorStop(0.45, '#78b84c');
-    fg.addColorStop(1.0, '#558c34');
+    fg.addColorStop(0.0, fp.grad0);
+    fg.addColorStop(0.45, fp.grad1);
+    fg.addColorStop(1.0, fp.grad2);
     ctx.fillStyle = fg;
     roundRectPath(ctx, x, y, w, h, 28 * k);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(232, 255, 194, 0.50)';
+    ctx.strokeStyle = fp.innerHighlight;
     ctx.lineWidth = Math.max(0.8, 3.2 * k);
     roundRectPath(ctx, x + 5 * k, y + 5 * k, w - 10 * k, h - 10 * k, 24 * k);
     ctx.stroke();
 
-    ctx.fillStyle = '#47732b';
+    ctx.fillStyle = fp.recess;
     roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 18 * k);
     ctx.fill();
 
@@ -534,52 +538,53 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
       ctx.fillStyle = innerBgOverride;
     } else {
       const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-      bg.addColorStop(0, skin.feltBg || '#89b3a7');
-      bg.addColorStop(1, skin.feltBgBot || '#749e92');
+      bg.addColorStop(0, skin.feltBg || fp.feltFallbackTop);
+      bg.addColorStop(1, skin.feltBgBot || fp.feltFallbackBot);
       ctx.fillStyle = bg;
     }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 14 * k);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(26, 58, 50, 0.30)';
+    ctx.strokeStyle = fp.innerStroke;
     ctx.lineWidth = Math.max(0.8, 2.6 * k);
     ctx.stroke();
 
-    ctx.strokeStyle = '#2d4217';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     roundRectPath(ctx, x, y, w, h, 28 * k);
     ctx.stroke();
   } else {
     // Classic humble warm chestnut wood frame (board + gallery + modal backdrop)
+    const fp = SKIN_FRAME_PALETTES.warm_wood;
     const pad = 22 * k;
-    ctx.fillStyle = '#5c2c1e';
+    ctx.fillStyle = fp.lip;
     roundRectPath(ctx, x, y + 6 * k, w, h, 32 * k);
     ctx.fill();
-    ctx.strokeStyle = '#3e1d13';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     ctx.stroke();
 
     const fg = ctx.createLinearGradient(x, y, x, y + h);
-    fg.addColorStop(0.0, '#a86949');
-    fg.addColorStop(0.5, '#91553b');
-    fg.addColorStop(1.0, '#75412b');
+    fg.addColorStop(0.0, fp.grad0);
+    fg.addColorStop(0.5, fp.grad1);
+    fg.addColorStop(1.0, fp.grad2);
     ctx.fillStyle = fg;
     roundRectPath(ctx, x, y, w, h, 32 * k);
     ctx.fill();
     drawWoodGrain(ctx, x, y, w, h, 32 * k, k);
 
-    ctx.strokeStyle = 'rgba(218, 164, 126, 0.48)';
+    ctx.strokeStyle = fp.innerHighlight;
     ctx.lineWidth = Math.max(0.8, 3.2 * k);
     roundRectPath(ctx, x + 4.5 * k, y + 4.5 * k, w - 9 * k, h - 9 * k, 28 * k);
     ctx.stroke();
 
     if (k >= 0.25) {
-      ctx.strokeStyle = 'rgba(64, 30, 18, 0.28)';
+      ctx.strokeStyle = fp.inlayGroove;
       ctx.lineWidth = Math.max(0.6, 1.6 * k);
       roundRectPath(ctx, x + 11 * k, y + 11 * k, w - 22 * k, h - 22 * k, 23 * k);
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#5e2f1d';
+    ctx.fillStyle = fp.recess;
     roundRectPath(ctx, x + pad - 5 * k, y + pad - 5 * k, w - (pad - 5 * k) * 2, h - (pad - 5 * k) * 2, 20 * k);
     ctx.fill();
 
@@ -587,17 +592,17 @@ export function drawBoardFrame(ctx, skin, ox, oy, fw, fh, frameScale = 0.36, inn
       ctx.fillStyle = innerBgOverride;
     } else {
       const bg = ctx.createLinearGradient(x, y + pad, x, y + h - pad);
-      bg.addColorStop(0, skin.feltBg || '#a6b788');
-      bg.addColorStop(1, skin.feltBgBot || skin.feltBg || '#8ea370');
+      bg.addColorStop(0, skin.feltBg || fp.feltFallbackTop);
+      bg.addColorStop(1, skin.feltBgBot || skin.feltBg || fp.feltFallbackBot);
       ctx.fillStyle = bg;
     }
     roundRectPath(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 16 * k);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(42, 26, 12, 0.28)';
+    ctx.strokeStyle = fp.innerStroke;
     ctx.lineWidth = Math.max(0.8, 2.5 * k);
     ctx.stroke();
 
-    ctx.strokeStyle = '#3e1d13';
+    ctx.strokeStyle = fp.stroke;
     ctx.lineWidth = strokeW;
     roundRectPath(ctx, x, y, w, h, 32 * k);
     ctx.stroke();
@@ -623,22 +628,12 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
   ctx.save();
   // 1) Subtle atmospheric tint veil harmonizing the shared night-village backdrop with active skin
   const veil = ctx.createLinearGradient(0, 0, 0, h);
-  if (skin.id === 'sakura_cat') {
-    veil.addColorStop(0.0, `rgba(255, 178, 204, ${(0.16 * intensity).toFixed(3)})`);
-    veil.addColorStop(0.55, `rgba(196, 114, 152, ${(0.10 * intensity).toFixed(3)})`);
-    veil.addColorStop(1.0, `rgba(74, 34, 66, ${(0.14 * intensity).toFixed(3)})`);
-  } else if (skin.id === 'starlight_whale') {
-    veil.addColorStop(0.0, `rgba(22, 48, 124, ${(0.22 * intensity).toFixed(3)})`);
-    veil.addColorStop(0.5, `rgba(42, 86, 168, ${(0.12 * intensity).toFixed(3)})`);
-    veil.addColorStop(1.0, `rgba(12, 22, 58, ${(0.20 * intensity).toFixed(3)})`);
-  } else if (skin.id === 'bamboo_panda') {
-    veil.addColorStop(0.0, `rgba(78, 164, 122, ${(0.16 * intensity).toFixed(3)})`);
-    veil.addColorStop(0.55, `rgba(44, 118, 94, ${(0.10 * intensity).toFixed(3)})`);
-    veil.addColorStop(1.0, `rgba(20, 56, 48, ${(0.16 * intensity).toFixed(3)})`);
-  } else {
-    veil.addColorStop(0.0, `rgba(255, 204, 134, ${(0.08 * intensity).toFixed(3)})`);
-    veil.addColorStop(0.55, `rgba(232, 164, 92, ${(0.04 * intensity).toFixed(3)})`);
-    veil.addColorStop(1.0, `rgba(28, 20, 42, ${(0.06 * intensity).toFixed(3)})`);
+  const ambKey = skin.id === 'sakura_cat' || skin.id === 'starlight_whale' || skin.id === 'bamboo_panda'
+    ? skin.id
+    : 'warm_wood';
+  const ambPal = SKIN_AMBIENT_PALETTES[ambKey];
+  for (const s of ambPal.veil) {
+    veil.addColorStop(s.stop, rgba(s.rgb, s.alpha * intensity));
   }
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, w, h);
@@ -651,6 +646,7 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
     const speed = 0.018 + (i % 4) * 0.006;
 
     if (skin.id === 'sakura_cat') {
+      const motes = SKIN_AMBIENT_PALETTES.sakura_cat.motes;
       // Drifting gently tumbling sakura petals
       const py = ((seedY + tSec * speed) % 1.08 - 0.04) * h;
       const px = ((seedX + tSec * 0.014 + Math.sin(tSec * 0.9 + i * 1.3) * 0.04) % 1.08 + 1.08) % 1.08 * w - w * 0.04;
@@ -661,12 +657,13 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
       ctx.translate(px, py);
       ctx.rotate(tSec * (0.65 + (i % 3) * 0.25) + i);
       ctx.scale(sz * 1.15, sz * 0.58);
-      ctx.fillStyle = i % 2 === 0 ? '#ffd0e0' : '#ffb2ca';
+      ctx.fillStyle = motes[i % 2];
       ctx.beginPath();
       ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (skin.id === 'starlight_whale') {
+      const motes = SKIN_AMBIENT_PALETTES.starlight_whale.motes;
       // Soft twinkling starlight sparkles floating across upper & side sky
       const px = seedX * w;
       const py = seedY * h;
@@ -677,7 +674,7 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.translate(px, py);
-      ctx.fillStyle = i % 3 === 0 ? '#9ce6ff' : (i % 3 === 1 ? '#fff4c4' : '#d8e8ff');
+      ctx.fillStyle = motes[i % 3];
       ctx.beginPath();
       ctx.moveTo(0, -arm);
       ctx.lineTo(waist, -waist);
@@ -691,6 +688,7 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
       ctx.fill();
       ctx.restore();
     } else if (skin.id === 'bamboo_panda') {
+      const pandaAmb = SKIN_AMBIENT_PALETTES.bamboo_panda;
       // Swaying courtyard bamboo leaves & pale jade fireflies
       const py = ((seedY + tSec * speed * 0.85) % 1.08 - 0.04) * h;
       const px = ((seedX + Math.sin(tSec * 1.1 + i * 1.7) * 0.05) % 1.06 + 1.06) % 1.06 * w - w * 0.03;
@@ -699,7 +697,7 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.translate(px, py);
       if (i % 3 === 0) {
-        ctx.fillStyle = '#e8ffba';
+        ctx.fillStyle = pandaAmb.firefly;
         ctx.beginPath();
         ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -707,13 +705,14 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
         const len = 4.0 + (i % 3) * 1.2;
         ctx.rotate(Math.sin(tSec * 1.2 + i) * 0.65 - 0.35);
         ctx.scale(len, len * 0.36);
-        ctx.fillStyle = i % 2 === 0 ? '#a8e27d' : '#7ec868';
+        ctx.fillStyle = pandaAmb.leaves[i % 2];
         ctx.beginPath();
         ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     } else {
+      const motes = SKIN_AMBIENT_PALETTES.warm_wood.motes;
       // Warm sunlit atelier golden dust motes drifting gently upward
       const py = ((seedY - tSec * speed * 0.65) % 1 + 1) % 1 * h;
       const px = ((seedX + Math.sin(tSec * 0.75 + i * 1.9) * 0.03) % 1 + 1) % 1 * w;
@@ -721,7 +720,7 @@ export function drawSkinAmbientBackdrop(ctx, skin, w, h, nowMs, intensity = 1) {
       const rad = 1.6 + (i % 3) * 0.7;
       ctx.save();
       ctx.globalAlpha = Math.max(0, (0.14 + 0.26 * pulse) * intensity);
-      ctx.fillStyle = i % 2 === 0 ? '#ffe59c' : '#ffd27a';
+      ctx.fillStyle = motes[i % 2];
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
@@ -773,7 +772,7 @@ export function ensureTableCache(r, skin) {
   const localGy = gridY - frameY + oy;
   const step = cellSize + gap;
   const slotR = Math.max(4, cellSize * 0.22);
-  tctx.fillStyle = skin.slotFill || 'rgba(0, 0, 0, 0.08)';
+  tctx.fillStyle = skin.slotFill || UI_COLORS.slotMotif.defaultSlot;
   for (let row = 0; row < H; row++) {
     for (let col = 0; col < W; col++) {
       const cx = localGx + col * step;

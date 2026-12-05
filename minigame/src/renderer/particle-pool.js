@@ -1,4 +1,5 @@
 // @ts-check
+import { UI_COLORS } from './ui-tokens.js';
 
 /**
  * Fixed-capacity 384-slot zero-GC particle pool (swap-remove + ring overwrite when saturated)
@@ -23,7 +24,7 @@ export class ParticlePool {
     /** 0 = rect (dust/confetti), 1 = 4-point star (split burst), 2 = circle (turn spark/glow) */
     this.shape = new Uint8Array(capacity);
     /** @type {string[]} */
-    this.color = new Array(capacity).fill('#fff');
+    this.color = new Array(capacity).fill(UI_COLORS.ink.inverseShort);
   }
 
   clear() {
@@ -82,7 +83,7 @@ export class ParticlePool {
       const spd = 25 + Math.random() * 45;
       const col = colors && colors.length
         ? colors[k % colors.length]
-        : 'rgba(255,250,235,0.92)';
+        : UI_COLORS.particles.defaultDust;
       this.spawn(
         cx,
         cy,
@@ -106,7 +107,8 @@ export class ParticlePool {
    * @param {readonly string[]} [colors]
    */
   spawnSplitBurst(cx, cy, colors) {
-    const pal = ['#ffe478', '#ffb738', '#fff8d4', (colors && colors[0]) || '#ffd27a'];
+    const base = UI_COLORS.particles.splitBurst;
+    const pal = [base[0], base[1], base[2], (colors && colors[0]) || base[3]];
     for (let k = 0; k < 6; k++) {
       const ang = (k / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
       const spd = 48 + Math.random() * 42;
@@ -134,7 +136,7 @@ export class ParticlePool {
    * @param {number} dy
    */
   spawnTurnSpark(cx, cy, dx, dy) {
-    const pal = ['#8fd6ff', '#5cb4ff', '#e4f6ff'];
+    const pal = UI_COLORS.particles.turnSpark;
     for (let k = 0; k < 4; k++) {
       const spread = (Math.random() - 0.5) * 38;
       const fwd = 56 + Math.random() * 48;
@@ -162,7 +164,7 @@ export class ParticlePool {
    * @param {number} cy
    */
   spawnHeavyCrack(cx, cy) {
-    const pal = ['#ffd97d', '#c68b59', '#fff4d2', '#a86538'];
+    const pal = UI_COLORS.particles.heavyCrack;
     for (let k = 0; k < 6; k++) {
       const ang = (k / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
       const spd = 42 + Math.random() * 44;
@@ -190,7 +192,7 @@ export class ParticlePool {
    * @param {number} dy
    */
   spawnBridgeShimmer(cx, cy, dx, dy) {
-    const pal = ['#fff5b8', '#a6e3ff', '#ffe27a'];
+    const pal = UI_COLORS.particles.bridgeShimmer;
     for (let k = 0; k < 4; k++) {
       const spread = (Math.random() - 0.5) * 26;
       const fwd = 44 + Math.random() * 38;

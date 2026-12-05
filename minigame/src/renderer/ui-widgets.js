@@ -3,6 +3,7 @@ import { ART_PALETTE, GAME_VERSION, getSkinById } from '../core/constants.js';
 import { drawBoardFrame, drawFallbackAwning } from './board-decor.js';
 import { getSpecialTilePalette, roundRectPath } from './domino-cache.js';
 import { drawOutlinedText, fontSpec } from './ui-atlas.js';
+import { PILL_PALETTES, UI_COLORS } from './ui-tokens.js';
 
 export { drawFallbackAwning };
 
@@ -106,10 +107,10 @@ export function drawRichText(r, ctx, text, x, y, fontSize, fill, align = 'left',
 export function drawHangingWoodSign(r, ctx, x, y, w, h, title, subtitle) {
   if (!r.atlas.drawSprite(ctx, 'sign_hanging_wood', x, y - h * 0.44, w, h * 1.48)) {
     ctx.save();
-    ctx.fillStyle = '#8b512c';
+    ctx.fillStyle = UI_COLORS.wood.fallbackFill;
     roundRectPath(ctx, x, y, w, h, 10);
     ctx.fill();
-    ctx.strokeStyle = '#3a1e0e';
+    ctx.strokeStyle = UI_COLORS.wood.fallbackStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -125,9 +126,9 @@ export function drawHangingWoodSign(r, ctx, x, y, w, h, title, subtitle) {
       sz -= 1;
       ctx.font = fontSpec(sz, '900');
     }
-    drawOutlinedText(ctx, title, 0, -7, '#fff7e6', '#3a1e0e', 4.2);
+    drawOutlinedText(ctx, title, 0, -7, UI_COLORS.ink.inverseWarm, UI_COLORS.ink.woodStroke, 4.2);
     ctx.font = fontSpec(10, 'bold');
-    drawOutlinedText(ctx, subtitle, 0, 14, '#ffe1a6', '#3a1e0e', 2.4);
+    drawOutlinedText(ctx, subtitle, 0, 14, UI_COLORS.ink.inverseGold, UI_COLORS.ink.woodStroke, 2.4);
   } else {
     let sz = 14;
     ctx.font = fontSpec(sz, '900');
@@ -135,7 +136,7 @@ export function drawHangingWoodSign(r, ctx, x, y, w, h, title, subtitle) {
       sz -= 0.5;
       ctx.font = fontSpec(sz, '900');
     }
-    drawOutlinedText(ctx, title, 0, 0, '#fff7e6', '#3a1e0e', 3.0);
+    drawOutlinedText(ctx, title, 0, 0, UI_COLORS.ink.inverseWarm, UI_COLORS.ink.woodStroke, 3.0);
   }
   ctx.restore();
 }
@@ -162,11 +163,11 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
   }
   if (!r.atlas.drawSprite(ctx, spriteName, cx - size / 2, cy - size / 2 + 1, size, size * 1.05)) {
     ctx.save();
-    ctx.fillStyle = '#8b512c';
+    ctx.fillStyle = UI_COLORS.wood.fallbackFill;
     ctx.beginPath();
     ctx.arc(cx, cy, rad, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#3a1e0e';
+    ctx.strokeStyle = UI_COLORS.wood.fallbackStroke;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
@@ -174,7 +175,7 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
   if (redDot) {
     if (!r.atlas.drawSprite(ctx, 'badge_red_dot', cx + rad - 9, cy - rad - 3, 13, 13)) {
       ctx.save();
-      ctx.fillStyle = '#e63329';
+      ctx.fillStyle = UI_COLORS.status.dangerRedDot;
       ctx.beginPath();
       ctx.arc(cx + rad - 3, cy - rad + 3, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -184,7 +185,7 @@ export function drawWoodCircleBtn(r, ctx, cx, cy, rad, spriteName, id, subLabel,
   ctx.restore();
   if (subLabel) {
     ctx.font = fontSpec(9, 'bold');
-    drawOutlinedText(ctx, subLabel, cx, cy + rad + 8, '#e8e2ff', '#25294c', 2.2);
+    drawOutlinedText(ctx, subLabel, cx, cy + rad + 8, UI_COLORS.ink.inverseSubLabel, UI_COLORS.ink.nightStrokeSub, 2.2);
   }
   r.hitBoxes.push({ id, x: cx - rad - 2, y: cy - rad - 2, w: rad * 2 + 4, h: rad * 2 + (subLabel ? 14 : 4) });
 }
@@ -205,36 +206,12 @@ export function drawStorybookPill(ctx, x, y, w, h, variant, disabled, pressed = 
   const isDis = disabled && variant !== 'green';
   const isPressed = Boolean(pressed && !disabled);
   const pal = variant === 'orange' && !isDis
-    ? {
-        out: '#4a1e08',
-        lipTop: '#b04e10', lipBot: '#863506', crease: '#752c04',
-        top: '#f7a542', upper: '#ee8b28', mid: '#e2761a', bot: '#d16310',
-        rimTop: '#ffd58c', rimBot: 'rgba(130, 48, 6, 0.34)',
-        spec: 'rgba(255, 246, 214, 0.44)'
-      }
+    ? PILL_PALETTES.orange
     : variant === 'green'
-    ? {
-        out: '#1b3d20',
-        lipTop: '#2e6b37', lipBot: '#204e26', crease: '#1b4220',
-        top: '#6cbd71', upper: '#55a95c', mid: '#47964e', bot: '#3a8241',
-        rimTop: '#a9e8ad', rimBot: 'rgba(24, 68, 30, 0.34)',
-        spec: 'rgba(234, 255, 236, 0.38)'
-      }
+    ? PILL_PALETTES.green
     : isDis
-    ? {
-        out: '#352922',
-        lipTop: '#52443b', lipBot: '#3f342d', crease: '#382d27',
-        top: '#8a786b', upper: '#7d6b5f', mid: '#716054', bot: '#645449',
-        rimTop: '#afa094', rimBot: 'rgba(48, 36, 30, 0.32)',
-        spec: 'rgba(242, 234, 224, 0.20)'
-      }
-    : {
-        out: '#3e1d13',
-        lipTop: '#713a2a', lipBot: '#5c2c1e', crease: '#5e291a',
-        top: '#a56748', upper: '#a06243', mid: '#975b40', bot: '#8a503a',
-        rimTop: '#c28a68', rimBot: 'rgba(72, 30, 18, 0.34)',
-        spec: 'rgba(255, 224, 196, 0.36)'
-      };
+    ? PILL_PALETTES.disabled
+    : PILL_PALETTES.wood;
 
   const baseLip = Math.max(2.6, Math.min(4.2, h * 0.105));
   const pressShift = isPressed ? Math.min(2.1, baseLip * 0.58) : 0;
@@ -246,7 +223,7 @@ export function drawStorybookPill(ctx, x, y, w, h, variant, disabled, pressed = 
   const faceR = Math.min(w / 2, faceH / 2);
 
   ctx.save();
-  ctx.fillStyle = isPressed ? 'rgba(18, 16, 40, 0.22)' : 'rgba(18, 16, 40, 0.34)';
+  ctx.fillStyle = isPressed ? PILL_PALETTES.shadowPressed : PILL_PALETTES.shadowNormal;
   roundRectPath(ctx, x + 0.5, drawY + (isPressed ? 1.5 : 3.2), w - 1, drawH, rad);
   ctx.fill();
 
@@ -342,13 +319,15 @@ export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
   if (iconSprite) {
     r.atlas.drawSprite(ctx, iconSprite, startX, cy - icSize / 2, icSize, icSize);
   }
-  const strokeCol = variant === 'orange' && !disabled ? '#4a1f06' : (variant === 'green' ? '#183d1e' : '#3e1d13');
-  const textCol = disabled && variant !== 'green' ? '#ded1c4' : '#fffaf0';
+  const strokeCol = variant === 'orange' && !disabled
+    ? UI_COLORS.ink.orangeStroke
+    : (variant === 'green' ? UI_COLORS.ink.greenStroke : UI_COLORS.ink.woodStrokeDark);
+  const textCol = disabled && variant !== 'green' ? UI_COLORS.ink.inverseButtonDisabled : UI_COLORS.ink.inverseCream;
   drawOutlinedText(ctx, label, startX + icSize + icGap + textW / 2, cy + 0.5, textCol, strokeCol, 2.8);
 
   if (redDot && !disabled) {
     if (!r.atlas.drawSprite(ctx, 'badge_red_dot', x + w - 14, y - 4 + (pressed ? 1.5 : 0), 16, 16)) {
-      ctx.fillStyle = '#e63329';
+      ctx.fillStyle = UI_COLORS.status.dangerRedDot;
       ctx.beginPath();
       ctx.arc(x + w - 6, y + 4 + (pressed ? 1.5 : 0), 5, 0, Math.PI * 2);
       ctx.fill();
@@ -369,7 +348,7 @@ export function drawComplianceFooter(r, ctx) {
   ctx.save();
   ctx.globalAlpha = 0.72;
   ctx.font = fontSpec(9.5, 'bold');
-  drawOutlinedText(ctx, `v${GAME_VERSION}`, r.logicalW / 2, fy, '#cfd4f2', '#202446', 2.0, 'center');
+  drawOutlinedText(ctx, `v${GAME_VERSION}`, r.logicalW / 2, fy, UI_COLORS.ink.inverseFooter, UI_COLORS.ink.nightStroke, 2.0, 'center');
   ctx.restore();
 }
 
@@ -386,14 +365,14 @@ export function drawComplianceFooter(r, ctx) {
 export function drawModalBackdrop(r, ctx, title, subtitle, my = 58, mh = r.logicalH - 96) {
   if (r.overlay === 'none') {
     ctx.save();
-    ctx.fillStyle = 'rgba(14, 16, 36, 0.64)';
+    ctx.fillStyle = UI_COLORS.backdrop.modalScrim;
     ctx.fillRect(0, 0, r.logicalW, r.logicalH);
     ctx.restore();
   }
 
   const mx = 14;
   const mw = r.logicalW - 28;
-  drawBoardFrame(ctx, getSkinById('warm_wood'), mx, my, mw, mh, 0.36, '#faf0dc');
+  drawBoardFrame(ctx, getSkinById('warm_wood'), mx, my, mw, mh, 0.36, UI_COLORS.surface.parchment);
   if (r.atlas.loaded && r.atlas.has('awning_strip_red_cream')) {
     r.atlas.drawSprite(ctx, 'awning_strip_red_cream', mx + 12, my - 7, mw - 24, 34);
   } else {
@@ -401,13 +380,13 @@ export function drawModalBackdrop(r, ctx, title, subtitle, my = 58, mh = r.logic
   }
 
   ctx.save();
-  ctx.fillStyle = '#4a2b17';
+  ctx.fillStyle = UI_COLORS.ink.primary;
   ctx.font = fontSpec(17, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, mx + 18, my + 44);
   ctx.restore();
-  drawRichText(r, ctx, subtitle, mx + 18, my + 63, 10, '#8b6340', 'left');
+  drawRichText(r, ctx, subtitle, mx + 18, my + 63, 10, UI_COLORS.ink.secondary, 'left');
 
   drawWoodCircleBtn(r, ctx, mx + mw - 28, my + 48, 15, 'btn_circle_close', 'close_overlay');
 }
@@ -444,14 +423,14 @@ export function drawCircularAvatar(r, ctx, cx, cy, rad, avatarUrl, fallbackColor
     ctx.drawImage(img, cx - rad, cy - rad, rad * 2, rad * 2);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = UI_COLORS.ink.inverseShort;
     ctx.font = fontSpec(Math.max(9, Math.round(rad * 0.92)), 'bold');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(fallbackLabel || '画', cx, cy + 0.5);
   }
 
-  ctx.strokeStyle = '#5a351c';
+  ctx.strokeStyle = UI_COLORS.avatar.border;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(cx, cy, rad, 0, Math.PI * 2);
@@ -478,7 +457,7 @@ export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
 
   if (tp === '=') {
     ctx.save();
-    ctx.fillStyle = 'rgba(20, 26, 44, 0.22)';
+    ctx.fillStyle = UI_COLORS.domino.miniBridgeShadow;
     roundRectPath(ctx, x + 0.5, y + depth + 0.8, size - 1, h, rad);
     ctx.fill();
     const deckG = ctx.createLinearGradient(x, y, x, y + h);
@@ -618,7 +597,7 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
   const oy = y + (h - sub * lv.H) / 2;
   const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
   ctx.save();
-  ctx.fillStyle = '#3b2216';
+  ctx.fillStyle = UI_COLORS.pixel.contourDark;
   for (let gy = 0; gy < lv.H; gy++) {
     for (let gx = 0; gx < lv.W; gx++) {
       if (!lv.colors[gy * lv.W + gx]) continue;
@@ -636,7 +615,7 @@ export function drawMiniArt(r, ctx, lv, x, y, w, h) {
       if (!ch) continue;
       const rightFilled = gx + 1 < lv.W && Boolean(lv.colors[gy * lv.W + (gx + 1)]);
       const botFilled = gy + 1 < lv.H && Boolean(lv.colors[(gy + 1) * lv.W + gx]);
-      ctx.fillStyle = ART_PALETTE[ch] || '#f59d45';
+      ctx.fillStyle = ART_PALETTE[ch] || UI_COLORS.pixel.fallbackOrange;
       ctx.fillRect(
         ox + gx * sub,
         oy + gy * sub,

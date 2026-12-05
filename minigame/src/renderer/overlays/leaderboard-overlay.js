@@ -2,6 +2,7 @@
 import { buildLeaderboard } from '../../core/leaderboard.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
+import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import {
   drawCircularAvatar,
   drawModalBackdrop,
@@ -184,8 +185,8 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
     }
     const shared = r.platform.getOpenDataCanvas ? r.platform.getOpenDataCanvas() : null;
     ctx.save();
-    // Match modal parchment backdrop so each #f4e6ce friend card stands out cleanly like Global tabs
-    ctx.fillStyle = '#faf0dc';
+    // Match modal parchment backdrop so each friend card stands out cleanly like Global tabs
+    ctx.fillStyle = UI_COLORS.surface.parchment;
     roundRectPath(ctx, listX, listY, listW, listH, 10);
     ctx.fill();
     if (shared && shared.width > 0 && shared.height > 0) {
@@ -201,15 +202,15 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
     r.rankScroll.jumpTo(0);
     r.rankScrollY = 0;
     ctx.save();
-    ctx.fillStyle = '#faf0dc';
+    ctx.fillStyle = UI_COLORS.surface.parchment;
     roundRectPath(ctx, listX, listY, listW, listH, 10);
     ctx.fill();
-    ctx.fillStyle = '#855a37';
+    ctx.fillStyle = UI_COLORS.ink.bodyWarm;
     ctx.font = fontSpec(13, 'bold');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('正在读取全服排行榜...', listX + listW / 2, listY + listH / 2 - 10);
-    ctx.fillStyle = '#a07953';
+    ctx.fillStyle = UI_COLORS.ink.muted;
     ctx.font = fontSpec(10.5, 'bold');
     ctx.fillText('实时同步画师战绩中，请稍候', listX + listW / 2, listY + listH / 2 + 12);
     ctx.restore();
@@ -233,10 +234,10 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
       const rowW = listW - (r.rankMaxScrollY > 0 ? 7 : 0);
       const rowSp = entry.isMe ? 'card_rank_row_me' : 'card_rank_row_normal';
       if (!r.atlas.drawNineSlice(ctx, rowSp, listX - 1, ry - 1, rowW + 2, rowH + 2, 0.35)) {
-        ctx.fillStyle = entry.isMe ? '#fff0cf' : '#f4e6ce';
+        ctx.fillStyle = entry.isMe ? UI_COLORS.surface.parchmentRowMe : UI_COLORS.surface.parchmentRow;
         roundRectPath(ctx, listX, ry, rowW, rowH, 10);
         ctx.fill();
-        ctx.strokeStyle = entry.isMe ? '#f08b22' : '#d6bc96';
+        ctx.strokeStyle = entry.isMe ? UI_COLORS.leaderboard.rowMeBorder : UI_COLORS.leaderboard.rowNormalBorder;
         ctx.lineWidth = entry.isMe ? 1.8 : 1;
         ctx.stroke();
       }
@@ -246,13 +247,13 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
       if (entry.rank <= 3) {
         const mSp = `medal_rank_${entry.rank}`;
         if (!r.atlas.drawSprite(ctx, mSp, rx - 11, rcy - 11, 22, 22)) {
-          ctx.fillStyle = '#f2b705';
+          ctx.fillStyle = UI_COLORS.leaderboard.medalGoldFallback;
           ctx.beginPath();
           ctx.arc(rx, rcy, 10, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        ctx.fillStyle = entry.isMe ? '#cf5f0c' : '#805b3a';
+        ctx.fillStyle = entry.isMe ? UI_COLORS.leaderboard.rankMeInk : UI_COLORS.leaderboard.rankNormalInk;
         ctx.font = fontSpec(12, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -262,7 +263,7 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
       // Painter circular avatar (real WeChat portrait or colored initial medallion)
       drawCircularAvatar(r, ctx, listX + 46, rcy, 12, entry.avatarUrl, entry.avatarColor, entry.avatarLabel);
 
-      ctx.fillStyle = entry.isMe ? '#b54d05' : '#422714';
+      ctx.fillStyle = entry.isMe ? UI_COLORS.leaderboard.nameMeInk : UI_COLORS.ink.primarySoft;
       ctx.font = fontSpec(12, '900');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -272,21 +273,21 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
       const rightX = listX + rowW - 10;
       ctx.textAlign = 'right';
       if (activeTab === 'chain') {
-        ctx.fillStyle = '#cf5f0c';
+        ctx.fillStyle = UI_COLORS.leaderboard.rankMeInk;
         ctx.font = fontSpec(12, '900');
         ctx.fillText(`最高 ×${entry.bestChain} 连`, rightX, ry + 14);
-        drawRichText(r, ctx, `${entry.clearedCount}/${totalLevels} 画 · ★ ${entry.goldFrames}`, rightX, ry + 29, 9.5, '#855c39', 'right');
+        drawRichText(r, ctx, `${entry.clearedCount}/${totalLevels} 画 · ★ ${entry.goldFrames}`, rightX, ry + 29, 9.5, UI_COLORS.ink.body, 'right');
       } else {
-        ctx.fillStyle = '#3d2210';
+        ctx.fillStyle = UI_COLORS.ink.primaryDeep;
         ctx.font = fontSpec(12, '900');
         ctx.fillText(`${entry.clearedCount}/${totalLevels} 画`, rightX, ry + 14);
-        drawRichText(r, ctx, `★ ${entry.goldFrames} 金框 · ×${entry.bestChain}连`, rightX, ry + 29, 9.5, '#b87e0c', 'right');
+        drawRichText(r, ctx, `★ ${entry.goldFrames} 金框 · ×${entry.bestChain}连`, rightX, ry + 29, 9.5, UI_COLORS.leaderboard.goldStatInk, 'right');
       }
     }
 
     if (r.rankMaxScrollY > 0) {
       const thumb = r.rankScroll.getThumbMetrics(listH, totalContentH, listH);
-      ctx.fillStyle = `rgba(130, 92, 56, ${(0.28 + r.rankScroll.activeAlpha * 0.34).toFixed(3)})`;
+      ctx.fillStyle = rgba(UI_RGB.scrollThumbModal, 0.28 + r.rankScroll.activeAlpha * 0.34);
       roundRectPath(ctx, listX + listW - 4, listY + thumb.thumbPos, 3.5, thumb.thumbLen, 2);
       ctx.fill();
     }
@@ -295,14 +296,14 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
 
   // Pinned My-Rank golden bar
   ctx.save();
-  ctx.fillStyle = '#ffefd0';
-  ctx.strokeStyle = '#e8a215';
+  ctx.fillStyle = UI_COLORS.leaderboard.myBarBg;
+  ctx.strokeStyle = UI_COLORS.leaderboard.myBarBorder;
   ctx.lineWidth = 1.8;
   roundRectPath(ctx, listX, myCardY, listW, myCardH, 10);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#472610';
+  ctx.fillStyle = UI_COLORS.ink.myBarTitle;
   ctx.font = fontSpec(12, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -319,12 +320,12 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
     listX + listW - 10,
     myCardY + 15,
     11,
-    '#c45b0a',
+    UI_COLORS.leaderboard.myBarValue,
     'right',
     { weight: '900' }
   );
 
-  ctx.fillStyle = '#875b34';
+  ctx.fillStyle = UI_COLORS.leaderboard.myBarHint;
   ctx.font = fontSpec(10, 'bold');
   ctx.textAlign = 'left';
   const myHint = isLoadingCloud ? '正在同步全服最新排名...' : rankData.nextTargetHint;

@@ -3,6 +3,7 @@ import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
+import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import { drawMiniArt, drawModalBackdrop, drawRichText, drawWoodBtn } from '../ui-widgets.js';
 
 /** @typedef {import('../../../../types/domain.d.ts').CompiledLevel} CompiledLevel */
@@ -116,23 +117,23 @@ function drawCollagePageCells(r, ctx, set, pageX, fy, fw, fh, scrollY, pad, gap,
     const isGold = Boolean(rec && rec.perfect);
     ctx.save();
     if (isCleared) {
-      ctx.fillStyle = isGold ? 'rgba(255, 249, 224, 0.34)' : 'rgba(255, 251, 240, 0.24)';
+      ctx.fillStyle = isGold ? UI_COLORS.collage.cellGoldBg : UI_COLORS.collage.cellClearedBg;
       roundRectPath(ctx, x, y, cw, ch, 6);
       ctx.fill();
       if (isGold) {
-        ctx.strokeStyle = 'rgba(242, 186, 48, 0.72)';
+        ctx.strokeStyle = UI_COLORS.collage.cellGoldBorder;
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
       drawMiniArt(r, ctx, lv, x + 4, y + 3, cw - 8, ch - 16);
       ctx.font = fontSpec(count <= 12 ? 10 : 8.5, 'bold');
-      drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, '#fff9ec', '#3d4c2a', 1.8);
+      drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 6, UI_COLORS.collage.cellLabelFill, UI_COLORS.collage.cellLabelStroke, 1.8);
     } else {
       // Cozy unlit picture frame slot waiting to be illuminated on the collection wall
-      ctx.fillStyle = 'rgba(54, 42, 26, 0.16)';
+      ctx.fillStyle = UI_COLORS.collage.cellLockedBg;
       roundRectPath(ctx, x, y, cw, ch, 6);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 244, 218, 0.28)';
+      ctx.strokeStyle = UI_COLORS.collage.cellLockedDash;
       ctx.lineWidth = 1;
       if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 3]);
       roundRectPath(ctx, x + 3, y + 3, cw - 6, ch - 6, 4.5);
@@ -144,7 +145,7 @@ function drawCollagePageCells(r, ctx, set, pageX, fy, fw, fh, scrollY, pad, gap,
         r.atlas.drawSprite(ctx, 'icon_lock_wood', x + (cw - lsz) / 2, y + (ch - lsz) * 0.38, lsz, lsz);
         ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = 'rgba(255, 249, 236, 0.80)';
+      ctx.fillStyle = UI_COLORS.collage.cellLockedText;
       ctx.font = fontSpec(9.5, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -231,7 +232,7 @@ export function drawCollageOverlay(r, ctx, _skin) {
   r.collageListRect = { x: fx, y: fy, w: fw, h: fh };
 
   ctx.save();
-  ctx.fillStyle = '#92ab78';
+  ctx.fillStyle = UI_COLORS.surface.collageFelt;
   roundRectPath(ctx, fx, fy, fw, fh, 12);
   ctx.fill();
 
@@ -270,14 +271,14 @@ export function drawCollageOverlay(r, ctx, _skin) {
     if (maxScrollY > 0) {
       const trackH = Math.max(24, fh - 16);
       const thumb = r.collageScroll.getThumbMetrics(trackH, totalContentH, fh);
-      ctx.fillStyle = `rgba(60, 46, 28, ${(0.24 + r.collageScroll.activeAlpha * 0.34).toFixed(3)})`;
+      ctx.fillStyle = rgba(UI_RGB.scrollThumbCollage, 0.24 + r.collageScroll.activeAlpha * 0.34);
       roundRectPath(ctx, fx + fw - 6.5, fy + 8 + thumb.thumbPos, 3.2, thumb.thumbLen, 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  ctx.strokeStyle = '#e8a81c';
+  ctx.strokeStyle = UI_COLORS.collage.frameBorder;
   ctx.lineWidth = 3.5;
   roundRectPath(ctx, fx, fy, fw, fh, 12);
   ctx.stroke();
@@ -295,8 +296,8 @@ export function drawCollageOverlay(r, ctx, _skin) {
       const w = 5.5 + (1 - dist) * 8.5;
       const h = 5.5;
       ctx.fillStyle = dist < 0.5
-        ? '#e87c1e'
-        : (sets[i].unlocked ? 'rgba(78, 146, 86, 0.72)' : 'rgba(138, 102, 68, 0.38)');
+        ? UI_COLORS.collage.dotActive
+        : (sets[i].unlocked ? UI_COLORS.collage.dotUnlocked : UI_COLORS.collage.dotLocked);
       roundRectPath(ctx, cx - w / 2, dotY - h / 2, w, h, 3);
       ctx.fill();
     }
@@ -307,7 +308,7 @@ export function drawCollageOverlay(r, ctx, _skin) {
   if (!canExport && set) {
     const rem = Math.max(1, count - set.clearedCount);
     ctx.save();
-    ctx.fillStyle = '#8d5b2d';
+    ctx.fillStyle = UI_COLORS.collage.nudgeText;
     ctx.font = fontSpec(9.8, 'bold');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -364,9 +365,9 @@ export function renderCollageExportCanvas(r) {
   const ctx = c.getContext('2d');
   if (!ctx) return c;
   r.atlas.drawBgCover(ctx, W, H);
-  drawBoardFrame(ctx, getSkinById('warm_wood'), 30, 48, W - 60, H - 96, 0.72, '#faf0dc');
+  drawBoardFrame(ctx, getSkinById('warm_wood'), 30, 48, W - 60, H - 96, 0.72, UI_COLORS.surface.parchment);
   r.atlas.drawSprite(ctx, 'awning_strip_red_cream', 54, 34, W - 108, 66);
-  ctx.fillStyle = '#4a2b17';
+  ctx.fillStyle = UI_COLORS.ink.primary;
   ctx.font = fontSpec(34, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -378,7 +379,7 @@ export function renderCollageExportCanvas(r) {
     W / 2,
     168,
     20,
-    '#8b6340',
+    UI_COLORS.ink.secondary,
     'center'
   );
 
@@ -386,10 +387,10 @@ export function renderCollageExportCanvas(r) {
   const fy = 196;
   const fw = W - 132;
   const fh = 664;
-  ctx.fillStyle = '#92ab78';
+  ctx.fillStyle = UI_COLORS.surface.collageFelt;
   roundRectPath(ctx, fx, fy, fw, fh, 20);
   ctx.fill();
-  ctx.strokeStyle = '#e8a81c';
+  ctx.strokeStyle = UI_COLORS.collage.frameBorder;
   ctx.lineWidth = 6;
   ctx.stroke();
 
@@ -403,12 +404,12 @@ export function renderCollageExportCanvas(r) {
     const lv = items[i];
     const x = fx + pad + (i % cols) * (cw + gap);
     const y = fy + pad + Math.floor(i / cols) * (ch + gap);
-    ctx.fillStyle = 'rgba(255,251,240,0.22)';
+    ctx.fillStyle = UI_COLORS.collage.exportCellBg;
     roundRectPath(ctx, x, y, cw, ch, 10);
     ctx.fill();
     drawMiniArt(r, ctx, lv, x + 8, y + 6, cw - 16, ch - 28);
     ctx.font = fontSpec(count <= 12 ? 18 : 15, 'bold');
-    drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, '#fff9ec', '#3d4c2a', 2.8);
+    drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, UI_COLORS.collage.cellLabelFill, UI_COLORS.collage.cellLabelStroke, 2.8);
   }
 
   // Ceremonial collector signature & vermilion studio seal stamp at bottom of poster
@@ -418,13 +419,13 @@ export function renderCollageExportCanvas(r) {
   const dateStr = formatCollectorDate(r);
 
   ctx.save();
-  ctx.fillStyle = '#5a361d';
+  ctx.fillStyle = UI_COLORS.collage.sigInk;
   ctx.font = fontSpec(20, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(`画师：${nick}`, fx + 4, footY - 10);
 
-  ctx.fillStyle = '#926944';
+  ctx.fillStyle = UI_COLORS.collage.sigSub;
   ctx.font = fontSpec(15, 'bold');
   ctx.fillText(`${dateStr} · 推出一幅画`, fx + 4, footY + 14);
 
@@ -434,14 +435,14 @@ export function renderCollageExportCanvas(r) {
   const sealCy = footY + 2;
   ctx.translate(sealCx, sealCy);
   ctx.rotate(-0.07);
-  ctx.fillStyle = '#c83c28';
+  ctx.fillStyle = UI_COLORS.collage.sealBg;
   roundRectPath(ctx, -sealSz / 2, -sealSz / 2, sealSz, sealSz, 9);
   ctx.fill();
-  ctx.strokeStyle = '#faf0dc';
+  ctx.strokeStyle = UI_COLORS.surface.parchment;
   ctx.lineWidth = 2.5;
   roundRectPath(ctx, -sealSz / 2 + 4.5, -sealSz / 2 + 4.5, sealSz - 9, sealSz - 9, 5.5);
   ctx.stroke();
-  ctx.fillStyle = '#faf0dc';
+  ctx.fillStyle = UI_COLORS.surface.parchment;
   ctx.font = fontSpec(18, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

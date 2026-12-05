@@ -4,6 +4,7 @@ import { computeDailyStreak, formatShortDateKey } from '../../core/daily-challen
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
+import { SKIN_PANEL_PAPER, UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import {
   drawHangingWoodSign,
   drawMiniDominoIcon,
@@ -100,7 +101,7 @@ export function drawTopHud(r, ctx, snap, _skin) {
   const startX = r.logicalW - 14 - totalTokW;
 
   ctx.font = fontSpec(13, '900');
-  drawOutlinedText(ctx, '推力', startX - 8, tokY, '#fff6e6', '#2b2042', 3, 'right');
+  drawOutlinedText(ctx, '推力', startX - 8, tokY, UI_COLORS.ink.inverseBanner, UI_COLORS.ink.nightStrokeHud, 3, 'right');
 
   for (let k = 0; k < snap.limit; k++) {
     const tx = startX + k * (tokSize + tokGap);
@@ -108,10 +109,10 @@ export function drawTopHud(r, ctx, snap, _skin) {
     const spent = k < snap.used;
     const sp = spent ? 'token_push_spent' : 'token_push_ready';
     if (!r.atlas.drawSprite(ctx, sp, tx - 1, ty - 1, tokSize + 2, tokSize + 3)) {
-      ctx.fillStyle = spent ? '#89a1bf' : '#fcead2';
+      ctx.fillStyle = spent ? UI_COLORS.tokenPush.spentFill : UI_COLORS.tokenPush.readyFill;
       roundRectPath(ctx, tx, ty, tokSize, tokSize, 4);
       ctx.fill();
-      ctx.strokeStyle = spent ? '#445875' : '#734627';
+      ctx.strokeStyle = spent ? UI_COLORS.tokenPush.spentStroke : UI_COLORS.tokenPush.readyStroke;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -124,10 +125,7 @@ export function drawTopHud(r, ctx, snap, _skin) {
  * @returns {string}
  */
 function getSkinPanelPaper(skin) {
-  if (skin.id === 'sakura_cat') return '#fff3f5';
-  if (skin.id === 'starlight_whale') return '#f3f7ff';
-  if (skin.id === 'bamboo_panda') return '#f3faef';
-  return '#faf0dc';
+  return SKIN_PANEL_PAPER[skin.id] || SKIN_PANEL_PAPER.warm_wood;
 }
 
 /**
@@ -145,8 +143,12 @@ export function drawComboBanner(r, ctx, nowMs) {
     const isWarmWood = r.getSkin().id === 'warm_wood';
     // Avoid covering top domino row & stay clear of perched skin mascots
     const bannerY = isWarmWood ? Math.max(106, r.board.frameY - 12) : (r.board.frameY + 14);
-    const fillCol = tier >= 3 ? '#fff7ba' : (tier === 2 ? '#ffefb0' : (tier === 1 ? '#fff5cc' : '#fffaf0'));
-    const strokeCol = tier >= 3 ? '#8c1c0c' : (tier === 2 ? '#a83406' : (tier === 1 ? '#b84408' : '#c45208'));
+    const fillCol = tier >= 3
+      ? UI_COLORS.combo.fillTier3
+      : (tier === 2 ? UI_COLORS.combo.fillTier2 : (tier === 1 ? UI_COLORS.combo.fillTier1 : UI_COLORS.combo.fillTier0));
+    const strokeCol = tier >= 3
+      ? UI_COLORS.combo.strokeTier3
+      : (tier === 2 ? UI_COLORS.combo.strokeTier2 : (tier === 1 ? UI_COLORS.combo.strokeTier1 : UI_COLORS.combo.strokeTier0));
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -182,13 +184,13 @@ export function drawToast(r, ctx, nowMs) {
     const ty = (r.screen === 'play' && r.overlay === 'none')
       ? r.board.frameY + r.board.frameH - 36
       : safeTop + 44;
-    ctx.fillStyle = 'rgba(54, 30, 16, 0.94)';
+    ctx.fillStyle = UI_COLORS.toast.bg;
     roundRectPath(ctx, tx, ty, tw, 28, 14);
     ctx.fill();
-    ctx.strokeStyle = '#f2b75c';
+    ctx.strokeStyle = UI_COLORS.toast.border;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#fff9f0';
+    ctx.fillStyle = UI_COLORS.toast.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(r.toastMsg, r.logicalW / 2, ty + 14.5);
@@ -230,9 +232,9 @@ export function getLevelOnboardingTip(levelId, hasHeavy = false, hasBridge = fal
 function drawDominoLegendRow(r, ctx, skin, innerX, innerW, legendCy, icSize) {
   /** @type {readonly { tp: '.' | '>' | '+'; label: string; color: string }[]} */
   const legendItems = [
-    { tp: '.', label: '四向滑推', color: '#5c3e24' },
-    { tp: '>', label: '强制转向', color: '#1b5a96' },
-    { tp: '+', label: '三路分岔', color: '#9a4604' }
+    { tp: '.', label: '四向滑推', color: UI_COLORS.ink.legendNormal },
+    { tp: '>', label: '强制转向', color: UI_COLORS.ink.legendTurn },
+    { tp: '+', label: '三路分岔', color: UI_COLORS.ink.legendSplit }
   ];
   const slotW = innerW / 3;
   ctx.save();
@@ -266,8 +268,8 @@ function drawDominoLegendRow(r, ctx, skin, innerX, innerW, legendCy, icSize) {
 function drawSpecialMechanicLegendRow(r, ctx, skin, innerX, innerW, legendCy, icSize, hasHeavy, hasBridge) {
   /** @type {{ tp: '2' | '='; label: string; color: string }[]} */
   const items = [];
-  if (hasHeavy) items.push({ tp: '2', label: hasBridge ? '重牌撞2次' : '重骨牌 · 需撞击 2 次', color: '#6b3b1e' });
-  if (hasBridge) items.push({ tp: '=', label: hasHeavy ? '桥牌跨过不断链' : '桥牌 · 跨过不断链', color: '#24587e' });
+  if (hasHeavy) items.push({ tp: '2', label: hasBridge ? '重牌撞2次' : '重骨牌 · 需撞击 2 次', color: UI_COLORS.ink.legendHeavy });
+  if (hasBridge) items.push({ tp: '=', label: hasHeavy ? '桥牌跨过不断链' : '桥牌 · 跨过不断链', color: UI_COLORS.ink.legendBridge });
   if (!items.length) return;
   const slotW = innerW / items.length;
   ctx.save();
@@ -359,7 +361,7 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
 
     ctx.save();
     // Row 1: Painting progress stats + live best chain (plus '?' rule toggle when compactLegend is active)
-    ctx.fillStyle = pulseAmt > 0.25 ? '#9c4308' : '#4a2b17';
+    ctx.fillStyle = pulseAmt > 0.25 ? UI_COLORS.status.accentOrangeDeep : UI_COLORS.ink.primary;
     ctx.font = fontSpec(11, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -368,11 +370,11 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     const helpReserve = compactLegend ? 24 : 0;
     ctx.textAlign = 'right';
     if (liveBestChain > 0) {
-      ctx.fillStyle = '#c75e0c';
+      ctx.fillStyle = UI_COLORS.status.accentOrangeText;
       ctx.font = fontSpec(11, '900');
       ctx.fillText(`最长连 ×${liveBestChain}`, innerX + innerW - helpReserve, row1Y);
     } else {
-      ctx.fillStyle = '#8a623c';
+      ctx.fillStyle = UI_COLORS.ink.captionMid;
       ctx.font = fontSpec(10.5, 'bold');
       ctx.fillText(`剩 ${liveRemaining} 块待推`, innerX + innerW - helpReserve, row1Y);
     }
@@ -383,14 +385,18 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
       const qCy = row1Y;
       const qR = 8.5;
       const qPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('toggle_legend_tip');
-      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#e87c1e' : (hasAdvanced ? '#f3c368' : '#e6d3b3');
+      ctx.fillStyle = (r.legendTipOpen || qPressed)
+        ? UI_COLORS.status.accentOrange
+        : (hasAdvanced ? UI_COLORS.status.accentGold : UI_COLORS.progress.helpBtnIdleBg);
       ctx.beginPath();
       ctx.arc(qCx, qCy + (qPressed ? 0.8 : 0), qR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = (r.legendTipOpen || qPressed) ? '#6e3208' : (hasAdvanced ? '#995314' : '#8a623c');
+      ctx.strokeStyle = (r.legendTipOpen || qPressed)
+        ? UI_COLORS.progress.helpBtnActiveBorder
+        : (hasAdvanced ? UI_COLORS.status.accentGoldBorder : UI_COLORS.ink.captionMid);
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#fffaf0' : '#5e3b1e';
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? UI_COLORS.ink.inverseCream : UI_COLORS.ink.helpBtnInk;
       ctx.font = fontSpec(10, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -399,10 +405,10 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     }
 
     // Row 2: Warm tactile progress bar with smooth sub-pixel growth & cascade sheen
-    ctx.fillStyle = '#e2cfb0';
+    ctx.fillStyle = UI_COLORS.progress.track;
     roundRectPath(ctx, innerX, trackY, innerW, trackH, trackH / 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(130, 88, 44, 0.22)';
+    ctx.strokeStyle = UI_COLORS.progress.trackBorder;
     ctx.lineWidth = 1;
     roundRectPath(ctx, innerX + 0.5, trackY + 0.5, innerW - 1, trackH - 1, trackH / 2);
     ctx.stroke();
@@ -410,15 +416,15 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     if (ratio > 0.002) {
       const fillW = Math.min(innerW, Math.max(trackH, innerW * ratio));
       const barGrad = ctx.createLinearGradient(innerX, trackY, innerX + fillW, trackY + trackH);
-      barGrad.addColorStop(0, '#f9be55');
-      barGrad.addColorStop(0.65, '#f08e29');
-      barGrad.addColorStop(1, pulseAmt > 0 ? '#ffcf5c' : '#e07219');
+      barGrad.addColorStop(0, UI_COLORS.progress.fillTop);
+      barGrad.addColorStop(0.65, UI_COLORS.progress.fillMid);
+      barGrad.addColorStop(1, pulseAmt > 0 ? UI_COLORS.progress.fillPulseBot : UI_COLORS.progress.fillBot);
       ctx.fillStyle = barGrad;
       roundRectPath(ctx, innerX, trackY, fillW, trackH, trackH / 2);
       ctx.fill();
 
       // Top glossy cream highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.fillStyle = UI_COLORS.progress.gloss;
       roundRectPath(ctx, innerX + 2, trackY + 1.5, Math.max(4, fillW - 4), Math.max(2, trackH * 0.32), 2);
       ctx.fill();
 
@@ -430,14 +436,14 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
         const tipX = innerX + fillW;
         const sheenW = Math.min(34, fillW * 0.45);
         const tipGrad = ctx.createLinearGradient(tipX - sheenW, trackY, tipX, trackY);
-        tipGrad.addColorStop(0, 'rgba(255, 250, 210, 0)');
-        tipGrad.addColorStop(1, `rgba(255, 252, 224, ${(0.68 * pulseAmt).toFixed(2)})`);
+        tipGrad.addColorStop(0, UI_COLORS.progress.sheenTransparent);
+        tipGrad.addColorStop(1, rgba(UI_RGB.progressSheen, 0.68 * pulseAmt, 2));
         ctx.fillStyle = tipGrad;
         ctx.fillRect(tipX - sheenW, trackY, sheenW, trackH);
         ctx.restore();
 
         // Warm bright bead at leading edge while advancing
-        ctx.fillStyle = `rgba(255, 248, 200, ${(0.85 * pulseAmt).toFixed(2)})`;
+        ctx.fillStyle = rgba(UI_RGB.progressBead, 0.85 * pulseAmt, 2);
         ctx.beginPath();
         ctx.arc(innerX + fillW - trackH * 0.45, trackY + trackH * 0.5, trackH * 0.28, 0, Math.PI * 2);
         ctx.fill();
@@ -474,7 +480,7 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
   if (undoGuided) {
     const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.012);
     ctx.save();
-    ctx.strokeStyle = `rgba(255, 214, 72, ${(0.55 + pulse * 0.45).toFixed(3)})`;
+    ctx.strokeStyle = rgba(UI_RGB.undoPulseGold, 0.55 + pulse * 0.45);
     ctx.lineWidth = 3.2;
     roundRectPath(ctx, padX - 2.5, barY - 2.5, bw + 5, bh + 5, bh / 2 + 2.5);
     ctx.stroke();
@@ -504,9 +510,9 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     const tipText = !drewCard
       ? `进度 ${fallenCount}/${snap.level.total} (${pct}%) · 撤销永久免费`
       : getLevelOnboardingTip(levelId, snap.level.hasHeavy, snap.level.hasBridge, snap.dailyDateKey);
-    const tipColor = highlightTip ? '#ffe8b6' : '#d4d8f8';
+    const tipColor = highlightTip ? UI_COLORS.ink.inverseHighlight : UI_COLORS.ink.inverseTipMuted;
     const tipCx = (!drewCard && compactLegend) ? (r.logicalW / 2 - 12) : (r.logicalW / 2);
-    drawOutlinedText(ctx, tipText, tipCx, tipY, tipColor, '#22264a', 2.4);
+    drawOutlinedText(ctx, tipText, tipCx, tipY, tipColor, UI_COLORS.ink.nightStrokeTip, 2.4);
 
     if (!drewCard && compactLegend) {
       const qCx = r.logicalW - padX - 10;
@@ -514,14 +520,18 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
       const qR = 8.5;
       const qPressed = typeof r.isHitPressed === 'function' && r.isHitPressed('toggle_legend_tip');
       ctx.save();
-      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#e87c1e' : (hasAdvanced ? '#f3c368' : '#e6d3b3');
+      ctx.fillStyle = (r.legendTipOpen || qPressed)
+        ? UI_COLORS.status.accentOrange
+        : (hasAdvanced ? UI_COLORS.status.accentGold : UI_COLORS.progress.helpBtnIdleBg);
       ctx.beginPath();
       ctx.arc(qCx, qCy + (qPressed ? 0.8 : 0), qR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = (r.legendTipOpen || qPressed) ? '#6e3208' : (hasAdvanced ? '#995314' : '#8a623c');
+      ctx.strokeStyle = (r.legendTipOpen || qPressed)
+        ? UI_COLORS.progress.helpBtnActiveBorder
+        : (hasAdvanced ? UI_COLORS.status.accentGoldBorder : UI_COLORS.ink.captionMid);
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      ctx.fillStyle = (r.legendTipOpen || qPressed) ? '#fffaf0' : '#5e3b1e';
+      ctx.fillStyle = (r.legendTipOpen || qPressed) ? UI_COLORS.ink.inverseCream : UI_COLORS.ink.helpBtnInk;
       ctx.font = fontSpec(10, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -541,13 +551,13 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     drawBoardFrame(ctx, skin, popX, popY, popW, popH, 0.28, getSkinPanelPaper(skin));
 
     ctx.save();
-    ctx.fillStyle = '#4a2b17';
+    ctx.fillStyle = UI_COLORS.ink.primary;
     ctx.font = fontSpec(10.5, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('骨牌指引', popX + 14, popY + 17);
 
-    ctx.fillStyle = '#8d623b';
+    ctx.fillStyle = UI_COLORS.ink.captionRule;
     ctx.font = fontSpec(9.5, 'bold');
     ctx.textAlign = 'right';
     ctx.fillText('轻点关闭', popX + popW - 14, popY + 17);
@@ -569,7 +579,7 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
     }
 
     ctx.save();
-    ctx.fillStyle = '#7c5533';
+    ctx.fillStyle = UI_COLORS.ink.captionRuleSub;
     ctx.font = fontSpec(9.2, 'bold');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -620,7 +630,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
   drawWoodCircleBtn(r, ctx, x + w - 26, y + 28, 14, 'btn_circle_share', 'share_win');
 
   ctx.save();
-  ctx.fillStyle = '#9c6b3b';
+  ctx.fillStyle = UI_COLORS.ink.captionLight;
   ctx.font = fontSpec(11, 'bold');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -629,7 +639,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
     : (allCleared && isLast ? `全部 ${totalLevels} 关推倒通关！` : '全部推倒！点亮新画作');
   ctx.fillText(winHeader, r.logicalW / 2, y + 20);
 
-  ctx.fillStyle = '#4a2b17';
+  ctx.fillStyle = UI_COLORS.ink.primary;
   ctx.font = fontSpec(19, '900');
   ctx.fillText(def.name, r.logicalW / 2, y + 41);
 
@@ -641,7 +651,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
     r.logicalW / 2,
     y + 60,
     10.5,
-    '#7a5230',
+    UI_COLORS.ink.captionAlt,
     'center'
   );
 
@@ -718,7 +728,7 @@ export function drawFailPanel(r, ctx, snap, skin, nowMs = 0) {
   const helpCy = y + 27;
   drawWoodCircleBtn(r, ctx, helpCx, helpCy, 13, 'btn_circle_share', 'help_share');
   ctx.save();
-  ctx.fillStyle = '#9c6b3b';
+  ctx.fillStyle = UI_COLORS.ink.captionLight;
   ctx.font = fontSpec(9, 'bold');
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
@@ -728,13 +738,13 @@ export function drawFailPanel(r, ctx, snap, skin, nowMs = 0) {
   r.hitBoxes.push({ id: 'help_share', x: helpCx - 50, y: helpCy - 16, w: 66, h: 32 });
 
   ctx.save();
-  ctx.fillStyle = '#4a2b17';
+  ctx.fillStyle = UI_COLORS.ink.primary;
   ctx.font = fontSpec(17, '900');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('推力用完啦', r.logicalW / 2, y + 28);
 
-  ctx.fillStyle = '#855a37';
+  ctx.fillStyle = UI_COLORS.ink.bodyWarm;
   ctx.font = fontSpec(11.5, 'bold');
   ctx.fillText(`还有 ${snap.remainingStanding} 块骨牌站着，换个顺序试试？`, r.logicalW / 2, y + 51);
   ctx.restore();

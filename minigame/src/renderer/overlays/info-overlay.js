@@ -2,6 +2,7 @@
 import { GAME_TITLE, GAME_VERSION, SKINS } from '../../core/constants.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
+import { UI_COLORS } from '../ui-tokens.js';
 import { drawCircularAvatar, drawModalBackdrop, drawWoodBtn, fitSingleLine } from '../ui-widgets.js';
 
 /** @typedef {import('../../../../types/domain.d.ts').SkinDef} SkinDef */
@@ -46,7 +47,7 @@ export function drawInfoOverlay(r, ctx, _skin) {
   const profY = my + 74;
   const profH = 48;
   if (!r.atlas.drawNineSlice(ctx, 'card_rank_row_me', ix - 1, profY - 1, iw + 2, profH + 2, 0.35)) {
-    ctx.fillStyle = '#fff0cf';
+    ctx.fillStyle = UI_COLORS.surface.parchmentRowMe;
     roundRectPath(ctx, ix, profY, iw, profH, 10);
     ctx.fill();
   }
@@ -58,7 +59,7 @@ export function drawInfoOverlay(r, ctx, _skin) {
     profY + profH / 2,
     16,
     profile.avatarUrl,
-    '#e67e22',
+    UI_COLORS.info.avatarFallback,
     displayNick.slice(0, 1) || '画'
   );
 
@@ -68,20 +69,20 @@ export function drawInfoOverlay(r, ctx, _skin) {
   const authBtnY = profY + (profH - authBtnH) / 2;
 
   ctx.save();
-  ctx.fillStyle = '#422613';
+  ctx.fillStyle = UI_COLORS.ink.primaryDark;
   ctx.font = fontSpec(12, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const maxNickW = Math.max(80, authBtnX - (ix + 48) - 6);
   ctx.fillText(fitSingleLine(ctx, displayNick, maxNickW), ix + 48, profY + 16);
 
-  const statusDotCol = cloudSynced ? '#43a858' : '#d6932b';
+  const statusDotCol = cloudSynced ? UI_COLORS.status.success : UI_COLORS.status.warning;
   ctx.fillStyle = statusDotCol;
   ctx.beginPath();
   ctx.arc(ix + 52, profY + 33, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#7c5636';
+  ctx.fillStyle = UI_COLORS.ink.caption;
   ctx.font = fontSpec(9.5, 'bold');
   const statusTxt = r.cloudSync ? r.cloudSync.getStatusLabel() : '本地存档模式';
   ctx.fillText(fitSingleLine(ctx, statusTxt, maxNickW - 10), ix + 59, profY + 33.5);
@@ -104,17 +105,17 @@ export function drawInfoOverlay(r, ctx, _skin) {
   const drawToggleRow = (ry, title, sub, isOn, btnId) => {
     const rh = 38;
     if (!r.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, ry - 1, iw + 2, rh + 2, 0.35)) {
-      ctx.fillStyle = '#f3e4c9';
+      ctx.fillStyle = UI_COLORS.surface.parchmentRowInfo;
       roundRectPath(ctx, ix, ry, iw, rh, 10);
       ctx.fill();
     }
     ctx.save();
-    ctx.fillStyle = '#422613';
+    ctx.fillStyle = UI_COLORS.ink.primaryDark;
     ctx.font = fontSpec(11.5, '900');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, ix + 11, ry + 13);
-    ctx.fillStyle = '#855c39';
+    ctx.fillStyle = UI_COLORS.ink.body;
     ctx.font = fontSpec(9, 'bold');
     ctx.fillText(sub, ix + 11, ry + 27.5);
     ctx.restore();
@@ -125,7 +126,7 @@ export function drawInfoOverlay(r, ctx, _skin) {
     const ty = ry + (rh - th) / 2;
     const sp = isOn ? 'toggle_on' : 'toggle_off';
     if (!r.atlas.drawSprite(ctx, sp, tx - 2, ty - 2, tw + 4, th + 4)) {
-      ctx.fillStyle = isOn ? '#5ab868' : '#a8927a';
+      ctx.fillStyle = isOn ? UI_COLORS.status.successToggle : UI_COLORS.status.toggleOff;
       roundRectPath(ctx, tx, ty, tw, th, 12);
       ctx.fill();
     }
@@ -146,17 +147,17 @@ export function drawInfoOverlay(r, ctx, _skin) {
   const rdY = my + 258;
   const rdH = 42;
   if (!r.atlas.drawNineSlice(ctx, 'card_rank_row_normal', ix - 1, rdY - 1, iw + 2, rdH + 2, 0.35)) {
-    ctx.fillStyle = '#f3e4c9';
+    ctx.fillStyle = UI_COLORS.surface.parchmentRowInfo;
     roundRectPath(ctx, ix, rdY, iw, rdH, 10);
     ctx.fill();
   }
   ctx.save();
-  ctx.fillStyle = '#422613';
+  ctx.fillStyle = UI_COLORS.ink.primaryDark;
   ctx.font = fontSpec(11.5, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText('礼包兑换码', ix + 11, rdY + 14.5);
-  ctx.fillStyle = '#855c39';
+  ctx.fillStyle = UI_COLORS.ink.body;
   ctx.font = fontSpec(9.2, 'bold');
   const redeemedAll = r.engine.save.data.unlockedSkins.length >= SKINS.length;
   ctx.fillText(redeemedAll ? '已解锁全部皮肤 · 仍可输入新兑换码' : '输入兑换码解锁限定皮肤与福利', ix + 11, rdY + 29.5);
@@ -174,40 +175,40 @@ export function drawInfoOverlay(r, ctx, _skin) {
   const fbY = my + mh - 56;
   const ch = Math.max(146, Math.min(164, fbY - 12 - cy));
   if (!r.atlas.drawNineSlice(ctx, 'card_parchment_panel', ix - 1, cy - 1, iw + 2, ch + 2, 0.35)) {
-    ctx.fillStyle = '#f5e8d0';
+    ctx.fillStyle = UI_COLORS.surface.parchmentCard;
     roundRectPath(ctx, ix, cy, iw, ch, 12);
     ctx.fill();
   }
 
   if (!r.atlas.drawSprite(ctx, 'badge_cadpa_8plus', ix + 12, cy + 10, 34, 20)) {
-    ctx.fillStyle = '#4fb866';
+    ctx.fillStyle = UI_COLORS.status.successBadge;
     roundRectPath(ctx, ix + 12, cy + 10, 32, 18, 4);
     ctx.fill();
   }
 
   ctx.save();
-  ctx.fillStyle = '#422613';
+  ctx.fillStyle = UI_COLORS.ink.primaryDark;
   ctx.font = fontSpec(12, '900');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText('适龄提示：CADPA 8+', ix + 52, cy + 20);
 
-  ctx.fillStyle = '#6c492d';
+  ctx.fillStyle = UI_COLORS.ink.complianceSub;
   ctx.font = fontSpec(9.5, 'bold');
   ctx.fillText('轻量像素益智解谜，无内购付费、无暴力内容。', ix + 12, cy + 39);
 
-  ctx.strokeStyle = 'rgba(140, 100, 62, 0.25)';
+  ctx.strokeStyle = UI_COLORS.info.divider;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(ix + 12, cy + 50);
   ctx.lineTo(ix + iw - 12, cy + 50);
   ctx.stroke();
 
-  ctx.fillStyle = '#422613';
+  ctx.fillStyle = UI_COLORS.ink.primaryDark;
   ctx.font = fontSpec(11.5, '900');
   ctx.textAlign = 'center';
   ctx.fillText('【健康游戏忠告】', ix + iw / 2, cy + 64);
-  ctx.fillStyle = '#5e3f27';
+  ctx.fillStyle = UI_COLORS.ink.complianceBody;
   ctx.font = fontSpec(10.5, 'bold');
   const lineStep = ch >= 158 ? 17.5 : 16;
   ['抵制不良游戏，拒绝盗版游戏。', '注意自我保护，谨防受骗上当。', '适度游戏益脑，沉迷游戏伤身。', '合理安排时间，享受健康生活。'].forEach((l, i) => {
