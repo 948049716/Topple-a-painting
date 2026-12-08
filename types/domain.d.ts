@@ -47,6 +47,8 @@ export interface SimulateResult {
 export interface HistoryEntry {
   fallen: Uint8Array;
   used: number;
+  bestChainInLevel: number;
+  lastChainSize: number;
 }
 
 export interface LevelProgressRecord {
@@ -106,7 +108,6 @@ export interface SkinDef {
   feltDot: string;
   slotFill: string;
   slotMotif: 'none' | 'dot' | 'paw' | 'star' | 'bamboo';
-  frameSprite: string;
   awningSprite: string;
   normalEmblem?: string;
   splitEmblem?: string;

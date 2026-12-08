@@ -32,6 +32,8 @@ export class WebPreviewAdapter {
     this.lifeCbs = [];
     /** @type {((deltaY: number) => void)[]} */
     this.wheelCbs = [];
+    /** @type {HTMLAudioElement | null} */
+    this.clipAudio = null;
     this.dragging = false;
 
     this.bindDOM();
@@ -213,6 +215,31 @@ export class WebPreviewAdapter {
     }
   }
 
+  /**
+   * Play a one-shot non-looping audio clip reusing a single HTMLAudioElement.
+   * @param {string} relPath
+   * @param {number} [volume=0.36]
+   */
+  playAudioClip(relPath, volume = 0.36) {
+    if (!relPath) return;
+    try {
+      if (!this.clipAudio) {
+        this.clipAudio = new Audio();
+        this.clipAudio.loop = false;
+      }
+      if (this.clipAudio.src) {
+        this.clipAudio.pause();
+        this.clipAudio.currentTime = 0;
+      }
+      this.clipAudio.volume = Math.max(0, Math.min(1, volume));
+      this.clipAudio.src = /^https?:\/\//i.test(relPath) ? relPath : (this.baseUrl + relPath);
+      const p = this.clipAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      // ignore autoplay block until user gesture
+    }
+  }
+
   /** @param {'light' | 'medium' | 'heavy'} [type='light'] */
   vibrateShort(type = 'light') {
     const ms = type === 'heavy' ? 28 : (type === 'medium' ? 18 : 8);
@@ -317,19 +344,23 @@ export class WebPreviewAdapter {
     }
   }
 
-  /** @returns {{ levelId: number | null }} */
+  /** @returns {{ levelId: number | null; dailyDateKey: string | null }} */
   getLaunchParams() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const lv = sp.get('level');
       const n = lv ? Number(lv) : NaN;
-      return { levelId: Number.isInteger(n) && n >= 1 ? n : null };
+      const rawDaily = (sp.get('daily') || '').trim();
+      return {
+        levelId: Number.isInteger(n) && n >= 1 ? n : null,
+        dailyDateKey: /^\d{4}-\d{2}-\d{2}$/.test(rawDaily) ? rawDaily : null
+      };
     } catch {
-      return { levelId: null };
+      return { levelId: null, dailyDateKey: null };
     }
   }
 
-  /** @param {(params: { levelId: number | null }) => void} _cb */
+  /** @param {(params: { levelId: number | null; dailyDateKey?: string | null }) => void} _cb */
   onLaunchParams(_cb) {
     // Browser preview has no hot-start share entry.
   }

@@ -125,3 +125,17 @@
 - [x] **P3-8｜剩余 46 关旧画画风统一收口（棘轮清零 `100 / 100`）+ BGM 微信独立分包（释放 `+1091 KB` 主包）**
   - **已完成（画风 100% 统一）**：对 `design/level_style_baseline.json` 剩余全部 **46 关**旧画（原 8～15 色，含 `Lv.29 火箭 15c` / `Lv.41 披萨 15c` / `Lv.31 纸杯蛋糕 14c` / `Lv.49 椰树岛 14c` / `Lv.43 小兔子 17.3% 浑浊` / `Lv.12 小帆船 10.2% 浑浊` 等）逐关手工归并冗余明暗色阶并保持原剪影轮廓 100% 不变（零玩法与紧界回归，`Lv.50` 194 连与 `Lv.99` 202 连均完好），全部收口至 `4～7` 色、浑浊接缝 `<= 6.7%`（其中 42 关 `0.0%`）；`design/level_style_baseline.json` 豁免清零至 **0 条**（`STYLE RATCHET GATE PASSED: 100/100 strict-clean`），三张画册总览图已全量刷新。
   - **已完成（BGM 独立分包）**：将 `bgm_sunny_atelier.mp3`（1094 KB）从 `minigame/assets/` 迁入微信独立分包 `minigame/subpackages/audio_bgm/`（含入口 `game.js` 与 `minigame/game.json` `subpackages` 声明）；`WxMiniGameAdapter.loadSubpackage()` 实现并发去重与失败自动清理缓存，`SoundEngine.startBgm()` 支持启动非阻塞加载、离线优雅降级纯 SFX 与恢复联网自动重试；`tools/verify-minigame.mjs` 升级主包/分包独立容量门禁，主包体积由 `3922.2 KB` 骤降至 **`2830.8 KB / 4096 KB`**（剩余裕量跃升至 **`1265.2 KB`**，音频听感零损失），57 项单测与四级门禁全绿。
+
+---
+
+## P4 — 首发前工程健壮性、渲染性能、音频体系与云后端加固（Wave A～E，已完成落地）
+
+- [x] **P4-1｜核心引擎去重、残局启发式超时保护与输入/时钟健壮性（Wave A & E）**
+  - **已完成**：抽取 `minigame/src/core/fast-sim.js` 供 `simulator.js`（瘦身至 315 行，移出旧文件行数豁免）与 `hint.js` 共用；`solveResidualHint` 增加按落牌数降序启发式排序与 `25ms` 软预算（`TIMEOUT` 不扣提示并触发撤销引导）；修复 `requestHint()` 连点双扣次与 `undo()` 未回滚 `bestChainInLevel`/`lastChainSize`；`main.js` 改用前后台暂停安全单调时钟 `simNowMs` 与 O(1) `pendingCursor`；`input-controller.js` 补齐 `activePointerId` 多指防误触隔离、冷/热启动「每日一画」直达与未解锁分享关引导提示；前后端统一北京时间 `getBeijingDateKey()` 与较新云端档案回填。
+- [x] **P4-2｜60 FPS 渲染性能与交互可读性抛光（Wave B & C）**
+  - **已完成**：新增 48 项 LRU 离屏缩略图缓存 `minigame/src/renderer/mini-art-cache.js`（DPR 变更自动清空，异常/大尺寸海报优雅回退直绘）及排行榜/全家福记忆化查询；`board-renderer.js` 外圈轮廓/阴影剪枝、删除死分支并直绘已融合格，`drawSwipePreview` 实现未裂重牌诚实预览、分岔牌三路预览与边缘箭标防裁切；`domino-cache.js` 重牌徽章统一圆体 `fontSpec`，`mascot-controller.js` 欢呼里程碑扩展至 `180`，`play-hud.js` 每日一画补齐重牌/桥牌优先提示，`collage-overlay.js` 750×1000 导出海报补齐 `drawArtSeams` 内描边，14 场景视觉回归全绿。
+- [x] **P4-3｜音频管线升级、ADR-004 BGM 重生与 Fish Audio 治愈语音提示（Wave C）**
+  - **已完成**：重生成无钢琴 G 大调长曲 `bgm_sunny_atelier.mp3`（`186.7s`，`-20.7 LUFS`，`1094.2 KB`）；新增 `tools/generate-fish-audio.mjs`（环境变量优先级 `process.env > ~/.codex/word-family/.env.local > .env`，`.env` 已入 `.gitignore` 零密钥泄漏），调用 Fish Audio `POST /v1/tts`（`s3-pro-free`）生成 5 条治愈中文提示音入驻 `minigame/subpackages/audio_bgm/fish/`（合计 `36.0 KB`，总分包 `1130.5 KB`）；`SoundEngine` 补齐静音延迟拉分包、`onLifecycle('show')` 自动重试、`stepBgmFade` 平滑闪避渐变、重牌/桥牌同层节流 + 60ms 2× 防破音保护及可选语音播放。
+- [x] **P4-4｜CloudBase 后端带宽/安全加固、断网补传与门禁棘轮收紧（Wave D & QA）**
+  - **已完成**：`cloudfunctions/gameApi/index.js` 榜单查询补齐 `.field()` 最小字段投影并脱敏顶层异常返回；`core.js` `redeemCode` 补齐 `expiresAt` 校验与重复兑换零写库拦截，`sanitizeDailyRecords` 限制合法日期范围与 1000 条上限；`cloud-sync.js` 新增 `hasPendingSync` 断网补传与 60s 头像失败重试冷却；执行 `npm run build:font`（`728` 字形，`MISSING_CJK=0`），向下收紧 `tools/verify-minigame.mjs` `LEGACY_FILE_LINE_LIMITS` 并补齐 Wave A～E 全链路回归单测（70 项单测 + L1～L4 四级门禁 + 14 场景视觉回归 100% 通过）。
+

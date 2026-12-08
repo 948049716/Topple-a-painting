@@ -84,20 +84,19 @@ const COPY_COMPLIANCE_FORBIDDEN = [
 const DEFAULT_MAX_MODULE_LINES = 500;
 /** @type {Record<string, number>} */
 const LEGACY_FILE_LINE_LIMITS = {
-  'src/core/simulator.js': 501,
   'src/app/action-dispatcher.js': 504,
-  'src/core/save.js': 541,
-  'src/core/engine.js': 600,
+  'src/core/save.js': 528,
+  'src/core/engine.js': 595,
   'src/renderer/mascot-controller.js': 611,
-  'src/renderer/ui-widgets.js': 666,
+  'src/renderer/ui-widgets.js': 638,
   'src/renderer/ui-tokens.js': 900, // Pure centralized design-token registry (grows only for new skins/tokens)
-  'src/renderer/screens/gallery-screen.js': 703,
-  'src/audio/sound-engine.js': 710,
-  'src/renderer/screens/play-hud.js': 768,
+  'src/renderer/screens/gallery-screen.js': 702,
+  'src/audio/sound-engine.js': 706,
+  'src/renderer/screens/play-hud.js': 767,
   'src/renderer/board-decor.js': 798,
-  'src/renderer/board-renderer.js': 955,
-  'src/platform/wx-adapter.js': 958,
-  'src/renderer/canvas-renderer.js': 1090
+  'src/renderer/board-renderer.js': 944,
+  'src/platform/wx-adapter.js': 941,
+  'src/renderer/canvas-renderer.js': 1077
 };
 
 /**

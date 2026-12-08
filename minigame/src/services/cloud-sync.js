@@ -1,6 +1,6 @@
 // @ts-check
 import { CLOUD_ENV_ID, CLOUD_FUNCTION_NAME } from '../core/constants.js';
-import { getLocalDateKey } from '../core/save.js';
+import { getBeijingDateKey } from '../core/save.js';
 
 /** @typedef {import('../../../types/domain.d.ts').CloudUserRecord} CloudUserRecord */
 /** @typedef {import('../../../types/domain.d.ts').LeaderboardEntry} LeaderboardEntry */
@@ -8,19 +8,14 @@ import { getLocalDateKey } from '../core/save.js';
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 /** @typedef {import('../core/engine.js').GameEngine} GameEngine */
 /** @typedef {import('../core/save.js').SaveManager} SaveManager */
+/** @typedef {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry | null; fetchedAt: number }} CachedCloudLeaderboard */
+
+const AVATAR_RETRY_COOLDOWN_MS = 60000;
 
 /**
- * @typedef {{ entries: LeaderboardEntry[]; myEntry: LeaderboardEntry | null; fetchedAt: number }} CachedCloudLeaderboard
- */
-
-/**
- * WeChat CloudBase (`wx.cloud`) synchronization service.
- * Handles:
- * - Silent openId login
- * - Monotonic cross-device save sync
- * - Server-authoritative Beijing-time daily check-in
- * - Real global leaderboard fetch & avatar image caching
- * - Server-only redeem code verification (no client-side codes; requires network)
+ * WeChat CloudBase (`wx.cloud`) synchronization service: silent openId login, monotonic
+ * cross-device save sync, server-authoritative Beijing-time check-in, global leaderboards,
+ * avatar caching with retry cooldown, and server-only redeem code verification.
  */
 export class CloudSyncService {
   /**
@@ -36,6 +31,7 @@ export class CloudSyncService {
     this.cloudAvailable = false;
     this.ready = false;
     this.syncing = false;
+    this.hasPendingSync = false;
     this.openId = save.data.cloudOpenId || '';
     this.serverDateKey = '';
 
@@ -52,10 +48,12 @@ export class CloudSyncService {
     /** @type {{ progress: Promise<CachedCloudLeaderboard | null> | null; chain: Promise<CachedCloudLeaderboard | null> | null }} */
     this.leaderboardInFlight = { progress: null, chain: null };
 
-    /** @type {Map<string, CanvasImageSource | null>} */
+    /** @type {Map<string, CanvasImageSource>} */
     this.avatarCache = new Map();
     /** @type {Set<string>} */
     this.avatarLoading = new Set();
+    /** @type {Map<string, number>} */
+    this.avatarFailedAt = new Map();
   }
 
   /** @returns {string} */
@@ -66,26 +64,43 @@ export class CloudSyncService {
     return '本地存档模式';
   }
 
-  /**
-   * Authoritative calendar date key (Beijing time from CloudBase when connected, local date offline).
-   * @returns {string}
-   */
+  /** Authoritative calendar date key (Beijing UTC+8 from CloudBase or offline fallback). @returns {string} */
   getTodayDateKey() {
-    return this.serverDateKey || getLocalDateKey();
+    return this.serverDateKey || getBeijingDateKey();
+  }
+
+  _clearSyncTimer() {
+    if (this.syncTimer !== null) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+  }
+
+  _markLeaderboardsStale() {
+    if (this.leaderboards.progress) this.leaderboards.progress.fetchedAt = 0;
+    if (this.leaderboards.chain) this.leaderboards.chain.fetchedAt = 0;
   }
 
   /**
-   * Initialize `wx.cloud` and sign in via `gameApi(login)` (cross-device save merge).
-   * @returns {Promise<boolean>}
+   * @param {Record<string, unknown>} res
+   * @param {boolean} silent
    */
+  _applyResponse(res, silent) {
+    if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
+    if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
+    if (res.user && typeof res.user === 'object') {
+      this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent });
+    }
+  }
+
+  /** Initialize `wx.cloud` and sign in via `gameApi(login)` (cross-device save merge). @returns {Promise<boolean>} */
   async initAndLogin() {
     const ok = this.platform.initCloud ? this.platform.initCloud(CLOUD_ENV_ID) : false;
     this.cloudAvailable = Boolean(ok && this.platform.callCloudFunction);
-    if (this.save.data.profile.avatarUrl) {
-      this.getAvatarImage(this.save.data.profile.avatarUrl);
-    }
+    if (this.save.data.profile.avatarUrl) this.getAvatarImage(this.save.data.profile.avatarUrl);
     if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
 
+    this._clearSyncTimer();
     this.syncing = true;
     try {
       const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
@@ -94,16 +109,11 @@ export class CloudSyncService {
       });
       if (res && res.ok) {
         this.ready = true;
+        this.hasPendingSync = this.syncTimer !== null;
         this.leaderboardFailed.progress = false;
         this.leaderboardFailed.chain = false;
-        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
-        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
-        if (res.user && typeof res.user === 'object') {
-          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: false });
-        }
-        if (this.save.data.profile.avatarUrl) {
-          this.getAvatarImage(this.save.data.profile.avatarUrl);
-        }
+        this._applyResponse(res, false);
+        if (this.save.data.profile.avatarUrl) this.getAvatarImage(this.save.data.profile.avatarUrl);
         return true;
       }
       this.leaderboardFailed.progress = true;
@@ -123,23 +133,22 @@ export class CloudSyncService {
    * @param {number} [delayMs=400]
    */
   scheduleSyncSave(delayMs = 400) {
+    this.hasPendingSync = true;
     if (!this.cloudAvailable || !this.platform.callCloudFunction) return;
-    if (this.syncTimer !== null) {
-      clearTimeout(this.syncTimer);
-      this.syncTimer = null;
-    }
+    this._clearSyncTimer();
     this.syncTimer = setTimeout(() => {
       this.syncTimer = null;
       void this.syncSaveNow();
     }, delayMs);
   }
 
-  /**
-   * Push current save state to CloudBase and merge back any remote progress.
-   * @returns {Promise<boolean>}
-   */
+  /** Push current save state to CloudBase and merge back any remote progress. @returns {Promise<boolean>} */
   async syncSaveNow() {
-    if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
+    this._clearSyncTimer();
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) {
+      this.hasPendingSync = true;
+      return false;
+    }
     try {
       const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
         action: 'syncSave',
@@ -147,42 +156,44 @@ export class CloudSyncService {
       });
       if (res && res.ok) {
         this.ready = true;
-        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
-        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
-        if (res.user && typeof res.user === 'object') {
-          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
-        }
-        if (this.leaderboards.progress) this.leaderboards.progress.fetchedAt = 0;
-        if (this.leaderboards.chain) this.leaderboards.chain.fetchedAt = 0;
+        this.hasPendingSync = this.syncTimer !== null;
+        this._applyResponse(res, true);
+        this._markLeaderboardsStale();
         return true;
       }
+      this.hasPendingSync = true;
       return false;
     } catch {
+      this.hasPendingSync = true;
       return false;
     }
   }
 
+  /** Flush queued or previously failed local save updates to CloudBase. @returns {Promise<boolean>} */
+  async flushPendingSync() {
+    if (!this.hasPendingSync && this.syncTimer === null) return true;
+    if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
+    if (!this.ready) return this.syncing ? false : this.initAndLogin();
+    return this.syncSaveNow();
+  }
+
   /**
-   * Pull latest cloud user state (picks up progress & unlocks made on other devices).
+   * Pull latest cloud user state, retrying login or flushing pending local clears first.
    * @param {boolean} [force=false]
    * @returns {Promise<boolean>}
    */
   async refreshProfile(force = false) {
     if (!this.cloudAvailable || !this.platform.callCloudFunction) return false;
     const now = Date.now();
-    if (!force && now - this.lastRefreshMs < 4000) return false;
+    if (!force && !this.hasPendingSync && now - this.lastRefreshMs < 4000) return false;
     this.lastRefreshMs = now;
+    if (!this.ready) return this.syncing ? false : this.initAndLogin();
+    if (this.hasPendingSync) return this.flushPendingSync();
     try {
-      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
-        action: 'refreshProfile'
-      });
+      const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, { action: 'refreshProfile' });
       if (res && res.ok) {
         this.ready = true;
-        if (typeof res.openId === 'string' && res.openId) this.openId = res.openId;
-        if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
-        if (res.user && typeof res.user === 'object') {
-          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: false });
-        }
+        this._applyResponse(res, false);
         return true;
       }
       return false;
@@ -201,13 +212,10 @@ export class CloudSyncService {
     if (!ok) return false;
     if (this.cloudAvailable && this.platform.callCloudFunction) {
       try {
-        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
-          action: 'claimFreeSkin',
-          skinId
-        });
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, { action: 'claimFreeSkin', skinId });
         if (res && res.ok && res.user && typeof res.user === 'object') {
           this.ready = true;
-          this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
+          this._applyResponse(res, true);
         }
       } catch {
         // local unlock already persisted
@@ -217,29 +225,21 @@ export class CloudSyncService {
   }
 
   /**
-   * Perform daily check-in toward the 3-day skin (粉樱猫猫屋).
-   * Strictly server-authoritative Beijing time (`UTC+8`); offline check-in is disabled to prevent clock tampering.
+   * Perform server-authoritative Beijing-time daily check-in toward the 3-day skin (粉樱猫猫屋).
+   * Offline check-in is disabled to prevent clock tampering.
    * @returns {Promise<{ ok: boolean; unlocked: boolean; reason?: string; count: number; target: number }>}
    */
   async checkIn() {
     const fallbackTarget = 3;
     if (this.cloudAvailable && this.platform.callCloudFunction) {
       try {
-        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
-          action: 'checkIn'
-        });
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, { action: 'checkIn' });
         if (res && typeof res === 'object') {
           this.ready = true;
-          if (typeof res.serverDateKey === 'string' && res.serverDateKey) {
-            this.serverDateKey = res.serverDateKey;
-          }
           const count = Number(res.count) || this.save.getCheckInCount();
           const target = Number(res.target) || fallbackTarget;
           const unlocked = Boolean(res.unlocked);
-
-          if (res.user && typeof res.user === 'object') {
-            this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
-          }
+          this._applyResponse(res, true);
 
           if (res.ok) {
             if (unlocked) {
@@ -263,18 +263,11 @@ export class CloudSyncService {
       }
     }
     this.engine.emit({ type: 'TOAST', message: '签到需要联网，请稍后重试' });
-    return {
-      ok: false,
-      unlocked: this.save.isSkinUnlocked('sakura_cat'),
-      reason: 'OFFLINE',
-      count: this.save.getCheckInCount(),
-      target: fallbackTarget
-    };
+    return { ok: false, unlocked: this.save.isSkinUnlocked('sakura_cat'), reason: 'OFFLINE', count: this.save.getCheckInCount(), target: fallbackTarget };
   }
 
   /**
-   * Verify and redeem a code strictly via CloudBase (`redeem_codes` collection).
-   * There is intentionally NO offline/local fallback so codes can never be extracted from the package.
+   * Verify and redeem a code strictly via CloudBase (`redeem_codes` collection, no offline fallback).
    * @param {string} rawCode
    * @returns {Promise<{ ok: boolean; message: string }>}
    */
@@ -287,19 +280,12 @@ export class CloudSyncService {
 
     if (this.cloudAvailable && this.platform.callCloudFunction) {
       try {
-        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, {
-          action: 'redeemCode',
-          code
-        });
+        const res = await this.platform.callCloudFunction(CLOUD_FUNCTION_NAME, { action: 'redeemCode', code });
         if (res && typeof res === 'object') {
           this.ready = true;
-          if (typeof res.serverDateKey === 'string' && res.serverDateKey) {
-            this.serverDateKey = res.serverDateKey;
-          }
+          if (typeof res.serverDateKey === 'string' && res.serverDateKey) this.serverDateKey = res.serverDateKey;
           if (res.ok) {
-            if (res.user && typeof res.user === 'object') {
-              this.engine.applyCloudUser(/** @type {CloudUserRecord} */ (res.user), this.openId, { silent: true });
-            }
+            this._applyResponse(res, true);
             const desc = typeof res.rewardDesc === 'string' && res.rewardDesc ? res.rewardDesc : '已解锁全部皮肤';
             const msg = `兑换成功！${desc}，快去皮肤页换上吧`;
             this.engine.emit({ type: 'TOAST', message: msg });
@@ -326,9 +312,7 @@ export class CloudSyncService {
    */
   async updateProfile(profile) {
     const updated = this.engine.updateProfile(profile);
-    if (updated.avatarUrl) {
-      this.getAvatarImage(updated.avatarUrl);
-    }
+    if (updated.avatarUrl) this.getAvatarImage(updated.avatarUrl);
     this.engine.emit({ type: 'TOAST', message: updated.nickname ? `欢迎画师「${updated.nickname}」` : '已更新微信头像信息' });
 
     if (this.cloudAvailable && this.platform.callCloudFunction) {
@@ -340,9 +324,7 @@ export class CloudSyncService {
         });
         if (res && res.ok) {
           this.ready = true;
-          // Mark cached leaderboards stale so next open refreshes in place without flashing fallback bots
-          if (this.leaderboards.progress) this.leaderboards.progress.fetchedAt = 0;
-          if (this.leaderboards.chain) this.leaderboards.chain.fetchedAt = 0;
+          this._markLeaderboardsStale();
         }
       } catch {
         // local profile already saved
@@ -372,16 +354,12 @@ export class CloudSyncService {
   async fetchLeaderboard(tab, force = false) {
     const key = tab === 'chain' ? 'chain' : 'progress';
     const existing = this.leaderboards[key];
-    if (!force && existing && Date.now() - existing.fetchedAt < 15000) {
-      return existing;
-    }
+    if (!force && existing && Date.now() - existing.fetchedAt < 15000) return existing;
     if (!this.cloudAvailable || !this.platform.callCloudFunction) {
       this.leaderboardFailed[key] = true;
       return existing;
     }
-    if (!force && this.leaderboardInFlight[key]) {
-      return this.leaderboardInFlight[key];
-    }
+    if (!force && this.leaderboardInFlight[key]) return this.leaderboardInFlight[key];
 
     this.leaderboardLoading[key] = true;
     this.leaderboardFailed[key] = false;
@@ -419,9 +397,7 @@ export class CloudSyncService {
     this.leaderboardInFlight[key] = req;
     return req.finally(() => {
       this.leaderboardLoading[key] = false;
-      if (this.leaderboardInFlight[key] === req) {
-        this.leaderboardInFlight[key] = null;
-      }
+      if (this.leaderboardInFlight[key] === req) this.leaderboardInFlight[key] = null;
     });
   }
 
@@ -435,27 +411,35 @@ export class CloudSyncService {
   }
 
   /**
-   * Synchronously get a cached remote avatar image, triggering an async load on first access.
+   * Synchronously get a cached remote avatar image, triggering async load on first access.
+   * Failed loads enter a 60 s cooldown instead of permanently poisoning the cache.
    * @param {string | undefined} url
    * @returns {CanvasImageSource | null}
    */
   getAvatarImage(url) {
     if (!url || !/^https?:\/\//i.test(url)) return null;
-    if (this.avatarCache.has(url)) {
-      return this.avatarCache.get(url) || null;
-    }
-    if (!this.avatarLoading.has(url) && this.platform.loadImage) {
-      this.avatarLoading.add(url);
-      this.platform.loadImage(url)
-        .then(img => {
-          this.avatarLoading.delete(url);
-          this.avatarCache.set(url, img || null);
-        })
-        .catch(() => {
-          this.avatarLoading.delete(url);
-          this.avatarCache.set(url, null);
-        });
-    }
+    const cached = this.avatarCache.get(url);
+    if (cached) return cached;
+    if (this.avatarLoading.has(url) || !this.platform.loadImage) return null;
+    const failedAt = this.avatarFailedAt.get(url);
+    if (failedAt !== undefined && Date.now() - failedAt < AVATAR_RETRY_COOLDOWN_MS) return null;
+
+    this.avatarFailedAt.delete(url);
+    this.avatarLoading.add(url);
+    this.platform.loadImage(url)
+      .then(img => {
+        this.avatarLoading.delete(url);
+        if (img) {
+          this.avatarCache.set(url, img);
+          this.avatarFailedAt.delete(url);
+        } else {
+          this.avatarFailedAt.set(url, Date.now());
+        }
+      })
+      .catch(() => {
+        this.avatarLoading.delete(url);
+        this.avatarFailedAt.set(url, Date.now());
+      });
     return null;
   }
 }

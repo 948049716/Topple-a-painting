@@ -239,7 +239,7 @@ export class GameEngine {
     this.showFtueHand = false;
     this.activeHint = null;
 
-    this.history.push({ fallen: new Uint8Array(this.fallen), used: this.used });
+    this.history.push({ fallen: new Uint8Array(this.fallen), used: this.used, bestChainInLevel: this.bestChainInLevel, lastChainSize: this.lastChainSize });
     const res = simulatePush(level.H, level.W, level.present, level.types, this.fallen, y, x, resolvedDir);
     this.fallen = res.nextFallen;
     this.used++;
@@ -255,12 +255,7 @@ export class GameEngine {
       this.bestChainInLevel = fellCount;
     }
 
-    this.emit({
-      type: 'CASCADE_STARTED',
-      pushIndex: this.used,
-      events: res.events,
-      maxLayer: res.maxLayer
-    });
+    this.emit({ type: 'CASCADE_STARTED', pushIndex: this.used, events: res.events, maxLayer: res.maxLayer });
     return true;
   }
 
@@ -289,15 +284,8 @@ export class GameEngine {
         const dailyStreak = computeDailyStreak(this.save.data.dailyRecords, this.dailyDateKey);
         this.save.save();
         this.emit({
-          type: 'LEVEL_WON',
-          levelId,
-          pushesUsed: this.used,
-          bestChain: this.bestChainInLevel,
-          isPerfect,
-          newlyUnlockedSkins: [],
-          isAllCleared: false,
-          dailyDateKey: this.dailyDateKey,
-          dailyStreak
+          type: 'LEVEL_WON', levelId, pushesUsed: this.used, bestChain: this.bestChainInLevel,
+          isPerfect, newlyUnlockedSkins: [], isAllCleared: false, dailyDateKey: this.dailyDateKey, dailyStreak
         });
         return;
       }
@@ -329,25 +317,15 @@ export class GameEngine {
 
       const isAllCleared = this.save.countCleared() >= this.levels.length;
       this.emit({
-        type: 'LEVEL_WON',
-        levelId,
-        pushesUsed: this.used,
-        bestChain: this.bestChainInLevel,
-        isPerfect,
-        newlyUnlockedSkins,
-        isAllCleared,
-        dailyDateKey: null
+        type: 'LEVEL_WON', levelId, pushesUsed: this.used, bestChain: this.bestChainInLevel,
+        isPerfect, newlyUnlockedSkins, isAllCleared, dailyDateKey: null
       });
       return;
     }
 
     if (this.used >= this.limit) {
       this.ended = 'failed';
-      this.emit({
-        type: 'LEVEL_FAILED',
-        remainingStanding: left,
-        canWatchAd: this.canOfferExtraPush()
-      });
+      this.emit({ type: 'LEVEL_FAILED', remainingStanding: left, canWatchAd: this.canOfferExtraPush() });
     }
   }
 
@@ -367,6 +345,8 @@ export class GameEngine {
     }
     this.fallen = prev.fallen;
     this.used = prev.used;
+    this.bestChainInLevel = prev.bestChainInLevel;
+    this.lastChainSize = prev.lastChainSize;
     this.ended = 'playing';
     this.activeHint = null;
 
@@ -398,16 +378,31 @@ export class GameEngine {
 
   /**
    * Request a hint along the verified standard solution (E07 compliant).
-   * @returns {'SHOWN' | 'OFF_PATH' | 'NO_HINTS' | 'IGNORED'}
+   * Re-emitting an already-visible standing hint does not deduct another hint.
+   * @returns {'SHOWN' | 'OFF_PATH' | 'TIMEOUT' | 'NO_HINTS' | 'IGNORED'}
    */
   requestHint() {
     if (this.busy || this.ended !== 'playing') return 'IGNORED';
-    const res = evaluateHint(this.currentLevel(), this.fallen, this.used, this.hintsLeft, this.limit);
+    const level = this.currentLevel();
+    if (this.activeHint) {
+      const idx = this.activeHint.y * level.W + this.activeHint.x;
+      if (level.present[idx] && this.fallen[idx] !== 1) {
+        this.emit({ type: 'HINT_SHOWN', y: this.activeHint.y, x: this.activeHint.x, dir: this.activeHint.dir, hintsLeft: this.hintsLeft });
+        return 'SHOWN';
+      }
+      this.activeHint = null;
+    }
+    const res = evaluateHint(level, this.fallen, this.used, this.hintsLeft, this.limit);
     if (!res.ok) {
       if (res.reason === 'OFF_PATH') {
         this.emit({ type: 'HINT_OFF_PATH' });
         this.emit({ type: 'TOAST', message: '这条路走不通了，先撤销试试 ↶' });
         return 'OFF_PATH';
+      }
+      if (res.reason === 'TIMEOUT') {
+        this.emit({ type: 'HINT_OFF_PATH' });
+        this.emit({ type: 'TOAST', message: '局面较复杂，建议先撤销一步再试 ↶' });
+        return 'TIMEOUT';
       }
       this.emit({ type: 'HINT_EMPTY', canWatchAd: this.canOfferExtraHints() });
       return 'NO_HINTS';

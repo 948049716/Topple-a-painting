@@ -46,6 +46,15 @@ export function getLocalDateKey(now = new Date()) {
 }
 
 /**
+ * Compute authoritative Beijing time (UTC+8) calendar date key `YYYY-MM-DD`.
+ * @param {number} [nowMs]
+ * @returns {string}
+ */
+export function getBeijingDateKey(nowMs = Date.now()) {
+  return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/**
  * Create a clean default v1 save state (only default warm_wood skin unlocked).
  * @returns {PlayerSaveV1}
  */
@@ -289,7 +298,7 @@ export class SaveManager {
    * @param {string} [dateKey]
    * @returns {boolean}
    */
-  hasCheckedInToday(dateKey = getLocalDateKey()) {
+  hasCheckedInToday(dateKey = getBeijingDateKey()) {
     return this.data.skinCheckInDates.includes(dateKey);
   }
 
@@ -299,7 +308,7 @@ export class SaveManager {
    * @param {string} [dateKey]
    * @returns {boolean}
    */
-  hasSkinRedDot(dateKey = getLocalDateKey()) {
+  hasSkinRedDot(dateKey = getBeijingDateKey()) {
     for (const skin of SKINS) {
       if (this.isSkinUnlocked(skin.id)) continue;
       if (skin.unlockType === 'free_gift') return true;
@@ -348,7 +357,7 @@ export class SaveManager {
    * @param {string} [dateKey]
    * @returns {boolean}
    */
-  hasCompletedDaily(dateKey = getLocalDateKey()) {
+  hasCompletedDaily(dateKey = getBeijingDateKey()) {
     return Boolean(this.data.dailyRecords && this.data.dailyRecords[dateKey]);
   }
 
@@ -380,13 +389,7 @@ export class SaveManager {
           perfect: Boolean(prev.perfect || perfect),
           completedAt: prev.completedAt || Date.now()
         }
-      : {
-          levelId,
-          bestPushes: pushesUsed,
-          bestChain,
-          perfect,
-          completedAt: Date.now()
-        };
+      : { levelId, bestPushes: pushesUsed, bestChain, perfect, completedAt: Date.now() };
   }
 
   /**
@@ -402,10 +405,7 @@ export class SaveManager {
       globalBestChain: this.data.globalBestChain,
       unlockedSkins: this.data.unlockedSkins,
       equippedSkinId: this.data.equippedSkinId,
-      profile: {
-        nickname: this.data.profile.nickname,
-        avatarUrl: this.data.profile.avatarUrl
-      },
+      profile: { nickname: this.data.profile.nickname, avatarUrl: this.data.profile.avatarUrl },
       ftueCompleted: this.data.ftueCompleted
     };
   }
@@ -460,11 +460,8 @@ export class SaveManager {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) || !rec) continue;
           const lid = Math.max(1, Math.min(maxLevelCount, Math.floor(Number(rec.levelId) || 1)));
           this.recordDailyClear(
-            dk,
-            lid,
-            Math.max(1, Math.floor(Number(rec.bestPushes) || 1)),
-            Math.max(0, Math.floor(Number(rec.bestChain) || 0)),
-            Boolean(rec.perfect)
+            dk, lid, Math.max(1, Math.floor(Number(rec.bestPushes) || 1)),
+            Math.max(0, Math.floor(Number(rec.bestChain) || 0)), Boolean(rec.perfect)
           );
         }
       }
@@ -472,16 +469,9 @@ export class SaveManager {
       const clearedCount = this.countCleared();
       this.data.highestUnlockedLevel = Math.min(
         maxLevelCount,
-        Math.max(
-          this.data.highestUnlockedLevel,
-          Number(cloudUser.highestUnlockedLevel) || 1,
-          Math.min(maxLevelCount, clearedCount + 1)
-        )
+        Math.max(this.data.highestUnlockedLevel, Number(cloudUser.highestUnlockedLevel) || 1, Math.min(maxLevelCount, clearedCount + 1))
       );
-      this.data.globalBestChain = Math.max(
-        this.data.globalBestChain,
-        Number(cloudUser.globalBestChain) || 0
-      );
+      this.data.globalBestChain = Math.max(this.data.globalBestChain, Number(cloudUser.globalBestChain) || 0);
       this.data.ftueCompleted = Boolean(this.data.ftueCompleted || cloudUser.ftueCompleted);
 
       // 2) Server-authoritative check-in dates (replace local with verified server dates)
@@ -513,19 +503,16 @@ export class SaveManager {
       this.syncSkinUnlocks();
 
       // Adopt cloud equipped skin when restoring onto a fresh device
-      if (
-        wasFreshDevice &&
-        typeof cloudUser.equippedSkinId === 'string' &&
-        this.data.unlockedSkins.includes(cloudUser.equippedSkinId)
-      ) {
+      if (wasFreshDevice && typeof cloudUser.equippedSkinId === 'string' && this.data.unlockedSkins.includes(cloudUser.equippedSkinId)) {
         this.data.equippedSkinId = cloudUser.equippedSkinId;
       }
 
-      // 5) Profile nickname & avatar sync (preserve non-empty values)
-      if (!this.data.profile.nickname && typeof cloudUser.nickname === 'string' && cloudUser.nickname.trim()) {
+      // 5) Profile nickname & avatar sync (adopt when local is empty or cloud record is newer)
+      const cloudNewer = typeof cloudUser.updatedAt === 'number' && cloudUser.updatedAt > this.data.updatedAt;
+      if ((!this.data.profile.nickname || cloudNewer) && typeof cloudUser.nickname === 'string' && cloudUser.nickname.trim()) {
         this.data.profile.nickname = cloudUser.nickname.trim().slice(0, 20);
       }
-      if (!this.data.profile.avatarUrl && typeof cloudUser.avatarUrl === 'string' && cloudUser.avatarUrl.trim()) {
+      if ((!this.data.profile.avatarUrl || cloudNewer) && typeof cloudUser.avatarUrl === 'string' && cloudUser.avatarUrl.trim()) {
         this.data.profile.avatarUrl = cloudUser.avatarUrl.trim().slice(0, 512);
       }
     }

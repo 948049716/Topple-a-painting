@@ -60,7 +60,17 @@ exports.main = async (event) => {
         const q = tab === 'chain'
           ? col.orderBy('globalBestChain', 'desc').orderBy('clearedCount', 'desc').orderBy('goldFrames', 'desc')
           : col.orderBy('clearedCount', 'desc').orderBy('goldFrames', 'desc').orderBy('globalBestChain', 'desc');
-        const res = await q.limit(limit).get();
+        const res = await q
+          .field({
+            _id: true,
+            nickname: true,
+            avatarUrl: true,
+            clearedCount: true,
+            goldFrames: true,
+            globalBestChain: true
+          })
+          .limit(limit)
+          .get();
         return Array.isArray(res && res.data) ? res.data : [];
       } catch (err) {
         const msg = String((err && (err.errMsg || err.message)) || '');
@@ -101,7 +111,7 @@ exports.main = async (event) => {
     return {
       ok: false,
       error: 'SERVER_ERROR',
-      message: String((err && err.message) || err)
+      message: '服务繁忙，请稍后再试'
     };
   }
 };

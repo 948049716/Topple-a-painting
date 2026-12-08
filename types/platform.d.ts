@@ -52,6 +52,8 @@ export interface IPlatformAdapter {
   onLifecycle(cb: (state: 'hide' | 'show') => void): void;
   createAudioContext(): AudioContext | null;
   createBgmPlayer?(src: string): BgmPlayer | null;
+  /** Play a short one-shot audio clip (e.g. Fish Audio cue from subpackage) with zero-crash fallback when absent. */
+  playAudioClip?(src: string, volume?: number): void;
   vibrateShort(type?: 'light' | 'medium' | 'heavy'): void;
   readStorage(key: string): string | null;
   writeStorage(key: string, value: string): void;
@@ -80,10 +82,10 @@ export interface IPlatformAdapter {
   initCloud?(envId?: string): boolean;
   /** Call a deployed WeChat Cloud Function (`wx.cloud.callFunction`). Returns null when offline/unavailable. */
   callCloudFunction?<T = Record<string, unknown>>(name: string, data: Record<string, unknown>): Promise<T | null>;
-  /** Cold-start launch query parameters (`level`). */
-  getLaunchParams?(): { levelId: number | null };
-  /** Hot-start launch query listener (`level`). */
-  onLaunchParams?(cb: (params: { levelId: number | null }) => void): void;
+  /** Cold-start launch query parameters (`level`, `daily`). */
+  getLaunchParams?(): { levelId: number | null; dailyDateKey?: string | null };
+  /** Hot-start launch query listener (`level`, `daily`). */
+  onLaunchParams?(cb: (params: { levelId: number | null; dailyDateKey?: string | null }) => void): void;
   /** Keep a transparent native WeChat UserInfoButton aligned over the drawn avatar-auth button, or hide with `null`. */
   syncUserInfoButton?(
     rect: { left: number; top: number; width: number; height: number } | null,

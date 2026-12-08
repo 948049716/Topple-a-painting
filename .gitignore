@@ -4,3 +4,5 @@ node_modules/
 *.key
 __pycache__/
 tmp-visual-diffs/
+.env
+.env.local

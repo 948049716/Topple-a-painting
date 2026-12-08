@@ -1,5 +1,6 @@
 // @ts-check
 import { DIRS, DV } from './constants.js';
+import { DIR_CODE, createFastSimContext } from './fast-sim.js';
 
 /** @typedef {import('../../../types/domain.d.ts').Dir} Dir */
 /** @typedef {import('../../../types/domain.d.ts').DominoCellType} DominoCellType */
@@ -240,44 +241,6 @@ export function countStandingComponents(H, W, present, fallen, cap = Infinity, t
 }
 
 /**
- * Check if pushing cell `(y, x)` in direction `dir` reaches at least one standing domino (crossing bridges if any).
- * @param {number} H
- * @param {number} W
- * @param {Uint8Array} present
- * @param {readonly DominoCellType[]} types
- * @param {Uint8Array} fallen
- * @param {number} y
- * @param {number} x
- * @param {Dir} dir
- * @returns {boolean}
- */
-function hasStandingTarget(H, W, present, types, fallen, y, x, dir) {
-  const tp = types[y * W + x];
-  if (tp === '2' && fallen[y * W + x] === 0) return false;
-  const checkRay = (/** @type {Dir} */ rd) => {
-    const [dy, dx] = DV[rd];
-    let ny = y + dy;
-    let nx = x + dx;
-    while (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-      const ni = ny * W + nx;
-      if (!present[ni]) return false;
-      if (types[ni] === '=') {
-        ny += dy;
-        nx += dx;
-        continue;
-      }
-      return fallen[ni] !== 1;
-    }
-    return false;
-  };
-  if (tp === '+') {
-    return checkRay(dir) || checkRay(turnLeft(dir)) || checkRay(turnRight(dir));
-  }
-  const emit = (tp === '.' || tp === '2' || tp === null) ? dir : /** @type {Dir} */ (tp);
-  return checkRay(emit);
-}
-
-/**
  * Exact BFS solvability check within at most `k` pushes from `startFallen`.
  * Supports all domino types including Heavy (`'2'`) and Bridge (`'='`) with zero false negatives.
  * @param {CompiledLevel} level
@@ -287,163 +250,14 @@ function hasStandingTarget(H, W, present, types, fallen, y, x, dir) {
  * @returns {boolean | null}
  */
 export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
-  const { H, W, present, types, hasHeavy } = level;
-  const n = H * W;
+  const { H, W, present, types } = level;
   const startStanding = countStanding(present, startFallen, types);
   if (startStanding === 0) return true;
   if (k <= 0) return false;
   if (countStandingComponents(H, W, present, startFallen, k, types) > k) return false;
 
-  // Compact state encoding (1 bit per non-bridge cell; plus 1 bit per heavy cell for cracked state `2`)
-  /** @type {number[]} */
-  const presentIdx = [];
-  /** @type {number[]} */
-  const heavyIdx = [];
-  for (let i = 0; i < n; i++) {
-    if (!present[i] || types[i] === '=') continue;
-    presentIdx.push(i);
-    if (types[i] === '2') heavyIdx.push(i);
-  }
+  const { presentIdx, typeCode, scratchFallen, encodeState, hasStandingTarget, simFast } = createFastSimContext(level);
   const pLen = presentIdx.length;
-  const hLen = heavyIdx.length;
-
-  /** @param {Uint8Array} f */
-  const encodeState = f => {
-    let s = '';
-    for (let i = 0; i < pLen; i += 15) {
-      let bits = 0;
-      const end = i + 15 < pLen ? i + 15 : pLen;
-      for (let j = i; j < end; j++) {
-        if (f[presentIdx[j]] === 1) bits |= 1 << (j - i);
-      }
-      s += String.fromCharCode(33 + bits);
-    }
-    if (hasHeavy) {
-      for (let i = 0; i < hLen; i += 15) {
-        let bits = 0;
-        const end = i + 15 < hLen ? i + 15 : hLen;
-        for (let j = i; j < end; j++) {
-          if (f[heavyIdx[j]] === 2) bits |= 1 << (j - i);
-        }
-        s += String.fromCharCode(33 + bits);
-      }
-    }
-    return s;
-  };
-
-  // Pre-allocated scratch buffers for zero-GC cascade simulation inside BFS
-  const qCap = Math.max(n * 8, 1024);
-  const qCell = new Int32Array(qCap);
-  const qDir = new Uint8Array(qCap);
-  const scratchFallen = new Uint8Array(n);
-  const dirCode = { '^': 0, '>': 1, 'v': 2, '<': 3 };
-  const dyByCode = [-1, 0, 1, 0];
-  const dxByCode = [0, 1, 0, -1];
-  // 0=., 1=^, 2=>, 3=v, 4=<, 5=+, 6=heavy('2'), 7=bridge('=')
-  const typeCode = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const t = types[i];
-    if (t === '^') typeCode[i] = 1;
-    else if (t === '>') typeCode[i] = 2;
-    else if (t === 'v') typeCode[i] = 3;
-    else if (t === '<') typeCode[i] = 4;
-    else if (t === '+') typeCode[i] = 5;
-    else if (t === '2') typeCode[i] = 6;
-    else if (t === '=') typeCode[i] = 7;
-  }
-
-  /**
-   * Simulate push into `scratchFallen`, returning total newly fallen required dominoes.
-   * @param {Uint8Array} base
-   * @param {number} idx0
-   * @param {number} d0
-   */
-  const simFast = (base, idx0, d0) => {
-    scratchFallen.set(base);
-    let head = 0;
-    let tail = 0;
-    qCell[tail] = idx0;
-    qDir[tail] = d0;
-    tail++;
-    let newlyFallen = 0;
-
-    while (head < tail) {
-      const idx = qCell[head];
-      const d = qDir[head];
-      head++;
-      const tc = typeCode[idx];
-      const y = (idx / W) | 0;
-      const x = idx - y * W;
-
-      if (tc === 7) {
-        // Bridge: pass straight through without falling
-        const ny = y + dyByCode[d];
-        const nx = x + dxByCode[d];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) {
-            qCell[tail] = ni; qDir[tail] = d; tail++;
-          }
-        }
-        continue;
-      }
-
-      if (scratchFallen[idx] === 1) continue;
-
-      if (tc === 6) {
-        if (scratchFallen[idx] === 0) {
-          scratchFallen[idx] = 2;
-          continue;
-        }
-        scratchFallen[idx] = 1;
-        newlyFallen++;
-        const ny = y + dyByCode[d];
-        const nx = x + dxByCode[d];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) {
-            qCell[tail] = ni; qDir[tail] = d; tail++;
-          }
-        }
-        continue;
-      }
-
-      scratchFallen[idx] = 1;
-      newlyFallen++;
-
-      if (tc === 5) {
-        const dL = (d + 3) & 3;
-        const dR = (d + 1) & 3;
-        let ny = y + dyByCode[d];
-        let nx = x + dxByCode[d];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = d; tail++; }
-        }
-        ny = y + dyByCode[dL];
-        nx = x + dxByCode[dL];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = dL; tail++; }
-        }
-        ny = y + dyByCode[dR];
-        nx = x + dxByCode[dR];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = dR; tail++; }
-        }
-      } else {
-        const emit = tc === 0 ? d : tc - 1;
-        const ny = y + dyByCode[emit];
-        const nx = x + dxByCode[emit];
-        if (ny >= 0 && nx >= 0 && ny < H && nx < W) {
-          const ni = ny * W + nx;
-          if (present[ni] && (scratchFallen[ni] !== 1 || typeCode[ni] === 7) && tail < qCap) { qCell[tail] = ni; qDir[tail] = emit; tail++; }
-        }
-      }
-    }
-    return newlyFallen;
-  };
 
   /** @type {Set<string>} */
   const visited = new Set([encodeState(startFallen)]);
@@ -470,14 +284,14 @@ export function isSolvableWithin(level, startFallen, k, maxStates = 400000) {
 
         for (let di = 0; di < dirsToTry.length; di++) {
           const dir = dirsToTry[di];
-          const hitsNeighbor = hasStandingTarget(H, W, present, types, st, y, x, dir);
+          const hitsNeighbor = hasStandingTarget(st, y, x, dir);
           if (!hitsNeighbor) {
             if (pushesLeft === 0 && (standing > 1 || (tc === 6 && st[cellIdx] === 0))) continue;
             if (testedDeadEnd) continue;
             testedDeadEnd = true;
           }
 
-          const fallenNow = simFast(st, cellIdx, dirCode[dir]);
+          const fallenNow = simFast(st, cellIdx, DIR_CODE[dir]);
           const rem = standing - fallenNow;
           if (rem === 0) return true;
           if (pushesLeft === 0) continue;

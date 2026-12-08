@@ -1,6 +1,5 @@
 // @ts-check
 import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
-import { buildLeaderboard } from '../../core/leaderboard.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
@@ -199,7 +198,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   const nextPlayId = Math.min(totalLevels, Math.max(1, r.engine.save.data.highestUnlockedLevel));
   const cloudProgress = r.cloudSync ? r.cloudSync.getLeaderboardData('progress') : null;
   const rankLoading = Boolean(r.cloudSync && !cloudProgress && r.cloudSync.isLeaderboardLoading('progress'));
-  const rankInfo = buildLeaderboard(r.engine.save, 'progress', cloudProgress);
+  const rankInfo = r.getCachedLeaderboard('progress');
 
   const goldPillX = 12;
   const goldPillW = Math.max(126, rankCx - 30);
@@ -258,7 +257,7 @@ export function drawLevelSelectScreen(r, ctx, skin) {
   }
 
   const allGold = gold >= totalLevels;
-  const collageSets = r.getCollageSets();
+  const collageSets = r.getCachedCollageSets();
   const unlockedCollages = collageSets.filter(s => s.unlocked).length;
   const bestChain = r.engine.save.data.globalBestChain;
   const pandaUnlocked = r.engine.save.isSkinUnlocked('bamboo_panda');

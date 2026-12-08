@@ -178,7 +178,7 @@ export function onMascotCascadeStep(r, cellIndex, comboN, nowMs) {
   r.mascot.lookTargetX = W > 1 ? ((col / (W - 1)) * 2 - 1) : 0;
 
   if (comboN >= 6) {
-    const isMilestone = comboN === 6 || comboN === 14 || comboN === 26 || comboN === 42 || comboN === 65;
+    const isMilestone = comboN === 6 || comboN === 14 || comboN === 26 || comboN === 42 || comboN === 65 || comboN === 95 || comboN === 135 || comboN === 180;
     if (r.mascot.pose !== 'combo' || isMilestone) {
       setMascotPose(r, 'combo', nowMs + 1550, nowMs);
     }

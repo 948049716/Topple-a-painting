@@ -14,11 +14,13 @@ const FREE_GIFT_SKIN_ID = 'starlight_whale';
 const MAX_LEVEL_ID = 100;
 const MAX_SINGLE_PUSH_CHAIN = 244;
 const MAX_PUSHES_RECORD = 10;
+const MIN_DAILY_DATE_KEY = '2025-01-01';
+const MAX_DAILY_RECORDS = 1000;
 
 /*
  * Redeem codes are NEVER hard-coded in source (this repository is public).
  * They live only in the CloudBase `redeem_codes` collection:
- *   { _id: '<CODE>', type: 'unlock_all_skins' | 'unlock_skins', unlockSkins?: string[], rewardDesc?: string, enabled?: boolean }
+ *   { _id: '<CODE>', type: 'unlock_all_skins' | 'unlock_skins', unlockSkins?: string[], rewardDesc?: string, enabled?: boolean, expiresAt?: number | string }
  */
 
 /**
@@ -148,27 +150,39 @@ function computeAuthoritativeSkins(baseUnlocked, incomingUnlocked, state) {
   return Array.from(set);
 }
 
-function sanitizeDailyRecords(raw) {
+function sanitizeDailyRecords(raw, maxDateKey = getBeijingDateKey(Date.now() + 86400000)) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
+  const upper = typeof maxDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(maxDateKey)
+    ? maxDateKey
+    : getBeijingDateKey(Date.now() + 86400000);
+  const entries = [];
   for (const [k, rec] of Object.entries(raw)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !rec || typeof rec !== 'object') continue;
+    if (k < MIN_DAILY_DATE_KEY || k > upper) continue;
     const levelId = Math.floor(Number(rec.levelId) || 0);
     if (levelId < 1 || levelId > MAX_LEVEL_ID) continue;
-    out[k] = {
+    entries.push([k, {
       levelId,
       bestPushes: Math.min(MAX_PUSHES_RECORD, Math.max(1, Math.floor(Number(rec.bestPushes) || 1))),
       bestChain: Math.min(MAX_SINGLE_PUSH_CHAIN, Math.max(0, Math.floor(Number(rec.bestChain) || 0))),
       perfect: Boolean(rec.perfect),
       completedAt: typeof rec.completedAt === 'number' && Number.isFinite(rec.completedAt) ? rec.completedAt : Date.now()
-    };
+    }]);
+  }
+  if (entries.length > MAX_DAILY_RECORDS) {
+    entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    entries.splice(0, entries.length - MAX_DAILY_RECORDS);
+  }
+  for (const [k, v] of entries) {
+    out[k] = v;
   }
   return out;
 }
 
-function mergeDailyRecords(a, b) {
-  const left = sanitizeDailyRecords(a);
-  const right = sanitizeDailyRecords(b);
+function mergeDailyRecords(a, b, maxDateKey = getBeijingDateKey(Date.now() + 86400000)) {
+  const left = sanitizeDailyRecords(a, maxDateKey);
+  const right = sanitizeDailyRecords(b, maxDateKey);
   const merged = { ...left };
   for (const [k, rec] of Object.entries(right)) {
     const prev = merged[k];
@@ -183,6 +197,15 @@ function mergeDailyRecords(a, b) {
         completedAt: Math.min(prev.completedAt, rec.completedAt)
       };
     }
+  }
+  const keys = Object.keys(merged);
+  if (keys.length > MAX_DAILY_RECORDS) {
+    keys.sort();
+    const trimmed = {};
+    for (let i = keys.length - MAX_DAILY_RECORDS; i < keys.length; i++) {
+      trimmed[keys[i]] = merged[keys[i]];
+    }
+    return trimmed;
   }
   return merged;
 }
@@ -211,6 +234,7 @@ function makeDefaultUser(openid, nowMs) {
 
 function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
   const next = { ...baseUser };
+  const maxDateKey = getBeijingDateKey(nowMs + 86400000);
   // Both redeemed codes and daily check-in dates are strictly server-authoritative:
   // clients may NEVER inject or backfill check-in dates via login / syncSave.
   next.redeemedCodes = sanitizeCodes(baseUser.redeemedCodes);
@@ -218,7 +242,7 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
 
   if (incomingSave && typeof incomingSave === 'object') {
     next.clearedLevels = mergeClearedLevels(baseUser.clearedLevels, incomingSave.clearedLevels);
-    next.dailyRecords = mergeDailyRecords(baseUser.dailyRecords, incomingSave.dailyRecords);
+    next.dailyRecords = mergeDailyRecords(baseUser.dailyRecords, incomingSave.dailyRecords, maxDateKey);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;
@@ -256,7 +280,7 @@ function mergeIntoUser(baseUser, incomingSave, nowMs, opts = {}) {
       : (next.unlockedSkins.includes(next.equippedSkinId) ? next.equippedSkinId : 'warm_wood');
   } else {
     next.clearedLevels = sanitizeClearedLevels(next.clearedLevels);
-    next.dailyRecords = sanitizeDailyRecords(next.dailyRecords);
+    next.dailyRecords = sanitizeDailyRecords(next.dailyRecords, maxDateKey);
     const stats = countStats(next.clearedLevels);
     next.clearedCount = stats.clearedCount;
     next.goldFrames = stats.goldFrames;
@@ -417,10 +441,26 @@ async function handleGameApi(store, event) {
     if (!reward) {
       return { ok: false, reason: 'INVALID_CODE', message: '兑换码无效，请检查后重试' };
     }
+    const exp = reward.expiresAt;
+    const isExpired =
+      (typeof exp === 'number' && Number.isFinite(exp) && nowMs > exp) ||
+      (typeof exp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(exp.trim()) && serverDateKey > exp.trim());
+    if (isExpired) {
+      return { ok: false, reason: 'EXPIRED_CODE', message: '该兑换码已过期' };
+    }
 
     const codes = sanitizeCodes(user.redeemedCodes);
-    const alreadyRedeemed = codes.includes(code);
-    if (!alreadyRedeemed) codes.push(code);
+    if (codes.includes(code)) {
+      return {
+        ok: false,
+        reason: 'ALREADY_REDEEMED',
+        alreadyRedeemed: true,
+        message: '你已兑换过该礼包码',
+        serverDateKey,
+        user
+      };
+    }
+    codes.push(code);
     user.redeemedCodes = codes;
 
     if (reward.type === 'unlock_all_skins') {
@@ -437,7 +477,7 @@ async function handleGameApi(store, event) {
     return {
       ok: true,
       code,
-      alreadyRedeemed,
+      alreadyRedeemed: false,
       rewardDesc: reward.rewardDesc || '已解锁全部皮肤',
       unlockedSkins: user.unlockedSkins,
       serverDateKey,
@@ -523,8 +563,12 @@ module.exports = {
   LEVEL_CLEAR_TARGET,
   MAX_LEVEL_ID,
   MAX_SINGLE_PUSH_CHAIN,
+  MIN_DAILY_DATE_KEY,
+  MAX_DAILY_RECORDS,
   anonymizeOpenId,
   getBeijingDateKey,
   mergeClearedLevels,
+  sanitizeDailyRecords,
+  mergeDailyRecords,
   handleGameApi
 };

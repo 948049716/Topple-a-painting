@@ -1,7 +1,9 @@
 // @ts-check
 import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
+import { drawArtSeams } from '../art-contour.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
+import { drawMiniArtDirect } from '../mini-art-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
 import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
 import { drawMiniArt, drawModalBackdrop, drawRichText, drawWoodBtn } from '../ui-widgets.js';
@@ -58,7 +60,7 @@ export function getCollageSets(r) {
  * @param {boolean} [animated=false]
  */
 export function openCollage(r, pageIndex, animated = false) {
-  const sets = getCollageSets(r);
+  const sets = r.getCachedCollageSets();
   r.collagePager.setPageCount(sets.length);
   let targetIdx = 0;
   if (typeof pageIndex === 'number' && pageIndex >= 0 && pageIndex < sets.length) {
@@ -165,7 +167,7 @@ function drawCollagePageCells(r, ctx, set, pageX, fy, fw, fh, scrollY, pad, gap,
  */
 export function drawCollageOverlay(r, ctx, _skin) {
   r.hitBoxes = [];
-  const sets = getCollageSets(r);
+  const sets = r.getCachedCollageSets();
   r.collagePager.setPageCount(sets.length);
   const activeIdx = Math.max(0, Math.min(sets.length - 1, r.collagePager.pageIndex));
   r.collagePageIndex = activeIdx;
@@ -205,21 +207,11 @@ export function drawCollageOverlay(r, ctx, _skin) {
         ? `${s.startId}~${s.endId}`
         : (s.unlocked ? s.label : `${s.label}(${s.clearedCount}/${s.levels.length})`);
       const tabVariant = i === activeIdx ? 'orange' : (s.unlocked ? 'green' : 'wood');
-      drawWoodBtn(
-        r,
-        ctx,
-        tx,
-        fy,
-        tabW,
-        tabH,
-        tabText,
-        'switch_collage_page',
-        {
-          variant: tabVariant,
-          fontSize: compactTabs ? 9.5 : (s.unlocked ? 10.5 : 9),
-          payload: i
-        }
-      );
+      drawWoodBtn(r, ctx, tx, fy, tabW, tabH, tabText, 'switch_collage_page', {
+        variant: tabVariant,
+        fontSize: compactTabs ? 9.5 : (s.unlocked ? 10.5 : 9),
+        payload: i
+      });
     });
     fy += tabH + 8;
   }
@@ -353,7 +345,7 @@ function formatCollectorDate(r) {
  * @returns {CanvasLike}
  */
 export function renderCollageExportCanvas(r) {
-  const sets = getCollageSets(r);
+  const sets = r.getCachedCollageSets();
   const set = sets[Math.max(0, Math.min(sets.length - 1, r.collagePageIndex))] || sets[0];
   const items = set ? set.levels : r.engine.levels;
   const count = items.length;
@@ -372,16 +364,8 @@ export function renderCollageExportCanvas(r) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(`《推出一幅画》${set ? set.title : '全家福'}`, W / 2, 132);
-  drawRichText(
-    r,
-    ctx,
-    `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set ? set.goldCount : r.engine.save.countGoldFrames()}/${count} 完美金框`,
-    W / 2,
-    168,
-    20,
-    UI_COLORS.ink.secondary,
-    'center'
-  );
+  const subTxt = `最高连锁 ×${r.engine.save.data.globalBestChain} · ★ ${set ? set.goldCount : r.engine.save.countGoldFrames()}/${count} 完美金框`;
+  drawRichText(r, ctx, subTxt, W / 2, 168, 20, UI_COLORS.ink.secondary, 'center');
 
   const fx = 66;
   const fy = 196;
@@ -407,7 +391,19 @@ export function renderCollageExportCanvas(r) {
     ctx.fillStyle = UI_COLORS.collage.exportCellBg;
     roundRectPath(ctx, x, y, cw, ch, 10);
     ctx.fill();
-    drawMiniArt(r, ctx, lv, x + 8, y + 6, cw - 16, ch - 28);
+    const ax = x + 8;
+    const ay = y + 6;
+    const aw = cw - 16;
+    const ah = ch - 28;
+    drawMiniArtDirect(ctx, lv, ax, ay, aw, ah);
+    const sub = Math.min((aw - 2) / lv.W, (ah - 2) / lv.H);
+    if (sub >= 3) {
+      const ox = ax + (aw - sub * lv.W) / 2;
+      const oy = ay + (ah - sub * lv.H) / 2;
+      const px = Array.from({ length: lv.W + 1 }, (_, k) => ox + k * sub);
+      const py = Array.from({ length: lv.H + 1 }, (_, k) => oy + k * sub);
+      drawArtSeams(ctx, lv.colors, lv.W, lv.H, px, py, Math.max(0.9, Math.min(1.8, sub * 0.12)));
+    }
     ctx.font = fontSpec(count <= 12 ? 18 : 15, 'bold');
     drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, UI_COLORS.collage.cellLabelFill, UI_COLORS.collage.cellLabelStroke, 2.8);
   }

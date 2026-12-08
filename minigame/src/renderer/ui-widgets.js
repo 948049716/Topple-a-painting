@@ -1,7 +1,8 @@
 // @ts-check
-import { ART_PALETTE, GAME_VERSION, getSkinById } from '../core/constants.js';
+import { GAME_VERSION, getSkinById } from '../core/constants.js';
 import { drawBoardFrame, drawFallbackAwning } from './board-decor.js';
 import { getSpecialTilePalette, roundRectPath } from './domino-cache.js';
+import { drawMiniArtDirect } from './mini-art-cache.js';
 import { drawOutlinedText, fontSpec } from './ui-atlas.js';
 import { PILL_PALETTES, UI_COLORS } from './ui-tokens.js';
 
@@ -591,40 +592,11 @@ export function drawMiniDominoIcon(r, ctx, x, y, size, tp, skin) {
  * @param {number} h
  */
 export function drawMiniArt(r, ctx, lv, x, y, w, h) {
-  const sub = Math.min((w - 2) / lv.W, (h - 2) / lv.H);
-  if (sub < 0.8) return;
-  const ox = x + (w - sub * lv.W) / 2;
-  const oy = y + (h - sub * lv.H) / 2;
-  const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
-  ctx.save();
-  ctx.fillStyle = UI_COLORS.pixel.contourDark;
-  for (let gy = 0; gy < lv.H; gy++) {
-    for (let gx = 0; gx < lv.W; gx++) {
-      if (!lv.colors[gy * lv.W + gx]) continue;
-      ctx.fillRect(
-        ox + gx * sub - out,
-        oy + gy * sub - out,
-        sub + out * 2 + 0.3,
-        sub + out * 2 + 0.3
-      );
-    }
+  if (r && r.miniArtCache && w <= 160 && h <= 160) {
+    const pxScale = (r.vp ? r.vp.dpr : 1) * (r.scale || 1);
+    if (r.miniArtCache.draw(ctx, lv, x, y, w, h, pxScale)) return;
   }
-  for (let gy = 0; gy < lv.H; gy++) {
-    for (let gx = 0; gx < lv.W; gx++) {
-      const ch = lv.colors[gy * lv.W + gx];
-      if (!ch) continue;
-      const rightFilled = gx + 1 < lv.W && Boolean(lv.colors[gy * lv.W + (gx + 1)]);
-      const botFilled = gy + 1 < lv.H && Boolean(lv.colors[(gy + 1) * lv.W + gx]);
-      ctx.fillStyle = ART_PALETTE[ch] || UI_COLORS.pixel.fallbackOrange;
-      ctx.fillRect(
-        ox + gx * sub,
-        oy + gy * sub,
-        sub + (rightFilled ? 0.55 : 0),
-        sub + (botFilled ? 0.55 : 0)
-      );
-    }
-  }
-  ctx.restore();
+  drawMiniArtDirect(ctx, lv, x, y, w, h);
 }
 
 /**

@@ -5,13 +5,7 @@ import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawOutlinedText, fontSpec } from '../ui-atlas.js';
 import { SKIN_PANEL_PAPER, UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
-import {
-  drawHangingWoodSign,
-  drawMiniDominoIcon,
-  drawRichText,
-  drawWoodBtn,
-  drawWoodCircleBtn
-} from '../ui-widgets.js';
+import { drawHangingWoodSign, drawMiniDominoIcon, drawRichText, drawWoodBtn, drawWoodCircleBtn } from '../ui-widgets.js';
 
 /** @typedef {import('../../../../types/domain.d.ts').EngineSnapshot} EngineSnapshot */
 /** @typedef {import('../../../../types/domain.d.ts').SkinDef} SkinDef */
@@ -207,7 +201,12 @@ export function drawToast(r, ctx, nowMs) {
  * @returns {string}
  */
 export function getLevelOnboardingTip(levelId, hasHeavy = false, hasBridge = false, dailyDateKey = null) {
-  if (dailyDateKey) return '每日一画 · 全服同题挑战，独立记录不改主线进度';
+  if (dailyDateKey) {
+    if (hasHeavy && hasBridge) return '每日一画 · 重牌需撞 2 次 · 桥牌直穿不断链';
+    if (hasHeavy) return '每日一画 · 重骨牌 ×2 需撞击 2 次，先裂再倒';
+    if (hasBridge) return '每日一画 · 桥牌直穿不断链 · 桥牌不可直接推';
+    return '每日一画 · 全服同题挑战，独立记录不改主线进度';
+  }
   if (hasHeavy && hasBridge) return '重牌需撞 2 次 · 桥牌直穿不断链 · 撤销免费';
   if (hasHeavy) return '重骨牌 ×2：需两路或两次撞击，先裂开再倒下';
   if (hasBridge) return '桥牌：连锁直穿跨过不断链 · 桥牌不可直接推';

@@ -19,6 +19,7 @@ import { SWIPE_THRESHOLD_PX } from '../core/constants.js';
  *   getNowMs: () => number;
  *   dispatchAction: (id: string, payload?: any) => void;
  *   speedUpCascade?: () => void;
+ *   onHiddenChange?: (hidden: boolean) => void;
  * }} InputControllerContext
  */
 
@@ -29,9 +30,14 @@ import { SWIPE_THRESHOLD_PX } from '../core/constants.js';
  * @returns {{ syncNativeButtons: () => void }}
  */
 export function bindInputController(ctx) {
-  const { platform, engine, sound, renderer, cloudSync, totalLevels, getNowMs, dispatchAction, speedUpCascade } = ctx;
+  const {
+    platform, engine, sound, renderer, cloudSync, totalLevels,
+    getNowMs, dispatchAction, speedUpCascade, onHiddenChange
+  } = ctx;
 
-  // Gesture state machine (docs/04 §3.2)
+  // Gesture state machine (docs/04 §3.2) with single-pointer palm rejection
+  /** @type {number | null} */
+  let activePointerId = null;
   /** @type {{ cellIndex: number; x0: number; y0: number; dir: Dir | null } | null} */
   let boardDrag = null;
   /** @type {{ id: string; payload?: any; x: number; y: number; w: number; h: number; inside: boolean } | null} */
@@ -46,6 +52,10 @@ export function bindInputController(ctx) {
   let collageDrag = null;
   let lastCollageWheelFlipMs = 0;
 
+  const hasActiveGesture = () => Boolean(
+    boardDrag || activeBtnPress || rankDrag || galleryDrag || skinsDrag || collageDrag
+  );
+
   /**
    * @param {{ x: number; y: number }} pt
    * @param {{ x: number; y: number; w: number; h: number }} rect
@@ -55,6 +65,9 @@ export function bindInputController(ctx) {
     pt.x >= rect.x - pad && pt.x <= rect.x + rect.w + pad && pt.y >= rect.y - pad && pt.y <= rect.y + rect.h + pad;
 
   platform.onPointerDown(p => {
+    const pid = p && typeof p.id === 'number' ? p.id : null;
+    if (activePointerId !== null && hasActiveGesture()) return;
+    activePointerId = pid;
     sound.ensureReady();
     const now = Date.now();
     const pt = renderer.screenToLogical(p.x, p.y);
@@ -152,6 +165,7 @@ export function bindInputController(ctx) {
   });
 
   platform.onPointerMove(p => {
+    if (activePointerId !== null && p && typeof p.id === 'number' && p.id !== activePointerId) return;
     const now = Date.now();
     const pt = renderer.screenToLogical(p.x, p.y);
     if (activeBtnPress) {
@@ -256,7 +270,9 @@ export function bindInputController(ctx) {
     renderer.dragVisual = { cellIndex: boardDrag.cellIndex, dir };
   });
 
-  platform.onPointerUp(() => {
+  platform.onPointerUp(p => {
+    if (activePointerId !== null && p && typeof p.id === 'number' && p.id !== activePointerId) return;
+    activePointerId = null;
     const now = Date.now();
     if (activeBtnPress) {
       const btn = activeBtnPress;
@@ -369,9 +385,11 @@ export function bindInputController(ctx) {
 
   platform.onResize(vp => renderer.resize(vp));
   platform.onLifecycle(state => {
+    onHiddenChange?.(state === 'hide');
     sound.onLifecycle(state);
     if (state === 'hide') {
       const now = Date.now();
+      activePointerId = null;
       activeBtnPress = null;
       renderer.pressedHit = null;
       if (galleryDrag) { galleryDrag = null; renderer.galleryScroll.endDrag(now); }
@@ -396,20 +414,34 @@ export function bindInputController(ctx) {
 
   // Hot-start from a friend's share card while the game was in background
   if (platform.onLaunchParams) {
-    platform.onLaunchParams(({ levelId }) => {
-      if (
-        levelId !== null &&
-        levelId >= 1 &&
-        levelId <= totalLevels &&
-        engine.isLevelUnlocked(levelId) &&
-        !engine.busy
-      ) {
+    platform.onLaunchParams(({ levelId, dailyDateKey }) => {
+      if (engine.busy) return;
+      const validDaily = typeof dailyDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dailyDateKey)
+        ? dailyDateKey
+        : null;
+      if (validDaily) {
+        activePointerId = null;
         boardDrag = null;
         renderer.dragVisual = null;
         renderer.overlay = 'none';
         renderer.screen = 'play';
-        engine.loadLevelById(levelId, false);
-        renderer.showToast(`好友邀请你挑战第 ${levelId} 关`, getNowMs());
+        engine.startDailyChallenge(validDaily);
+        renderer.showToast('好友邀请你挑战今日「每日一画」', getNowMs());
+        return;
+      }
+      if (levelId !== null && levelId >= 1 && levelId <= totalLevels) {
+        if (engine.isLevelUnlocked(levelId)) {
+          activePointerId = null;
+          boardDrag = null;
+          renderer.dragVisual = null;
+          renderer.overlay = 'none';
+          renderer.screen = 'play';
+          engine.loadLevelById(levelId, false);
+          renderer.showToast(`好友邀请你挑战第 ${levelId} 关`, getNowMs());
+        } else {
+          const needId = Math.max(1, engine.save.data.highestUnlockedLevel);
+          renderer.showToast(`推倒第 ${needId} 关后即可挑战好友分享的第 ${levelId} 关`, getNowMs());
+        }
       }
     });
   }

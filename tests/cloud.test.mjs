@@ -13,7 +13,7 @@ import { SaveManager } from '../minigame/src/core/save.js';
 
 const require = createRequire(import.meta.url);
 const gameApiCore = require('../cloudfunctions/gameApi/core.js');
-const { handleGameApi, getBeijingDateKey } = gameApiCore;
+const { handleGameApi, getBeijingDateKey, sanitizeDailyRecords, mergeDailyRecords } = gameApiCore;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LEVELS = LEVEL_PACK_FILES.flatMap(rel =>
@@ -486,4 +486,274 @@ test('Cloud C07: Daily Challenge records merge monotonically across devices and 
   assert.equal(forged.user.dailyRecords['2026-12-01'].bestChain, gameApiCore.MAX_SINGLE_PUSH_CHAIN);
 });
 
+test('Cloud C08: redeemCode enforces expiresAt (timestamp & YYYY-MM-DD) and rejects duplicate redemptions without DB writes', async () => {
+  const db = createMemoryCloudDB();
+  // 2026-12-02 14:00:00 Beijing Time
+  const now = Date.UTC(2026, 11, 2, 6, 0, 0);
+  assert.equal(getBeijingDateKey(now), '2026-12-02');
 
+  let putUserCalls = 0;
+  function makeTrackedStore(openid, nowMs = now) {
+    const base = db.makeStore(openid, nowMs);
+    return {
+      ...base,
+      async putUser(id, doc) {
+        putUserCalls++;
+        return base.putUser(id, doc);
+      }
+    };
+  }
+
+  db.dynamicCodes.set('EXP_TS_PAST', { _id: 'EXP_TS_PAST', type: 'unlock_all_skins', expiresAt: now - 1 });
+  db.dynamicCodes.set('EXP_TS_EDGE', { _id: 'EXP_TS_EDGE', type: 'unlock_skins', unlockSkins: ['starlight_whale'], expiresAt: now });
+  db.dynamicCodes.set('EXP_DATE_PAST', { _id: 'EXP_DATE_PAST', type: 'unlock_all_skins', expiresAt: '2026-12-01' });
+  db.dynamicCodes.set('EXP_DATE_TODAY', { _id: 'EXP_DATE_TODAY', type: 'unlock_skins', unlockSkins: ['sakura_cat'], expiresAt: '2026-12-02' });
+
+  await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'login' });
+  putUserCalls = 0;
+
+  // 1) Expired numeric timestamp -> EXPIRED_CODE, zero DB writes
+  const expTs = await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'redeemCode', code: 'EXP_TS_PAST' });
+  assert.equal(expTs.ok, false);
+  assert.equal(expTs.reason, 'EXPIRED_CODE');
+  assert.equal(expTs.message, '该兑换码已过期');
+  assert.equal(putUserCalls, 0);
+
+  // 2) Expired YYYY-MM-DD date string -> EXPIRED_CODE, zero DB writes
+  const expDate = await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'redeemCode', code: 'EXP_DATE_PAST' });
+  assert.equal(expDate.ok, false);
+  assert.equal(expDate.reason, 'EXPIRED_CODE');
+  assert.equal(expDate.message, '该兑换码已过期');
+  assert.equal(putUserCalls, 0);
+
+  // 3) Valid exact-boundary numeric expiresAt (nowMs === expiresAt) succeeds
+  const okTs = await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'redeemCode', code: 'EXP_TS_EDGE' });
+  assert.equal(okTs.ok, true);
+  assert.equal(okTs.alreadyRedeemed, false);
+  assert.equal(okTs.unlockedSkins.includes('starlight_whale'), true);
+  assert.equal(putUserCalls, 1);
+
+  // 4) Valid exact-boundary YYYY-MM-DD expiresAt (serverDateKey === expiresAt) succeeds
+  const okDate = await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'redeemCode', code: 'EXP_DATE_TODAY' });
+  assert.equal(okDate.ok, true);
+  assert.equal(okDate.unlockedSkins.includes('sakura_cat'), true);
+  assert.equal(putUserCalls, 2);
+
+  // 5) Duplicate redemption returns ok: false, ALREADY_REDEEMED and does NOT invoke putUser
+  putUserCalls = 0;
+  const dup = await handleGameApi(makeTrackedStore('redeemer_1', now), { action: 'redeemCode', code: 'exp_date_today' });
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'ALREADY_REDEEMED');
+  assert.equal(dup.alreadyRedeemed, true);
+  assert.equal(dup.message, '你已兑换过该礼包码');
+  assert.equal(dup.serverDateKey, '2026-12-02');
+  assert.ok(dup.user);
+  assert.equal(putUserCalls, 0, 'Duplicate redeemCode must NOT call store.putUser()');
+
+  // 6) Client CloudSyncService surfaces backend error messages cleanly
+  const clock = { now };
+  const client = makeClientEnv(db, 'redeemer_1', clock);
+  await client.cloudSync.initAndLogin();
+  const cExp = await client.cloudSync.redeemCode('EXP_DATE_PAST');
+  assert.equal(cExp.ok, false);
+  assert.equal(cExp.message, '该兑换码已过期');
+  const cDup = await client.cloudSync.redeemCode('EXP_DATE_TODAY');
+  assert.equal(cDup.ok, false);
+  assert.equal(cDup.message, '你已兑换过该礼包码');
+});
+
+test('Cloud C09: sanitizeDailyRecords rejects pre-2025 / far-future dates and caps retained entries at 1000 most recent keys', async () => {
+  const sample = { levelId: 10, bestPushes: 1, bestChain: 24, perfect: true, completedAt: 1700000000000 };
+
+  // 1) Lower (< 2025-01-01) and upper (> maxDateKey) date bounds
+  const bounded = sanitizeDailyRecords({
+    '1999-12-31': sample,
+    '2024-12-31': sample,
+    '2025-01-01': sample,
+    '2026-12-02': sample,
+    '2026-12-03': sample,
+    '2026-12-04': sample,
+    '2099-01-01': sample
+  }, '2026-12-03');
+  assert.deepEqual(Object.keys(bounded).sort(), ['2025-01-01', '2026-12-02', '2026-12-03']);
+
+  // 2) Cap at 1000 keys, keeping the most recent 1000 dates
+  /** @type {Record<string, any>} */
+  const bloated = {};
+  const startUtc = Date.UTC(2025, 0, 1, 0, 0, 0);
+  /** @type {string[]} */
+  const allKeys = [];
+  for (let i = 0; i < 1200; i++) {
+    const key = getBeijingDateKey(startUtc + i * 86400000);
+    allKeys.push(key);
+    bloated[key] = { ...sample, levelId: (i % 100) + 1 };
+  }
+  const capped = sanitizeDailyRecords(bloated, '2028-12-31');
+  const keptKeys = Object.keys(capped).sort();
+  assert.equal(keptKeys.length, 1000);
+  assert.equal(keptKeys[0], allKeys[200], 'Oldest 200 entries must be evicted');
+  assert.equal(keptKeys[999], allKeys[1199], 'Newest entry must be preserved');
+
+  // 3) mergeDailyRecords also enforces 1000-key cap across disjoint sets
+  /** @type {Record<string, any>} */
+  const partA = {};
+  /** @type {Record<string, any>} */
+  const partB = {};
+  for (let i = 0; i < 600; i++) partA[allKeys[i]] = sample;
+  for (let i = 600; i < 1200; i++) partB[allKeys[i]] = sample;
+  const merged = mergeDailyRecords(partA, partB, '2028-12-31');
+  assert.equal(Object.keys(merged).length, 1000);
+  assert.equal(merged[allKeys[0]], undefined);
+  assert.ok(merged[allKeys[1199]]);
+
+  // 4) End-to-end syncSave passes maxDateKey = getBeijingDateKey(nowMs + 86400000)
+  const db = createMemoryCloudDB();
+  const nowMs = Date.UTC(2028, 5, 1, 6, 0, 0); // 2028-06-01 Beijing -> maxDateKey = 2028-06-02
+  const payload = {
+    ...bloated,
+    '2024-12-31': sample,
+    '2028-06-02': sample, // +1 day margin allowed
+    '2028-06-03': sample  // +2 days future rejected
+  };
+  const synced = await handleGameApi(db.makeStore('daily_cap_user', nowMs), {
+    action: 'syncSave',
+    save: { dailyRecords: payload }
+  });
+  assert.equal(synced.ok, true);
+  assert.equal(synced.user.dailyRecords['2024-12-31'], undefined);
+  assert.equal(synced.user.dailyRecords['2028-06-03'], undefined);
+  assert.ok(synced.user.dailyRecords['2028-06-02'], 'Tomorrow (+1d) margin should be permitted');
+  assert.equal(Object.keys(synced.user.dailyRecords).length, 1000);
+});
+
+test('Cloud C10: CloudSyncService dirty sync flushes offline progress on refreshProfile, retries login, and retries failed avatars after 60s cooldown', async () => {
+  const db = createMemoryCloudDB();
+  const clock = { now: Date.UTC(2026, 11, 2, 8, 0, 0) };
+  let networkOnline = false;
+  /** @type {string[]} */
+  const actionsCalled = [];
+  let avatarAttempts = 0;
+  let avatarMode = 'reject';
+  const mockAvatarImg = /** @type {any} */ ({ width: 64, height: 64, tag: 'avatar' });
+
+  const storage = new Map();
+  const platform = {
+    name: /** @type {const} */ ('wx'),
+    readStorage(k) { return storage.has(k) ? storage.get(k) : null; },
+    writeStorage(k, v) { storage.set(k, v); },
+    initCloud() { return true; },
+    async callCloudFunction(_name, data) {
+      actionsCalled.push(String(data.action));
+      if (!networkOnline) throw new Error('network offline');
+      return handleGameApi(db.makeStore('offline_resilient', clock.now), data);
+    },
+    async loadImage(_url) {
+      avatarAttempts++;
+      if (avatarMode === 'reject') throw new Error('img timeout');
+      if (avatarMode === 'null') return null;
+      return mockAvatarImg;
+    }
+  };
+  const save = new SaveManager(platform);
+  save.load();
+  const engine = new GameEngine(LEVELS, save);
+  const cloudSync = new CloudSyncService(/** @type {any} */ (platform), engine, save);
+
+  // 1) Initial boot fails offline -> ready=false, syncing=false, Beijing date fallback works
+  assert.equal(await cloudSync.initAndLogin(), false);
+  assert.equal(cloudSync.ready, false);
+  assert.equal(cloudSync.syncing, false);
+  assert.equal(cloudSync.getTodayDateKey(), getBeijingDateKey());
+
+  // Clear level 1 offline -> scheduleSyncSave marks hasPendingSync=true; syncSaveNow fails offline
+  engine.loadLevelById(1, false);
+  const lv1 = engine.currentLevel();
+  for (const [y, x, d] of lv1.def.sol) {
+    engine.pushCell(y * lv1.W + x, d);
+    engine.completeCascade();
+  }
+  cloudSync.scheduleSyncSave(5000);
+  assert.equal(cloudSync.hasPendingSync, true);
+  assert.equal(await cloudSync.syncSaveNow(), false);
+  assert.equal(cloudSync.hasPendingSync, true);
+
+  // 2) Network recovers -> refreshProfile() detects !ready && !syncing, retries initAndLogin(), uploads level 1
+  networkOnline = true;
+  actionsCalled.length = 0;
+  assert.equal(await cloudSync.refreshProfile(), true);
+  assert.equal(cloudSync.ready, true);
+  assert.equal(cloudSync.hasPendingSync, false);
+  assert.deepEqual(actionsCalled, ['login']);
+  assert.equal(db.users.get('offline_resilient').clearedCount, 1);
+
+  // 3) Network drops mid-session after ready=true; another device clears level 3 in cloud
+  await handleGameApi(db.makeStore('offline_resilient', clock.now + 1000), {
+    action: 'syncSave',
+    save: { clearedLevels: { 3: { bestChain: 12, perfect: true, bestPushes: 1 } } }
+  });
+  networkOnline = false;
+  engine.loadLevelById(2, false);
+  const lv2 = engine.currentLevel();
+  for (const [y, x, d] of lv2.def.sol) {
+    engine.pushCell(y * lv2.W + x, d);
+    engine.completeCascade();
+  }
+  cloudSync.scheduleSyncSave(5000);
+  assert.equal(await cloudSync.syncSaveNow(), false);
+  assert.equal(cloudSync.hasPendingSync, true);
+
+  // Network recovers -> refreshProfile() flushes dirty local progress via syncSave (uploading lv2 & pulling lv3!)
+  networkOnline = true;
+  actionsCalled.length = 0;
+  assert.equal(await cloudSync.refreshProfile(), true);
+  assert.deepEqual(actionsCalled, ['syncSave']);
+  assert.equal(cloudSync.hasPendingSync, false);
+  assert.equal(save.countCleared(), 3, 'Local save must contain lv1, lv2 (uploaded) and lv3 (merged from cloud)');
+  assert.equal(db.users.get('offline_resilient').clearedCount, 3, 'Cloud must contain offline lv2 clear');
+
+  // flushPendingSync when clean is an immediate no-op returning true
+  actionsCalled.length = 0;
+  assert.equal(await cloudSync.flushPendingSync(), true);
+  assert.deepEqual(actionsCalled, []);
+
+  // 4) Failed avatar loads are tracked in avatarFailedAt and retried after 60,000 ms cooldown
+  const realDateNow = Date.now;
+  let mockNow = 1_000_000;
+  Date.now = () => mockNow;
+  try {
+    const avatarUrl = 'https://thirdwx.qlogo.cn/retry-avatar.png';
+    // Attempt 1: rejects
+    assert.equal(cloudSync.getAvatarImage(avatarUrl), null);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(avatarAttempts, 1);
+    assert.equal(cloudSync.avatarCache.has(avatarUrl), false, 'Failed load must not poison avatarCache with null');
+    assert.equal(cloudSync.avatarFailedAt.get(avatarUrl), 1_000_000);
+
+    // Within 60s cooldown -> skipped
+    mockNow = 1_059_999;
+    assert.equal(cloudSync.getAvatarImage(avatarUrl), null);
+    assert.equal(avatarAttempts, 1, 'Must not retry avatar before 60,000 ms cooldown');
+
+    // After 60s cooldown -> Attempt 2 resolves null -> records new failure timestamp
+    mockNow = 1_060_000;
+    avatarMode = 'null';
+    assert.equal(cloudSync.getAvatarImage(avatarUrl), null);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(avatarAttempts, 2);
+    assert.equal(cloudSync.avatarFailedAt.get(avatarUrl), 1_060_000);
+
+    // After another 60s cooldown -> Attempt 3 succeeds and caches image
+    mockNow = 1_120_000;
+    avatarMode = 'ok';
+    assert.equal(cloudSync.getAvatarImage(avatarUrl), null);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(avatarAttempts, 3);
+    assert.equal(cloudSync.avatarFailedAt.has(avatarUrl), false);
+    assert.equal(cloudSync.getAvatarImage(avatarUrl), mockAvatarImg);
+  } finally {
+    Date.now = realDateNow;
+  }
+});

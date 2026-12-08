@@ -35,6 +35,36 @@ export function resolveOptimalDpr(rawPixelRatio, platform = '', initialCanvasRat
 }
 
 /**
+ * Parse WeChat launch/show query parameters (`level`, `daily`).
+ * @param {Record<string, string> | undefined} q
+ * @returns {{ levelId: number | null; dailyDateKey: string | null }}
+ */
+function parseLaunchQuery(q) {
+  const n = q && q.level ? Number(q.level) : NaN;
+  const levelId = Number.isInteger(n) && n >= 1 ? n : null;
+  const rawDaily = q && typeof q.daily === 'string' ? q.daily.trim() : '';
+  const dailyDateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDaily) ? rawDaily : null;
+  return { levelId, dailyDateKey };
+}
+
+/**
+ * Shared transparent native overlay button style for FeedbackButton & UserInfoButton.
+ * @param {number} left
+ * @param {number} top
+ * @param {number} width
+ * @param {number} height
+ * @returns {WechatMinigame.FeedbackButtonStyle}
+ */
+function transparentBtnStyle(left, top, width, height) {
+  return {
+    left, top, width, height, lineHeight: height,
+    backgroundColor: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)',
+    borderWidth: 0, borderRadius: 0, color: 'rgba(0,0,0,0)',
+    textAlign: 'center', fontSize: 12
+  };
+}
+
+/**
  * WeChat Mini-Game native IPlatformAdapter implementation (zero DOM/window references).
  * @implements {IPlatformAdapter}
  */
@@ -52,6 +82,8 @@ export class WxMiniGameAdapter {
     this.userInfoVisible = false;
     /** @type {((p: { nickname: string; avatarUrl: string }) => void) | null} */
     this.userInfoCb = null;
+    /** @type {WechatMinigame.InnerAudioContext | null} */
+    this.clipAudio = null;
     this.cloudInited = false;
     /** @type {Map<string, Promise<boolean>>} */
     this.subpackagePromises = new Map();
@@ -67,21 +99,17 @@ export class WxMiniGameAdapter {
         ctx.fillStyle = '#262b4f';
         ctx.fillRect(0, 0, this.mainCanvas.width || 375, this.mainCanvas.height || 667);
       }
-    } catch {
-      // ignore pre-paint failures
-    }
+    } catch { /* ignore pre-paint failures */ }
 
     try {
       if (wx.showShareMenu) {
         wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
       }
-    } catch {
-      // ignore unsupported share menu
-    }
+    } catch { /* ignore unsupported share menu */ }
     try {
       if (wx.onShareAppMessage) {
         wx.onShareAppMessage(() => ({
-          title: '《推出一幅画》一推连倒 74 块，你能几推点亮整幅像素画？',
+          title: '《推出一幅画》单指一推连倒百块骨牌，你能几推点亮像素画？',
           imageUrl: 'assets/share_cover.jpg'
         }));
       }
@@ -91,9 +119,7 @@ export class WxMiniGameAdapter {
           imageUrl: 'assets/share_cover.jpg'
         }));
       }
-    } catch {
-      // ignore share registration errors
-    }
+    } catch { /* ignore share registration errors */ }
   }
 
   /** @returns {CanvasLike} */
@@ -232,16 +258,14 @@ export class WxMiniGameAdapter {
   /** @param {(p: PointerPayload) => void} cb */
   onPointerDown(cb) {
     wx.onTouchStart(e => {
-      const t = e.changedTouches[0];
-      if (t) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
+      for (const t of e.changedTouches || []) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
     });
   }
 
   /** @param {(p: PointerPayload) => void} cb */
   onPointerMove(cb) {
     wx.onTouchMove(e => {
-      const t = e.changedTouches[0];
-      if (t) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
+      for (const t of e.changedTouches || []) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
     });
   }
 
@@ -249,8 +273,7 @@ export class WxMiniGameAdapter {
   onPointerUp(cb) {
     /** @param {WechatMinigame.TouchEvent} e */
     const end = e => {
-      const t = e.changedTouches[0];
-      if (t) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
+      for (const t of e.changedTouches || []) cb({ x: t.clientX, y: t.clientY, id: t.identifier });
     };
     wx.onTouchEnd(end);
     wx.onTouchCancel(end);
@@ -297,43 +320,46 @@ export class WxMiniGameAdapter {
       let playing = false;
       return {
         play() {
-          try {
-            if (!playing || audio.paused) {
-              playing = true;
-              audio.play();
-            }
-          } catch {
-            // ignore
-          }
+          try { if (!playing || audio.paused) { playing = true; audio.play(); } } catch { /* ignore */ }
         },
         pause() {
-          try {
-            playing = false;
-            audio.pause();
-          } catch {
-            // ignore
-          }
+          try { playing = false; audio.pause(); } catch { /* ignore */ }
         },
         setVolume(vol) {
-          try {
-            audio.volume = Math.max(0, Math.min(1, vol));
-          } catch {
-            // ignore
-          }
+          try { audio.volume = Math.max(0, Math.min(1, vol)); } catch { /* ignore */ }
         },
         destroy() {
-          try {
-            playing = false;
-            audio.stop();
-            audio.destroy();
-          } catch {
-            // ignore
-          }
+          try { playing = false; audio.stop(); audio.destroy(); } catch { /* ignore */ }
         }
       };
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Play a one-shot non-looping audio clip reusing a single lazily-created InnerAudioContext.
+   * @param {string} relPath
+   * @param {number} [volume=0.36]
+   */
+  playAudioClip(relPath, volume = 0.36) {
+    if (!relPath || !wx.createInnerAudioContext) return;
+    try {
+      if (!this.clipAudio) {
+        if (wx.setInnerAudioOption) {
+          wx.setInnerAudioOption({ mixWithOther: true, obeyMuteSwitch: false });
+        }
+        const a = wx.createInnerAudioContext({ useWebAudioImplement: false });
+        a.loop = false;
+        a.obeyMuteSwitch = false;
+        if (a.onError) a.onError(() => {});
+        this.clipAudio = a;
+      }
+      try { this.clipAudio.stop(); } catch { /* ignore */ }
+      this.clipAudio.volume = Math.max(0, Math.min(1, volume));
+      this.clipAudio.src = relPath;
+      this.clipAudio.play();
+    } catch { /* ignore transient audio clip errors */ }
   }
 
   /** @param {'light' | 'medium' | 'heavy'} [type='light'] */
@@ -577,11 +603,7 @@ export class WxMiniGameAdapter {
   syncFeedbackButton(rect) {
     if (!rect) {
       if (this.feedbackBtn && this.feedbackVisible) {
-        try {
-          this.feedbackBtn.hide();
-        } catch {
-          // ignore
-        }
+        try { this.feedbackBtn.hide(); } catch { /* ignore */ }
         this.feedbackVisible = false;
       }
       return;
@@ -597,20 +619,7 @@ export class WxMiniGameAdapter {
         this.feedbackBtn = wx.createFeedbackButton({
           type: 'text',
           text: '',
-          style: {
-            left,
-            top,
-            width,
-            height,
-            lineHeight: height,
-            backgroundColor: 'rgba(0,0,0,0)',
-            borderColor: 'rgba(0,0,0,0)',
-            borderWidth: 0,
-            borderRadius: 0,
-            color: 'rgba(0,0,0,0)',
-            textAlign: 'center',
-            fontSize: 12
-          }
+          style: transparentBtnStyle(left, top, width, height)
         });
         this.feedbackKey = key;
         this.feedbackVisible = true;
@@ -630,9 +639,7 @@ export class WxMiniGameAdapter {
         this.feedbackBtn.show();
         this.feedbackVisible = true;
       }
-    } catch {
-      // ignore native button failures
-    }
+    } catch { /* ignore native button failures */ }
   }
 
   /** @returns {boolean} */
@@ -690,40 +697,35 @@ export class WxMiniGameAdapter {
   }
 
   /**
-   * Cold-start launch query parameters (`level`).
-   * @returns {{ levelId: number | null }}
+   * Cold-start launch query parameters (`level`, `daily`).
+   * @returns {{ levelId: number | null; dailyDateKey: string | null }}
    */
   getLaunchParams() {
     try {
-      const q = wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined;
-      const n = q && q.level ? Number(q.level) : NaN;
-      const levelId = Number.isInteger(n) && n >= 1 ? n : null;
-      return { levelId };
+      return parseLaunchQuery(wx.getLaunchOptionsSync ? wx.getLaunchOptionsSync().query : undefined);
     } catch {
-      return { levelId: null };
+      return { levelId: null, dailyDateKey: null };
     }
   }
 
   /**
-   * Hot-start launch query listener (`level`).
-   * @param {(params: { levelId: number | null }) => void} cb
+   * Hot-start launch query listener (`level`, `daily`).
+   * @param {(params: { levelId: number | null; dailyDateKey?: string | null }) => void} cb
    */
   onLaunchParams(cb) {
     let lastSig = '';
     try {
       const p = this.getLaunchParams();
-      lastSig = `${p.levelId || ''}`;
+      lastSig = `${p.levelId || ''}|${p.dailyDateKey || ''}`;
     } catch {
       lastSig = '';
     }
     wx.onShow(res => {
-      const q = res && res.query ? res.query : undefined;
-      const n = q && q.level ? Number(q.level) : NaN;
-      const levelId = Number.isInteger(n) && n >= 1 ? n : null;
-      const sig = `${levelId || ''}`;
-      if (!levelId || sig === lastSig) return;
+      const p = parseLaunchQuery(res && res.query ? res.query : undefined);
+      const sig = `${p.levelId || ''}|${p.dailyDateKey || ''}`;
+      if ((!p.levelId && !p.dailyDateKey) || sig === lastSig) return;
       lastSig = sig;
-      cb({ levelId });
+      cb(p);
     });
   }
 
@@ -736,11 +738,7 @@ export class WxMiniGameAdapter {
     this.userInfoCb = onProfile;
     if (!rect) {
       if (this.userInfoBtn && this.userInfoVisible) {
-        try {
-          this.userInfoBtn.hide();
-        } catch {
-          // ignore
-        }
+        try { this.userInfoBtn.hide(); } catch { /* ignore */ }
         this.userInfoVisible = false;
       }
       return;
@@ -758,20 +756,7 @@ export class WxMiniGameAdapter {
           text: '',
           withCredentials: false,
           lang: 'zh_CN',
-          style: {
-            left,
-            top,
-            width,
-            height,
-            lineHeight: height,
-            backgroundColor: 'rgba(0,0,0,0)',
-            borderColor: 'rgba(0,0,0,0)',
-            borderWidth: 0,
-            borderRadius: 0,
-            color: 'rgba(0,0,0,0)',
-            textAlign: 'center',
-            fontSize: 12
-          }
+          style: transparentBtnStyle(left, top, width, height)
         });
         this.userInfoBtn.onTap(res => {
           const info = res && res.userInfo;
@@ -801,9 +786,7 @@ export class WxMiniGameAdapter {
         this.userInfoBtn.show();
         this.userInfoVisible = true;
       }
-    } catch {
-      // ignore native button errors
-    }
+    } catch { /* ignore native button errors */ }
   }
 
   /**

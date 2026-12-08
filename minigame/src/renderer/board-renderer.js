@@ -1,11 +1,5 @@
 // @ts-check
-import {
-  ART_PALETTE,
-  DIR_RAD,
-  DV,
-  FALL_DOMINO_MS,
-  FALL_TILE_MS
-} from '../core/constants.js';
+import { ART_PALETTE, DIR_RAD, DV, FALL_DOMINO_MS, FALL_TILE_MS } from '../core/constants.js';
 import { drawArtSeams } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
@@ -247,37 +241,31 @@ export function ensureFusedCache(r, level) {
   for (let j = 0; j <= level.H; j++) py[j] = Math.round(pad + j * step);
 
   const outPx = Math.max(1.5, Math.min(4, Math.round(step * 0.16)));
-
-  fctx.fillStyle = UI_COLORS.pixel.contourShadow;
-  for (let gy = 0; gy < level.H; gy++) {
-    for (let gx = 0; gx < level.W; gx++) {
-      if (!level.colors[gy * level.W + gx]) continue;
-      roundRectPath(
-        fctx,
-        px[gx] - outPx + 1,
-        py[gy] - outPx + 4,
-        (px[gx + 1] - px[gx]) + outPx * 2,
-        (py[gy + 1] - py[gy]) + outPx * 2,
-        outPx + 1
-      );
-      fctx.fill();
+  const { W, H, colors } = level;
+  /** @type {number[]} */
+  const perim = [];
+  for (let gy = 0; gy < H; gy++) {
+    for (let gx = 0; gx < W; gx++) {
+      const idx = gy * W + gx;
+      if (!colors[idx]) continue;
+      if (gx === 0 || gx === W - 1 || gy === 0 || gy === H - 1 || !colors[idx - 1] || !colors[idx + 1] || !colors[idx - W] || !colors[idx + W]) {
+        perim.push(gx, gy);
+      }
     }
   }
 
+  fctx.fillStyle = UI_COLORS.pixel.contourShadow;
+  for (let k = 0; k < perim.length; k += 2) {
+    const gx = perim[k], gy = perim[k + 1];
+    roundRectPath(fctx, px[gx] - outPx + 1, py[gy] - outPx + 4, (px[gx + 1] - px[gx]) + outPx * 2, (py[gy + 1] - py[gy]) + outPx * 2, outPx + 1);
+    fctx.fill();
+  }
+
   fctx.fillStyle = UI_COLORS.pixel.contourDark;
-  for (let gy = 0; gy < level.H; gy++) {
-    for (let gx = 0; gx < level.W; gx++) {
-      if (!level.colors[gy * level.W + gx]) continue;
-      roundRectPath(
-        fctx,
-        px[gx] - outPx,
-        py[gy] - outPx,
-        (px[gx + 1] - px[gx]) + outPx * 2,
-        (py[gy + 1] - py[gy]) + outPx * 2,
-        Math.max(2, outPx)
-      );
-      fctx.fill();
-    }
+  for (let k = 0; k < perim.length; k += 2) {
+    const gx = perim[k], gy = perim[k + 1];
+    roundRectPath(fctx, px[gx] - outPx, py[gy] - outPx, (px[gx + 1] - px[gx]) + outPx * 2, (py[gy + 1] - py[gy]) + outPx * 2, Math.max(2, outPx));
+    fctx.fill();
   }
 
   for (let gy = 0; gy < level.H; gy++) {
@@ -714,110 +702,91 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
   const step = cellSize + gap;
   const el = nowMs - r.winWaveStartMs;
 
-  if (r.isHdMode(level)) {
-    const maxDiag = Math.max(1, (W - 1) + (H - 1));
-    const waveStepMs = Math.min(30, Math.round(480 / maxDiag));
-    const cellFusionMs = 320;
-    const cellsDoneMs = maxDiag * waveStepMs + cellFusionMs;
-    const totalMs = cellsDoneMs + 620;
+  const maxDiag = Math.max(1, (W - 1) + (H - 1));
+  const waveStepMs = Math.min(30, Math.round(480 / maxDiag));
+  const cellFusionMs = 320;
+  const cellsDoneMs = maxDiag * waveStepMs + cellFusionMs;
+  const totalMs = cellsDoneMs + 620;
 
-    const bgT = Math.max(0, Math.min(1, el / 520));
-    const bgEase = 1 - Math.pow(1 - bgT, 3);
-    drawTableWinBackdrop(r, ctx, skin, bgEase);
+  const bgT = Math.max(0, Math.min(1, el / 520));
+  const bgEase = 1 - Math.pow(1 - bgT, 3);
+  drawTableWinBackdrop(r, ctx, skin, bgEase);
 
-    ensureFusedCache(r, level);
-    const settleT = Math.max(0, Math.min(1, (el - (cellsDoneMs + 60)) / 460));
-    const settleEase = 1 - Math.pow(1 - settleT, 3);
-    const outlineAlpha = Math.max(0, Math.min(1, (el - cellsDoneMs * 0.48) / 320));
-    drawFramedMasterpiece(r, ctx, level, skin, settleEase, outlineAlpha);
+  ensureFusedCache(r, level);
+  const settleT = Math.max(0, Math.min(1, (el - (cellsDoneMs + 60)) / 460));
+  const settleEase = 1 - Math.pow(1 - settleT, 3);
+  const outlineAlpha = Math.max(0, Math.min(1, (el - cellsDoneMs * 0.48) / 320));
+  drawFramedMasterpiece(r, ctx, level, skin, settleEase, outlineAlpha);
 
-    const cellFadeOut = Math.max(0, Math.min(1, 1 - (el - (cellsDoneMs - 80)) / 180));
-    if (cellFadeOut > 0.01) {
-      for (let i = 0; i < W * H; i++) {
-        if (!present[i] || (types[i] !== '=' && r.visualDown[i] !== 1)) continue;
-        const gx = i % W;
-        const gy = Math.floor(i / W);
-        const delay = (gx + gy) * waveStepMs;
-        const local = el - delay;
-        const cellT = Math.max(0, Math.min(1, local / cellFusionMs));
-        const fusionT = 1 - Math.pow(1 - cellT, 3);
-        const pop = (local > 0 && local < cellFusionMs)
-          ? 1 + Math.sin(cellT * Math.PI) * 0.09
-          : 1;
-        const x = gridX + gx * step;
-        const y = gridY + gy * step;
+  const cellFadeOut = Math.max(0, Math.min(1, 1 - (el - (cellsDoneMs - 80)) / 180));
+  if (cellFadeOut > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = cellFadeOut;
+    for (let i = 0; i < W * H; i++) {
+      if (!present[i] || (types[i] !== '=' && r.visualDown[i] !== 1)) continue;
+      const gx = i % W;
+      const gy = Math.floor(i / W);
+      const delay = (gx + gy) * waveStepMs;
+      const local = el - delay;
+      const cellT = Math.max(0, Math.min(1, local / cellFusionMs));
+      const fusionT = 1 - Math.pow(1 - cellT, 3);
+      const x = gridX + gx * step;
+      const y = gridY + gy * step;
+      const hasFlash = local > 0 && local < cellFusionMs;
 
-        ctx.save();
-        ctx.globalAlpha = cellFadeOut;
-        ctx.translate(x + cellSize / 2, y + cellSize / 2);
-        ctx.scale(pop, pop);
-        drawCellTile(r, ctx, level, i, -cellSize / 2, -cellSize / 2, cellSize, fusionT);
-
-        if (local > 0 && local < cellFusionMs) {
-          const flash = Math.sin(cellT * Math.PI) * 0.42;
-          if (flash > 0.02) {
-            const expand = gap * fusionT;
-            const bw = cellSize + expand;
-            const bh = cellSize + expand;
-            ctx.fillStyle = rgba(UI_RGB.winFlashCream, flash * 0.65);
-            ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
-          }
+      if (fusionT >= 0.98 && !hasFlash) {
+        const code = colors[i];
+        if (code) {
+          const expand = gap * fusionT;
+          ctx.fillStyle = ART_PALETTE[code] || UI_COLORS.pixel.fallbackOrange;
+          ctx.fillRect(x - expand * 0.5, y - expand * 0.5, cellSize + expand + 0.45, cellSize + expand + 0.45);
         }
-        ctx.restore();
+        continue;
       }
-    }
 
-    if (el >= cellsDoneMs - 60 && el < totalMs) {
-      const sweepT = Math.max(0, Math.min(1, (el - (cellsDoneMs - 60)) / 500));
+      const pop = hasFlash ? 1 + Math.sin(cellT * Math.PI) * 0.09 : 1;
       ctx.save();
-      roundRectPath(ctx, frameX + 16, frameY + 28, frameW - 32, frameH - 40, 8);
-      ctx.clip();
-      const diagSpan = frameW + frameH;
-      const pos = -frameH * 0.4 + sweepT * (diagSpan * 1.15);
-      const bandW = 58;
-      ctx.translate(frameX + pos, frameY + 20);
-      ctx.rotate((28 * Math.PI) / 180);
-      const sheen = ctx.createLinearGradient(-bandW, 0, bandW, 0);
-      sheen.addColorStop(0, UI_COLORS.winBackdrop.glossEdge);
-      sheen.addColorStop(0.5, UI_COLORS.winBackdrop.glossPeak);
-      sheen.addColorStop(1, UI_COLORS.winBackdrop.glossEdge);
-      ctx.fillStyle = sheen;
-      ctx.fillRect(-bandW, -frameH, bandW * 2, frameH * 3);
+      ctx.translate(x + cellSize / 2, y + cellSize / 2);
+      ctx.scale(pop, pop);
+      drawCellTile(r, ctx, level, i, -cellSize / 2, -cellSize / 2, cellSize, fusionT);
+
+      if (hasFlash) {
+        const flash = Math.sin(cellT * Math.PI) * 0.42;
+        if (flash > 0.02) {
+          const expand = gap * fusionT;
+          const bw = cellSize + expand;
+          const bh = cellSize + expand;
+          ctx.fillStyle = rgba(UI_RGB.winFlashCream, flash * 0.65);
+          ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        }
+      }
       ctx.restore();
     }
-
-    if (el >= totalMs) {
-      r.winWaveStartMs = 0;
-      r.winFusionComplete = true;
-    }
-    return;
-  }
-
-  let anyActive = false;
-  for (let i = 0; i < W * H; i++) {
-    if (!present[i] || (types[i] !== '=' && r.visualDown[i] !== 1)) continue;
-    const gx = i % W;
-    const gy = Math.floor(i / W);
-    const delay = (gx + gy) * 32;
-    const local = el - delay;
-    let sc = 1;
-    if (local > 0 && local < 420) {
-      sc = 1 + Math.sin((local / 420) * Math.PI) * 0.14;
-      anyActive = true;
-    } else if (local <= 0) {
-      anyActive = true;
-    }
-    const x = gridX + gx * step;
-    const y = gridY + gy * step;
-    ctx.save();
-    ctx.translate(x + cellSize / 2, y + cellSize / 2);
-    ctx.scale(sc, sc);
-    drawPixelTile(r, ctx, -cellSize / 2, -cellSize / 2, cellSize, colors[i]);
     ctx.restore();
   }
-  if (!anyActive && el > 600) {
+
+  if (el >= cellsDoneMs - 60 && el < totalMs) {
+    const sweepT = Math.max(0, Math.min(1, (el - (cellsDoneMs - 60)) / 500));
+    ctx.save();
+    roundRectPath(ctx, frameX + 16, frameY + 28, frameW - 32, frameH - 40, 8);
+    ctx.clip();
+    const diagSpan = frameW + frameH;
+    const pos = -frameH * 0.4 + sweepT * (diagSpan * 1.15);
+    const bandW = 58;
+    ctx.translate(frameX + pos, frameY + 20);
+    ctx.rotate((28 * Math.PI) / 180);
+    const sheen = ctx.createLinearGradient(-bandW, 0, bandW, 0);
+    sheen.addColorStop(0, UI_COLORS.winBackdrop.glossEdge);
+    sheen.addColorStop(0.5, UI_COLORS.winBackdrop.glossPeak);
+    sheen.addColorStop(1, UI_COLORS.winBackdrop.glossEdge);
+    ctx.fillStyle = sheen;
+    ctx.fillRect(-bandW, -frameH, bandW * 2, frameH * 3);
+    ctx.restore();
+  }
+
+  if (el >= totalMs) {
     r.winWaveStartMs = 0;
-    rebuildSettledCache(r);
+    r.winFusionComplete = true;
   }
 }
 
@@ -831,7 +800,7 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
 export function drawSwipePreview(r, ctx, snap) {
   if (!r.dragVisual) return;
   const { W, H, present, types } = snap.level;
-  const { gridX, gridY, cellSize, gap } = r.board;
+  const { gridX, gridY, cellSize, gap, frameX, frameY, frameW, frameH } = r.board;
   const step = cellSize + gap;
   const i = r.dragVisual.cellIndex;
   const tp = types[i];
@@ -861,24 +830,44 @@ export function drawSwipePreview(r, ctx, snap) {
   }
 
   const [dy, dx] = DV[previewDir];
-  // Subtle 2-tile initial direction preview beam (turn tiles show immediately on press!)
-  for (let s = 1; s <= 2; s++) {
-    const nx = gx + dx * s;
-    const ny = gy + dy * s;
-    if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
-    const ni = ny * W + nx;
-    if (!present[ni] || snap.fallen[ni] === 1) break;
-    ctx.fillStyle = isTurnTile
-      ? (s === 1 ? UI_COLORS.guide.swipeTurnBeamNear : UI_COLORS.guide.swipeTurnBeamFar)
-      : (s === 1 ? UI_COLORS.guide.swipeNormalBeamNear : UI_COLORS.guide.swipeNormalBeamFar);
-    roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, Math.max(3, cellSize * 0.18));
-    ctx.fill();
+  const isIntactHeavy = tp === '2' && snap.fallen[i] === 0;
+  // Subtle 2-tile initial direction preview beam (skip on intact Heavy '2' which cracks in-place on 1st push)
+  if (!isIntactHeavy) {
+    const beamRad = Math.max(3, cellSize * 0.18);
+    for (let s = 1; s <= 2; s++) {
+      const nx = gx + dx * s;
+      const ny = gy + dy * s;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
+      const ni = ny * W + nx;
+      if (!present[ni] || snap.fallen[ni] === 1) break;
+      ctx.fillStyle = isTurnTile
+        ? (s === 1 ? UI_COLORS.guide.swipeTurnBeamNear : UI_COLORS.guide.swipeTurnBeamFar)
+        : (s === 1 ? UI_COLORS.guide.swipeNormalBeamNear : UI_COLORS.guide.swipeNormalBeamFar);
+      roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, beamRad);
+      ctx.fill();
+    }
+    if (tp === '+') {
+      ctx.fillStyle = UI_COLORS.guide.swipeNormalBeamFar;
+      for (const [sdx, sdy] of [[dy, -dx], [-dy, dx]]) {
+        const nx = gx + sdx;
+        const ny = gy + sdy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const ni = ny * W + nx;
+        if (!present[ni] || snap.fallen[ni] === 1) continue;
+        roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, beamRad);
+        ctx.fill();
+      }
+    }
   }
 
-  // Bold arrow cleanly offset outside fingertip
+  // Bold arrow cleanly offset outside fingertip (clamped inside frame edges on dense 16x16 boards)
   const rad = DIR_RAD[previewDir];
   const offset = Math.max(16, cellSize * 0.85);
-  ctx.translate(cx + dx * offset, cy + dy * offset);
+  const rawAx = cx + dx * offset;
+  const rawAy = cy + dy * offset;
+  const ax = frameW > 24 ? Math.max(frameX + 12, Math.min(frameX + frameW - 12, rawAx)) : rawAx;
+  const ay = frameH > 26 ? Math.max(frameY + 14, Math.min(frameY + frameH - 12, rawAy)) : rawAy;
+  ctx.translate(ax, ay);
   ctx.rotate(rad);
   ctx.fillStyle = isTurnTile ? UI_COLORS.guide.swipeTurnArrow : UI_COLORS.guide.swipeNormalArrow;
   ctx.strokeStyle = isTurnTile ? UI_COLORS.guide.swipeTurnOutline : UI_COLORS.guide.swipeNormalOutline;

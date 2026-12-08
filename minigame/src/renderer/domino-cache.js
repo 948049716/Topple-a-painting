@@ -1,5 +1,6 @@
 // @ts-check
 import { DIR_RAD } from '../core/constants.js';
+import { fontSpec } from './ui-atlas.js';
 import { SPECIAL_TILE_PALETTES, UI_COLORS } from './ui-tokens.js';
 
 /** @typedef {import('../../../types/domain.d.ts').DominoCellType} DominoCellType */
@@ -300,7 +301,7 @@ export class DominoCache {
 
       ctx.fillStyle = isCracked ? specPal.crackBadgeText : specPal.badgeText;
       const fs = Math.max(8.5, Math.round(w * (compact ? 0.44 : 0.42)));
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = fontSpec(fs, '900');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (typeof ctx.fillText === 'function') {
@@ -410,11 +411,8 @@ export class DominoCache {
     if (alpha < 1) ctx.globalAlpha = alpha;
     ctx.translate(cx, cy);
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
-    ctx.drawImage(
-      /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.canvas)),
-      sx, 0, slotPhys, slotPhys,
-      -this.stride / 2, -this.stride / 2, drawSz, drawSz
-    );
+    const src = /** @type {CanvasImageSource} */ (/** @type {unknown} */ (this.canvas));
+    ctx.drawImage(src, sx, 0, slotPhys, slotPhys, -this.stride / 2, -this.stride / 2, drawSz, drawSz);
     ctx.restore();
   }
 }

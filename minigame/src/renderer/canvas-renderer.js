@@ -1,75 +1,23 @@
 // @ts-check
-import {
-  ART_PALETTE,
-  CELL_GAP_PX,
-  DV,
-  MAX_CELL_PX,
-  MIN_CELL_PX,
-  getSkinById
-} from '../core/constants.js';
+import { ART_PALETTE, CELL_GAP_PX, DV, MAX_CELL_PX, MIN_CELL_PX, getSkinById } from '../core/constants.js';
+import { buildLeaderboard } from '../core/leaderboard.js';
+import { getBeijingDateKey } from '../core/save.js';
 import { DominoCache } from './domino-cache.js';
+import { MiniArtCache } from './mini-art-cache.js';
 import { ParticlePool } from './particle-pool.js';
 import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
 import { UIAtlas } from './ui-atlas.js';
 import { UI_COLORS, UI_RGB, rgba } from './ui-tokens.js';
 import { drawComplianceFooter } from './ui-widgets.js';
 import { TABLE_BOT_OVER, TABLE_SIDE_OVER, TABLE_TOP_OVER, drawSkinAmbientBackdrop, ensureTableCache } from './board-decor.js';
-import {
-  drawLiveMascot,
-  getMascotAnchor,
-  onMascotAppear,
-  onMascotCascadeStep,
-  onMascotFail,
-  onMascotHint,
-  onMascotPushStart,
-  onMascotUndo,
-  onMascotWin,
-  triggerMascotPet
-} from './mascot-controller.js';
-import {
-  drawFallingAnims,
-  drawGuideHand,
-  drawStandingDominoes,
-  drawSwipePreview,
-  drawFramedMasterpiece,
-  drawTableWinBackdrop,
-  drawWinRippleTiles,
-  rebuildSettledCache,
-  stampSettledTile
-} from './board-renderer.js';
+import { drawLiveMascot, getMascotAnchor, onMascotAppear, onMascotCascadeStep, onMascotFail, onMascotHint, onMascotPushStart, onMascotUndo, onMascotWin, triggerMascotPet } from './mascot-controller.js';
+import { drawFallingAnims, drawGuideHand, drawStandingDominoes, drawSwipePreview, drawFramedMasterpiece, drawTableWinBackdrop, drawWinRippleTiles, rebuildSettledCache, stampSettledTile } from './board-renderer.js';
 import { SPLASH_DURATION_MS, drawSplashScreen } from './screens/splash-screen.js';
-import {
-  drawLevelSelectScreen,
-  getCurrentProgressLevelId,
-  getProgressTargetScrollY,
-  isGalleryProgressVisible,
-  scrollGallery,
-  scrollGalleryToProgress
-} from './screens/gallery-screen.js';
-import {
-  drawBottomToolbar,
-  drawComboBanner,
-  drawFailPanel,
-  drawToast,
-  drawTopHud,
-  drawWinPanel
-} from './screens/play-hud.js';
-import {
-  computeLeaderboardLayout,
-  drawLeaderboardOverlay,
-  hasWeChatFriendsRank,
-  openLeaderboard,
-  postOpenDataShowRank,
-  scrollLeaderboard,
-  syncOpenDataCanvasSize
-} from './overlays/leaderboard-overlay.js';
+import { drawLevelSelectScreen, getCurrentProgressLevelId, getProgressTargetScrollY, isGalleryProgressVisible, scrollGallery, scrollGalleryToProgress } from './screens/gallery-screen.js';
+import { drawBottomToolbar, drawComboBanner, drawFailPanel, drawToast, drawTopHud, drawWinPanel } from './screens/play-hud.js';
+import { computeLeaderboardLayout, drawLeaderboardOverlay, hasWeChatFriendsRank, openLeaderboard, postOpenDataShowRank, scrollLeaderboard, syncOpenDataCanvasSize } from './overlays/leaderboard-overlay.js';
 import { drawSkinsOverlay } from './overlays/skins-overlay.js';
-import {
-  drawCollageOverlay,
-  getCollageSets,
-  openCollage,
-  renderCollageExportCanvas
-} from './overlays/collage-overlay.js';
+import { drawCollageOverlay, getCollageSets, openCollage, renderCollageExportCanvas } from './overlays/collage-overlay.js';
 import { drawInfoOverlay } from './overlays/info-overlay.js';
 
 /** @typedef {import('../../../types/domain.d.ts').Dir} Dir */
@@ -108,7 +56,12 @@ export class CanvasRenderer {
     this.ctx = ctx;
 
     this.dominoCache = new DominoCache(platform);
+    this.miniArtCache = new MiniArtCache(platform);
     this.particles = new ParticlePool(384);
+    /** @type {{ progress: { key: string; cloudRef: any; value: ReturnType<typeof buildLeaderboard> } | null; chain: { key: string; cloudRef: any; value: ReturnType<typeof buildLeaderboard> } | null }} */
+    this._lbCache = { progress: null, chain: null };
+    /** @type {{ key: string; clearedRef: any; levelsRef: any; value: ReturnType<typeof getCollageSets> } | null} */
+    this._collageCache = null;
 
     /** @type {ViewportMetrics} */
     this.vp = platform.getViewportMetrics();
@@ -273,11 +226,40 @@ export class CanvasRenderer {
   /** @returns {string} */
   getTodayDateKey() {
     if (this.cloudSync) return this.cloudSync.getTodayDateKey();
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return getBeijingDateKey();
+  }
+
+  /**
+   * Memoized per-tab leaderboard projection to avoid per-frame re-sorting at 60 FPS.
+   * @param {'progress' | 'chain'} tab
+   */
+  getCachedLeaderboard(tab) {
+    const keyTab = tab === 'chain' ? 'chain' : 'progress';
+    const save = this.engine.save;
+    const cloudData = this.cloudSync ? this.cloudSync.getLeaderboardData(keyTab) : null;
+    const cloudFetchedAt = cloudData ? cloudData.fetchedAt : -1;
+    const nick = (save.data.profile && save.data.profile.nickname) || '';
+    const ava = (save.data.profile && save.data.profile.avatarUrl) || '';
+    const key = `${keyTab}_${save.data.updatedAt}_${save.countCleared()}_${save.countGoldFrames()}_${save.data.globalBestChain}_${cloudFetchedAt}_${nick}_${ava}`;
+    const hit = this._lbCache[keyTab];
+    if (hit && hit.key === key && hit.cloudRef === cloudData) return hit.value;
+    const value = buildLeaderboard(save, keyTab, cloudData);
+    this._lbCache[keyTab] = { key, cloudRef: cloudData, value };
+    return value;
+  }
+
+  /** Memoized 20-level milestone collage set partitioning for 60-FPS gallery & collage renders. */
+  getCachedCollageSets() {
+    const save = this.engine.save;
+    const levels = this.engine.levels;
+    const key = `${save.data.updatedAt}_${save.countCleared()}_${save.countGoldFrames()}_${levels.length}`;
+    const hit = this._collageCache;
+    if (hit && hit.key === key && hit.clearedRef === save.data.clearedLevels && hit.levelsRef === levels) {
+      return hit.value;
+    }
+    const value = getCollageSets(this);
+    this._collageCache = { key, clearedRef: save.data.clearedLevels, levelsRef: levels, value };
+    return value;
   }
 
   /** @returns {boolean} */
@@ -337,7 +319,7 @@ export class CanvasRenderer {
   }
 
   getCollageSets() {
-    return getCollageSets(this);
+    return this.getCachedCollageSets();
   }
 
   /**
@@ -385,6 +367,8 @@ export class CanvasRenderer {
    * @param {ViewportMetrics} vp
    */
   resize(vp) {
+    const prevDpr = this.vp ? this.vp.dpr : 0;
+    const prevScale = this.scale;
     this.vp = vp;
     const physW = Math.max(1, Math.round(vp.width * vp.dpr));
     const physH = Math.max(1, Math.round(vp.height * vp.dpr));
@@ -409,6 +393,9 @@ export class CanvasRenderer {
       this.scale = vp.width / this.logicalW;
       this.logicalH = Math.max(600, Math.round(vp.height / this.scale));
       this.offsetX = 0;
+    }
+    if (prevDpr !== vp.dpr || Math.abs(prevScale - this.scale) > 1e-4) {
+      this.miniArtCache.clear();
     }
     this.recomputeBoardMetrics();
   }

@@ -2,7 +2,7 @@
 import { FeatureFlags, getSkinById } from '../core/constants.js';
 import { formatShortDateKey } from '../core/daily-challenge.js';
 import { buildLeaderboard } from '../core/leaderboard.js';
-import { getLocalDateKey } from '../core/save.js';
+import { getBeijingDateKey } from '../core/save.js';
 
 /** @typedef {import('../../../types/platform.d.ts').IPlatformAdapter} IPlatformAdapter */
 /** @typedef {import('../core/engine.js').GameEngine} GameEngine */
@@ -129,7 +129,7 @@ export function createActionDispatcher(ctx) {
 
     open_daily() {
       if (engine.busy) return;
-      const dateKey = renderer.getTodayDateKey() || getLocalDateKey();
+      const dateKey = renderer.getTodayDateKey() || getBeijingDateKey();
       renderer.overlay = 'none';
       renderer.screen = 'play';
       engine.startDailyChallenge(dateKey);

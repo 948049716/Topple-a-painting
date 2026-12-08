@@ -1,5 +1,4 @@
 // @ts-check
-import { buildLeaderboard } from '../../core/leaderboard.js';
 import { roundRectPath } from '../domino-cache.js';
 import { fontSpec } from '../ui-atlas.js';
 import { UI_COLORS, UI_RGB, rgba } from '../ui-tokens.js';
@@ -135,7 +134,7 @@ export function drawLeaderboardOverlay(r, ctx, _skin) {
   const rankKey = activeTab === 'chain' ? 'chain' : 'progress';
   const cloudData = r.cloudSync ? r.cloudSync.getLeaderboardData(rankKey) : null;
   const isLoadingCloud = Boolean(r.cloudSync && !cloudData && r.cloudSync.isLeaderboardLoading(rankKey));
-  const rankData = buildLeaderboard(r.engine.save, rankKey, cloudData);
+  const rankData = r.getCachedLeaderboard(rankKey);
 
   const layout = computeLeaderboardLayout(r);
   const { mx, my, mw, mh, tabY, tabH, shareH, shareY, myCardH, myCardY, listX, listY, listW, listH } = layout;

@@ -760,8 +760,11 @@ test('iOS WeChat Mini-Game runtime smoke: boots, renders all screens, and plays 
       app.renderer.progressAnimCount > 0 && app.renderer.progressAnimCount < firstEvents.length,
       'Animated progress must glide smoothly with falling dominoes instead of jumping to engine total'
     );
+    const duckedVol = bgmCtx.volume;
     app.engine.completeCascade();
-    assert.equal(bgmCtx.volume, app.sound.bgmBaseVolume, 'BGM should restore base volume after cascade');
+    assert.ok(bgmCtx.volume > duckedVol && bgmCtx.volume <= app.sound.bgmBaseVolume, 'BGM should begin smooth recovery immediately after cascade');
+    for (let s = 0; s < 40; s++) app.sound.stepBgmFade(0.05);
+    assert.equal(bgmCtx.volume, app.sound.bgmBaseVolume, 'BGM should smoothly restore base volume via stepBgmFade after cascade');
     assert.equal(app.renderer.visualFallenCount, firstEvents.length, 'Visual progress must match total after cascade ends');
 
     for (let si = 1; si < lv7.def.sol.length; si++) {
@@ -2321,3 +2324,607 @@ test('SoundEngine audio_bgm subpackage: degrades gracefully offline and retries 
   assert.equal(ok3, true);
   assert.equal(loadAttempts, 2);
 });
+
+test('Wave A Core: double-tap requestHint dedup, undo chain rollback, solveResidualHint heuristic/TIMEOUT & Beijing date/cloud profile merge', async () => {
+  const { solveResidualHint } = await import('../minigame/src/core/hint.js');
+  const { getBeijingDateKey } = await import('../minigame/src/core/save.js');
+
+  // 1) Double-tap requestHint() re-emits HINT_SHOWN without double-deducting hintsLeft
+  const { engine, save } = makeEngine();
+  engine.loadLevelById(2);
+  assert.equal(engine.hintsLeft, 3);
+  let shownEvents = 0;
+  engine.onEvent(e => { if (e.type === 'HINT_SHOWN') shownEvents++; });
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.equal(engine.hintsLeft, 2);
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.equal(engine.requestHint(), 'SHOWN');
+  assert.equal(engine.hintsLeft, 2, 'Double-tapping hint while activeHint is still standing must not deduct hintsLeft');
+  assert.equal(shownEvents, 3, 'Double-tapping hint should still re-emit HINT_SHOWN for visual/audio feedback');
+
+  // 2) undo() rolls back bestChainInLevel and lastChainSize accurately across multi-push levels
+  engine.loadLevelById(34); // limit=3 (16 + 18 + 120)
+  const lv34 = engine.currentLevel();
+  assert.equal(engine.bestChainInLevel, 0);
+  assert.equal(engine.lastChainSize, 0);
+
+  const [y0, x0, d0] = lv34.def.sol[0];
+  assert.equal(engine.pushCell(y0 * lv34.W + x0, d0), true);
+  engine.completeCascade();
+  const chain1 = engine.lastChainSize;
+  assert.ok(chain1 > 0);
+  assert.equal(engine.bestChainInLevel, chain1);
+
+  const [y1, x1, d1] = lv34.def.sol[1];
+  assert.equal(engine.pushCell(y1 * lv34.W + x1, d1), true);
+  engine.completeCascade();
+  const chain2 = engine.lastChainSize;
+  assert.ok(chain2 > chain1, '2nd push on Lv.34 should exceed 1st push chain');
+  assert.equal(engine.bestChainInLevel, chain2);
+
+  assert.equal(engine.undo(), true);
+  assert.equal(engine.lastChainSize, chain1, 'Undo 2nd push must restore previous lastChainSize');
+  assert.equal(engine.bestChainInLevel, chain1, 'Undo 2nd push must restore previous bestChainInLevel');
+
+  assert.equal(engine.undo(), true);
+  assert.equal(engine.lastChainSize, 0, 'Undo 1st push must restore lastChainSize to 0');
+  assert.equal(engine.bestChainInLevel, 0, 'Undo 1st push must restore bestChainInLevel to 0');
+
+  // 3) solveResidualHint returns FOUND / UNSOLVABLE / TIMEOUT cleanly and engine handles TIMEOUT without deducting hints
+  const afterSol0 = simulatePush(lv34.H, lv34.W, lv34.present, lv34.types, new Uint8Array(lv34.W * lv34.H), y0, x0, d0).nextFallen;
+  const foundRes = solveResidualHint(lv34, afterSol0, 2, 14000, 500);
+  assert.equal(foundRes.status, 'FOUND', '2-push residual on Lv.34 must solve cleanly via heuristic BFS');
+  const lv2 = compileLevel(LEVELS[1]);
+  assert.equal(solveResidualHint(lv2, new Uint8Array(lv2.W * lv2.H), 2).status, 'FOUND', 'Default 25ms budget solves Lv.2 cleanly');
+  const badLv2 = simulatePush(lv2.H, lv2.W, lv2.present, lv2.types, new Uint8Array(lv2.W * lv2.H), 6, 3, 'v').nextFallen;
+  assert.equal(solveResidualHint(lv2, badLv2, 1).status, 'UNSOLVABLE', 'Dead-end residual must return UNSOLVABLE');
+  const timeBudgetRes = solveResidualHint(lv34, afterSol0, 2, 14000, 0);
+  assert.equal(timeBudgetRes.status, 'TIMEOUT');
+  const stateBudgetRes = solveResidualHint(lv34, afterSol0, 2, 1, 5000);
+  assert.equal(stateBudgetRes.status, 'TIMEOUT');
+
+  // Diverge on Lv.34 (push a harmless corner tile) and trigger wall-clock budget exceed inside engine.requestHint()
+  const wrongIdx = lv34.present.findIndex((p, idx) => p && idx !== (y0 * lv34.W + x0));
+  assert.ok(wrongIdx >= 0);
+  assert.equal(engine.pushCell(wrongIdx, '^'), true);
+  engine.completeCascade();
+  const hintsBeforeTimeout = engine.hintsLeft;
+  const timeoutToasts = [];
+  let offPathFired = 0;
+  engine.onEvent(e => {
+    if (e.type === 'TOAST') timeoutToasts.push(e.message);
+    if (e.type === 'HINT_OFF_PATH') offPathFired++;
+  });
+  const origDateNow = Date.now;
+  let nowCalls = 0;
+  try {
+    Date.now = () => (nowCalls++ === 0 ? 1000 : 5000);
+    const rTimeout = engine.requestHint();
+    assert.equal(rTimeout, 'TIMEOUT');
+  } finally {
+    Date.now = origDateNow;
+  }
+  assert.equal(engine.hintsLeft, hintsBeforeTimeout, 'Hint TIMEOUT must never deduct hintsLeft');
+  assert.ok(offPathFired >= 1, 'Hint TIMEOUT must trigger undo guide (HINT_OFF_PATH)');
+  assert.ok(timeoutToasts.some(m => m.includes('局面较复杂')), 'Hint TIMEOUT must emit friendly complexity toast');
+
+  // 4) getBeijingDateKey UTC+8 midnight boundary & mergeCloudUser newer-profile adoption
+  assert.equal(getBeijingDateKey(Date.UTC(2026, 11, 7, 15, 59, 59)), '2026-12-07');
+  assert.equal(getBeijingDateKey(Date.UTC(2026, 11, 7, 16, 0, 0)), '2026-12-08');
+
+  save.data.profile = { nickname: '本地画师', avatarUrl: 'https://local.test/a.png' };
+  save.data.updatedAt = 2000;
+  save.mergeCloudUser({ nickname: '旧云画师', avatarUrl: 'https://old.test/b.png', updatedAt: 1000 }, 'oid_1');
+  assert.equal(save.data.profile.nickname, '本地画师', 'Older cloud record must not overwrite local profile');
+  assert.equal(save.data.profile.avatarUrl, 'https://local.test/a.png');
+
+  save.mergeCloudUser({ nickname: '新云画师', avatarUrl: 'https://new.test/c.png', updatedAt: 5000 }, 'oid_1');
+  assert.equal(save.data.profile.nickname, '新云画师', 'Newer cloud record must update local profile nickname');
+  assert.equal(save.data.profile.avatarUrl, 'https://new.test/c.png', 'Newer cloud record must update local profile avatar');
+});
+
+test('Wave A/E InputController: multi-touch activePointerId isolation, hide cleanup & hot-start daily/locked-level deep links', async () => {
+  const { bindInputController } = await import('../minigame/src/app/input-controller.js');
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+  const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
+
+  /** @type {((p: any) => void) | null} */ let onDown = null;
+  /** @type {((p: any) => void) | null} */ let onMove = null;
+  /** @type {((p: any) => void) | null} */ let onUp = null;
+  /** @type {((s: 'hide' | 'show') => void) | null} */ let onLife = null;
+  /** @type {((params: any) => void) | null} */ let onLaunch = null;
+
+  const makeCtx = () => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, drawImage() {}, fillText() {}, strokeText() {},
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  const platform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+    createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null }),
+    createAudioContext: () => null,
+    vibrateShort() {},
+    onPointerDown(cb) { onDown = cb; },
+    onPointerMove(cb) { onMove = cb; },
+    onPointerUp(cb) { onUp = cb; },
+    onResize() {},
+    onLifecycle(cb) { onLife = cb; },
+    onLaunchParams(cb) { onLaunch = cb; }
+  });
+
+  const { engine } = makeEngine();
+  const renderer = new CanvasRenderer(platform, engine, new UIAtlas(platform));
+  const sound = new SoundEngine(platform);
+  renderer.screen = 'play';
+  renderer.render(100, 0.016);
+
+  let hiddenStates = [];
+  let refreshCalls = 0;
+  const mockCloudSync = /** @type {any} */ ({
+    refreshProfile() { refreshCalls++; return Promise.resolve(); }
+  });
+
+  bindInputController({
+    platform,
+    engine,
+    sound,
+    renderer,
+    cloudSync: mockCloudSync,
+    totalLevels: LEVELS.length,
+    getNowMs: () => 500,
+    dispatchAction() {},
+    onHiddenChange(h) { hiddenStates.push(h); }
+  });
+
+  // Compute screen coordinates for Lv.1's first solution domino
+  const lv1 = engine.currentLevel();
+  const [sy, sx, sd] = lv1.def.sol[0];
+  const targetIdx = sy * lv1.W + sx;
+  const step = renderer.board.cellSize + renderer.board.gap;
+  const cx = renderer.board.gridX + sx * step + renderer.board.cellSize / 2;
+  const cy = renderer.board.gridY + sy * step + renderer.board.cellSize / 2;
+  const dirVec = sd === '>' ? [1, 0] : sd === '<' ? [-1, 0] : sd === 'v' ? [0, 1] : [0, -1];
+
+  // 1) Multi-touch isolation: secondary finger (id=2) cannot hijack or cancel finger 1's board drag
+  assert.ok(onDown && onMove && onUp && onLife && onLaunch);
+  onDown({ id: 1, x: cx, y: cy });
+  assert.equal(renderer.dragVisual?.cellIndex, targetIdx);
+
+  onDown({ id: 2, x: cx + 40, y: cy + 40 });
+  onMove({ id: 2, x: cx + 100, y: cy + 40 });
+  assert.equal(renderer.dragVisual?.cellIndex, targetIdx, 'Secondary touch move must not override active drag cell');
+  assert.equal(renderer.dragVisual?.dir, null, 'Secondary touch move must not set swipe direction');
+  onUp({ id: 2, x: cx + 100, y: cy + 40 });
+  assert.equal(engine.used, 0, 'Secondary touch release must not commit active drag');
+  assert.equal(renderer.dragVisual?.cellIndex, targetIdx, 'Secondary touch release must keep finger 1 drag active');
+
+  // Primary finger finishes swipe -> commits push cleanly
+  onMove({ id: 1, x: cx + dirVec[0] * 30, y: cy + dirVec[1] * 30 });
+  assert.equal(renderer.dragVisual?.dir, sd);
+  onUp({ id: 1, x: cx + dirVec[0] * 30, y: cy + dirVec[1] * 30 });
+  assert.equal(engine.used, 1, 'Primary finger release must commit swipe push');
+  assert.equal(renderer.dragVisual, null);
+  engine.completeCascade();
+
+  // 2) Lifecycle hide resets active pointer/drag and notifies onHiddenChange; show refreshes cloud profile
+  engine.loadLevelById(2, false);
+  renderer.syncLevelVisuals(600);
+  const lv2 = engine.currentLevel();
+  const [y2, x2] = lv2.def.sol[0];
+  const step2 = renderer.board.cellSize + renderer.board.gap;
+  onDown({ id: 7, x: renderer.board.gridX + x2 * step2 + renderer.board.cellSize / 2, y: renderer.board.gridY + y2 * step2 + renderer.board.cellSize / 2 });
+  assert.ok(renderer.dragVisual, 'Pointer down starts drag before hide');
+  onLife('hide');
+  assert.equal(renderer.dragVisual, null, 'Hide lifecycle must cancel active drag');
+  onLife('show');
+  assert.deepEqual(hiddenStates, [true, false]);
+  assert.equal(refreshCalls, 1, 'Show lifecycle must trigger cloudSync.refreshProfile()');
+
+  // 3) Hot-start launch params: locked campaign level shows friendly toast; dailyDateKey launches immediately
+  engine.save.data.highestUnlockedLevel = 1;
+  onLaunch({ levelId: 50, dailyDateKey: null });
+  assert.equal(engine.currentLevel().def.levelId, 2, 'Locked deep link must not jump to locked level');
+  assert.ok(renderer.toastMsg.includes('推倒第 1 关后即可挑战好友分享的第 50 关'));
+
+  onLaunch({ levelId: null, dailyDateKey: '2026-12-08' });
+  assert.equal(engine.dailyDateKey, '2026-12-08', 'Hot-start dailyDateKey must start Daily Challenge immediately');
+  assert.equal(renderer.screen, 'play');
+  assert.ok(renderer.toastMsg.includes('每日一画'));
+});
+
+test('Wave A/E main.js: pause-safe monotonic clock freezes cascade on hide/show & cold-start daily/locked-level deep links', async () => {
+  const { bootstrap } = await import('../minigame/src/main.js');
+
+  const makeMockPlatform = launchParams => {
+    const storage = new Map();
+    /** @type {((ts?: number) => void)[]} */
+    const rafQueue = [];
+    /** @type {((s: 'hide' | 'show') => void)[]} */
+    const lifeCbs = [];
+    const makeCtx = () => ({
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+      font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+      save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+      fillRect() {}, fill() {}, stroke() {}, drawImage() {}, fillText() {}, strokeText() {},
+      measureText: t => ({ width: String(t).length * 8 }),
+      createLinearGradient: () => ({ addColorStop() {} })
+    });
+    const platform = /** @type {any} */ ({
+      name: 'web',
+      createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeCtx() }),
+      createOffscreenCanvas: (w, h) => ({ width: w, height: h, getContext: () => makeCtx() }),
+      getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null }),
+      requestAnimationFrame(cb) { rafQueue.push(cb); return rafQueue.length; },
+      loadJson(rel) {
+        return Promise.resolve(JSON.parse(fs.readFileSync(path.join(ROOT, 'minigame', rel), 'utf8')));
+      },
+      loadImage() { return Promise.resolve({ width: 100, height: 100 }); },
+      readStorage(k) { return storage.has(k) ? storage.get(k) : null; },
+      writeStorage(k, v) { storage.set(k, v); },
+      onPointerDown() {}, onPointerMove() {}, onPointerUp() {}, onResize() {},
+      onLifecycle(cb) { lifeCbs.push(cb); },
+      getLaunchParams: () => launchParams,
+      createAudioContext: () => null,
+      vibrateShort() {},
+      reportEvent() {}
+    });
+    return { platform, rafQueue, lifeCbs };
+  };
+
+  // 1) Cold-start dailyDateKey starts Daily Challenge regardless of Lv.1 campaign progress
+  const dailyBoot = makeMockPlatform({ levelId: null, dailyDateKey: '2026-12-08' });
+  const dailyApp = await bootstrap(dailyBoot.platform);
+  assert.equal(dailyApp.engine.dailyDateKey, '2026-12-08');
+  assert.equal(dailyApp.renderer.screen, 'play');
+  assert.equal(dailyApp.save.data.highestUnlockedLevel, 1);
+
+  // 2) Cold-start locked campaign level opens gallery with friendly unlock toast
+  const lockedBoot = makeMockPlatform({ levelId: 40, dailyDateKey: null });
+  const lockedApp = await bootstrap(lockedBoot.platform);
+  assert.equal(lockedApp.renderer.screen, 'select');
+  assert.ok(lockedApp.renderer.toastMsg.includes('推倒第 1 关后即可挑战好友分享的第 40 关'));
+
+  // 3) Pause-safe monotonic clock: 60s background hide freezes cascade & prevents audio/step burst on resume
+  const origDateNow = Date.now;
+  let fakeNow = 10000;
+  try {
+    Date.now = () => fakeNow;
+    const clockBoot = makeMockPlatform({ levelId: 1, dailyDateKey: null });
+    const app = await bootstrap(clockBoot.platform);
+    const lv1 = app.engine.currentLevel();
+    const [sy, sx, sd] = lv1.def.sol[0];
+    assert.equal(app.engine.pushCell(sy * lv1.W + sx, sd), true);
+
+    // Step 1 visible frame (16.67ms): triggers layer 0 only
+    const f1 = clockBoot.rafQueue.shift();
+    assert.ok(f1);
+    f1();
+    const fallenBeforeHide = app.renderer.visualFallenCount;
+    assert.ok(fallenBeforeHide >= 1 && fallenBeforeHide < lv1.total, 'Only early cascade layers should have fired after 1 frame');
+    assert.equal(app.engine.busy, true);
+
+    // Enter background for 60 full seconds -> hidden frames must NOT advance simulation clock
+    clockBoot.lifeCbs.forEach(cb => cb('hide'));
+    fakeNow += 60000;
+    const fHidden = clockBoot.rafQueue.shift();
+    assert.ok(fHidden);
+    fHidden();
+    assert.equal(app.renderer.visualFallenCount, fallenBeforeHide, 'Hidden frame must freeze cascade progress');
+    assert.equal(app.engine.busy, true);
+
+    // Return to foreground -> lastWallMs reset prevents 60s delta jump (advances only ~16.7ms)
+    clockBoot.lifeCbs.forEach(cb => cb('show'));
+    fakeNow += 16;
+    const fResume = clockBoot.rafQueue.shift();
+    assert.ok(fResume);
+    fResume();
+    assert.equal(app.engine.busy, true, 'Returning from 60s background must not skip remaining cascade in one burst');
+    assert.ok(app.renderer.visualFallenCount < lv1.total, 'Cascade must resume smoothly instead of completing instantly');
+  } finally {
+    Date.now = origDateNow;
+  }
+});
+
+test('Wave B/C Renderer: MiniArtCache LRU/fallback/resize-clear, memoized lists, honest Heavy/Split swipe preview & daily onboarding tips', async () => {
+  const { MiniArtCache } = await import('../minigame/src/renderer/mini-art-cache.js');
+  const { drawSwipePreview } = await import('../minigame/src/renderer/board-renderer.js');
+  const { getLevelOnboardingTip } = await import('../minigame/src/renderer/screens/play-hud.js');
+  const { CanvasRenderer } = await import('../minigame/src/renderer/canvas-renderer.js');
+  const { UIAtlas } = await import('../minigame/src/renderer/ui-atlas.js');
+  const { UI_COLORS } = await import('../minigame/src/renderer/ui-tokens.js');
+
+  // 1) MiniArtCache LRU hit/eviction + graceful fallbacks
+  let offscreenCreated = 0;
+  let drawImageCalls = 0;
+  const makeMiniCtx = (transform = { a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) => ({
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+    font: '12px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+    save() {}, restore() {}, setTransform() {}, clearRect() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {}, bezierCurveTo() {}, clip() {},
+    fillRect() {}, fill() {}, stroke() {}, fillText() {}, strokeText() {},
+    drawImage() { drawImageCalls++; },
+    getTransform: () => transform,
+    measureText: t => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => ({ addColorStop() {} })
+  });
+  const cachePlatform = /** @type {any} */ ({
+    createMainCanvas: () => ({ width: 360, height: 760, getContext: () => makeMiniCtx() }),
+    createOffscreenCanvas: (w, h) => { offscreenCreated++; return { width: w, height: h, getContext: () => makeMiniCtx() }; },
+    getViewportMetrics: () => ({ width: 360, height: 760, dpr: 2, safeTop: 20, safeBottom: 20, capsuleRect: null })
+  });
+  const cache = new MiniArtCache(cachePlatform, 8);
+  const compiled = LEVELS.slice(0, 9).map(compileLevel);
+  const mainCtx = /** @type {any} */ (makeMiniCtx());
+
+  for (let i = 0; i < 8; i++) {
+    assert.equal(cache.draw(mainCtx, compiled[i], 10, 10, 50, 50, 2), true);
+  }
+  assert.equal(offscreenCreated, 8);
+  assert.equal(cache.entries.size, 8);
+
+  // Cache hit on Lv.1 promotes it to MRU without allocating a new offscreen canvas
+  assert.equal(cache.draw(mainCtx, compiled[0], 10, 10, 50, 50, 2), true);
+  assert.equal(offscreenCreated, 8, 'Cache hit must not allocate a new offscreen canvas');
+  assert.equal(drawImageCalls, 9);
+
+  // Inserting Lv.9 evicts LRU (Lv.2), keeping promoted Lv.1
+  assert.equal(cache.draw(mainCtx, compiled[8], 10, 10, 50, 50, 2), true);
+  assert.equal(cache.entries.size, 8);
+  assert.equal(cache.entries.has('1_50_50_2'), true, 'Recently touched Lv.1 must remain cached');
+  assert.equal(cache.entries.has('2_50_50_2'), false, 'Least-recently-used Lv.2 must be evicted');
+
+  // Fallbacks: oversized poster (>160px), rotated transform, zero-sized offscreen, missing platform method
+  assert.equal(cache.draw(mainCtx, compiled[0], 0, 0, 180, 180, 2), false, 'Oversized poster tile must skip cache');
+  assert.equal(cache.draw(/** @type {any} */ (makeMiniCtx({ a: 2, b: 0.2, c: 0, d: 2, e: 0, f: 0 })), compiled[0], 0, 0, 50, 50, 2), false, 'Rotated transform must fall back to direct fillRect');
+  const zeroCache = new MiniArtCache(/** @type {any} */ ({ createOffscreenCanvas: () => ({ width: 0, height: 0, getContext: () => null }) }));
+  assert.equal(zeroCache.draw(mainCtx, compiled[0], 0, 0, 50, 50, 2), false, '0x0 offscreen canvas must fall back cleanly');
+  const noOffscreenCache = new MiniArtCache(/** @type {any} */ ({}));
+  assert.equal(noOffscreenCache.draw(mainCtx, compiled[0], 0, 0, 50, 50, 2), false, 'Missing createOffscreenCanvas must fall back cleanly');
+
+  // CanvasRenderer resize() clears miniArtCache on DPR change + memoizes leaderboard & collage lists
+  const { engine, save } = makeEngine();
+  const renderer = new CanvasRenderer(cachePlatform, engine, new UIAtlas(cachePlatform));
+  renderer.miniArtCache.draw(mainCtx, compiled[0], 10, 10, 50, 50, 2);
+  assert.equal(renderer.miniArtCache.entries.size, 1);
+  renderer.resize({ width: 360, height: 760, dpr: 3, safeTop: 20, safeBottom: 20, capsuleRect: null });
+  assert.equal(renderer.miniArtCache.entries.size, 0, 'Changing DPR on resize must clear miniArtCache');
+
+  const lb1 = renderer.getCachedLeaderboard('progress');
+  const lb2 = renderer.getCachedLeaderboard('progress');
+  assert.equal(lb1, lb2, 'Unchanged state must return memoized leaderboard reference');
+  save.data.updatedAt += 1;
+  const lb3 = renderer.getCachedLeaderboard('progress');
+  assert.notEqual(lb3, lb1, 'Updating save.updatedAt must invalidate memoized leaderboard');
+
+  const cs1 = renderer.getCachedCollageSets();
+  const cs2 = renderer.getCachedCollageSets();
+  assert.equal(cs1, cs2, 'Unchanged state must return memoized collage sets reference');
+  save.data.updatedAt += 1;
+  assert.notEqual(renderer.getCachedCollageSets(), cs1, 'Updating save.updatedAt must invalidate memoized collage sets');
+
+  // 2) drawSwipePreview: honest intact Heavy '2', cracked Heavy '2', 3-way Split '+', and edge arrow clamping
+  const makeSpyCtx = () => {
+    /** @type {string[]} */
+    const fillStylesUsed = [];
+    /** @type {[number, number][]} */
+    const translates = [];
+    return {
+      fillStylesUsed,
+      translates,
+      fillStyle: '', strokeStyle: '', lineWidth: 1, lineJoin: 'miter', lineCap: 'butt',
+      save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arcTo() {}, stroke() {}, rotate() {},
+      translate(x, y) { translates.push([x, y]); },
+      fill() { fillStylesUsed.push(String(this.fillStyle)); }
+    };
+  };
+  const fakeRenderer = /** @type {any} */ ({
+    board: { gridX: 40, gridY: 120, cellSize: 20, gap: 2, frameX: 30, frameY: 110, frameW: 130, frameH: 130 },
+    dragVisual: null
+  });
+  const heavyLv = compileLevel(/** @type {any} */ ({
+    schemaVersion: 1, levelId: 55, tier: '中', name: '重牌预览', theme: '符号', emoji: '🧪', limit: 2,
+    art: ['RRRRR', 'RRRRR', 'RRRRR', 'RRRRR', 'RRRRR'],
+    types: ['.....', '.....', '..2..', '.....', '.....'],
+    sol: [[2, 2, '>']]
+  }));
+  const heavyFallen = new Uint8Array(25);
+  fakeRenderer.dragVisual = { cellIndex: 12, dir: '>' };
+  const spyIntact = makeSpyCtx();
+  drawSwipePreview(fakeRenderer, /** @type {any} */ (spyIntact), /** @type {any} */ ({ level: heavyLv, fallen: heavyFallen }));
+  assert.equal(spyIntact.fillStylesUsed.includes(UI_COLORS.guide.swipeNormalBeamNear), false, 'Intact Heavy tile must NOT draw misleading 2-tile beam');
+  assert.equal(spyIntact.fillStylesUsed.includes(UI_COLORS.guide.swipeNormalBeamFar), false);
+  assert.equal(spyIntact.fillStylesUsed.includes(UI_COLORS.guide.swipeNormalArrow), true, 'Intact Heavy tile must still show swipe arrow');
+
+  // Once cracked (fallen=2), Heavy tile shows the 2-tile forward beam honestly
+  heavyFallen[12] = 2;
+  const spyCracked = makeSpyCtx();
+  drawSwipePreview(fakeRenderer, /** @type {any} */ (spyCracked), /** @type {any} */ ({ level: heavyLv, fallen: heavyFallen }));
+  assert.equal(spyCracked.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamNear).length, 1);
+  assert.equal(spyCracked.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamFar).length, 1);
+
+  // Split '+' highlights forward 2 tiles + immediate perpendicular left & right standing neighbors
+  const splitLv = compileLevel(/** @type {any} */ ({
+    schemaVersion: 1, levelId: 2, tier: '易', name: '分岔预览', theme: '符号', emoji: '🧪', limit: 1,
+    art: ['RRRRR', 'RRRRR', 'RRRRR', 'RRRRR', 'RRRRR'],
+    types: ['.....', '.....', '..+..', '.....', '.....'],
+    sol: [[2, 2, '>']]
+  }));
+  const spySplit = makeSpyCtx();
+  drawSwipePreview(fakeRenderer, /** @type {any} */ (spySplit), /** @type {any} */ ({ level: splitLv, fallen: new Uint8Array(25) }));
+  assert.equal(spySplit.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamNear).length, 1, 'Split + must draw forward step-1 beam');
+  assert.equal(spySplit.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamFar).length, 3, 'Split + must draw forward step-2 + 2 perpendicular side beams');
+
+  // Edge arrow clamping keeps arrow inside board frame bounds
+  fakeRenderer.dragVisual = { cellIndex: 0, dir: '<' };
+  const spyEdge = makeSpyCtx();
+  drawSwipePreview(fakeRenderer, /** @type {any} */ (spyEdge), /** @type {any} */ ({ level: splitLv, fallen: new Uint8Array(25) }));
+  assert.ok(spyEdge.translates.length === 1);
+  assert.ok(spyEdge.translates[0][0] >= fakeRenderer.board.frameX + 12, 'Edge swipe arrow X must stay clamped inside left frame edge');
+
+  // 3) getLevelOnboardingTip daily challenge Heavy/Bridge mechanic priority
+  assert.equal(getLevelOnboardingTip(91, true, true, '2026-12-08'), '每日一画 · 重牌需撞 2 次 · 桥牌直穿不断链');
+  assert.equal(getLevelOnboardingTip(55, true, false, '2026-12-08'), '每日一画 · 重骨牌 ×2 需撞击 2 次，先裂再倒');
+  assert.equal(getLevelOnboardingTip(75, false, true, '2026-12-08'), '每日一画 · 桥牌直穿不断链 · 桥牌不可直接推');
+  assert.equal(getLevelOnboardingTip(14, false, false, '2026-12-08'), '每日一画 · 全服同题挑战，独立记录不改主线进度');
+  assert.equal(getLevelOnboardingTip(91, true, true, null), '重牌需撞 2 次 · 桥牌直穿不断链 · 撤销免费');
+});
+
+test('Wave C SoundEngine: muted lazy subpackage, show auto-retry, stepBgmFade ramp, Heavy/Bridge throttling, 2x osc guard & Fish Audio clip guards', async () => {
+  const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
+
+  let online = true;
+  let loadAttempts = 0;
+  let bgmVolume = 0.24;
+  let oscCount = 0;
+  /** @type {{ src: string; vol: number }[]} */
+  const clipsPlayed = [];
+
+  const makeNode = () => ({
+    type: 'sine',
+    frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+    Q: { value: 1 },
+    buffer: null,
+    connect() { return undefined; },
+    start() { oscCount++; },
+    stop() {}
+  });
+  const makePlatform = (withClip = true) => /** @type {any} */ ({
+    loadSubpackage(name) {
+      assert.equal(name, 'audio_bgm');
+      loadAttempts++;
+      return Promise.resolve(online);
+    },
+    createBgmPlayer() {
+      return {
+        play() {},
+        pause() {},
+        setVolume(v) { bgmVolume = v; },
+        destroy() {}
+      };
+    },
+    createAudioContext: () => ({
+      currentTime: 1.0, sampleRate: 44100, state: 'running', destination: {},
+      createOscillator: makeNode, createGain: makeNode, createBiquadFilter: makeNode,
+      createBufferSource: makeNode,
+      createBuffer: () => ({ getChannelData: () => new Float32Array(32) }),
+      suspend() {}, resume() {}
+    }),
+    ...(withClip ? { playAudioClip(src, vol) { clipsPlayed.push({ src, vol }); } } : {}),
+    vibrateShort() {}
+  });
+
+  // 1) Lazy subpackage load deferred when muted; triggers once unmuted + syncBgm
+  const s1 = new SoundEngine(makePlatform(true));
+  s1.muted = true;
+  assert.equal(await s1.startBgm(), false);
+  assert.equal(s1.bgmRequested, true);
+  assert.equal(loadAttempts, 0, 'Muted boot must NOT download audio_bgm subpackage');
+
+  s1.muted = false;
+  s1.syncBgm();
+  if (s1.bgmLoadPromise) await s1.bgmLoadPromise;
+  assert.equal(loadAttempts, 1, 'Unmuting must trigger deferred audio_bgm subpackage load');
+  assert.ok(s1.bgm, 'BGM player must attach after deferred load');
+
+  // 2) onLifecycle('show') auto-retries failed offline audio_bgm load
+  loadAttempts = 0;
+  online = false;
+  const s2 = new SoundEngine(makePlatform(true));
+  assert.equal(await s2.startBgm(), false);
+  assert.equal(loadAttempts, 1);
+  assert.equal(s2.bgm, null);
+
+  online = true;
+  s2.onLifecycle('show');
+  if (s2.bgmLoadPromise) await s2.bgmLoadPromise;
+  assert.equal(loadAttempts, 2, 'onLifecycle(show) must auto-retry audio_bgm load when still unattached');
+  assert.ok(s2.bgm);
+
+  // 3) stepBgmFade(dtSec) smoothly ramps between bgmBaseVolume (0.24) and ducked (0.24 * 0.58)
+  const expectedDucked = s2.bgmBaseVolume * 0.58;
+  s2.setBgmDucking(true);
+  assert.ok(bgmVolume < s2.bgmBaseVolume && bgmVolume > expectedDucked, 'setBgmDucking(true) should nudge smoothly without hard-stepping');
+  let prevV = bgmVolume;
+  for (let i = 0; i < 40; i++) {
+    s2.stepBgmFade(0.05);
+    assert.ok(bgmVolume <= prevV + 1e-9, 'Ducking fade must decrease monotonically');
+    prevV = bgmVolume;
+  }
+  assert.ok(Math.abs(bgmVolume - expectedDucked) < 1e-6, 'Ducking fade must converge to 0.24 * 0.58');
+
+  s2.setBgmDucking(false);
+  assert.ok(bgmVolume > expectedDucked && bgmVolume < s2.bgmBaseVolume, 'setBgmDucking(false) should nudge upward smoothly');
+  prevV = bgmVolume;
+  for (let i = 0; i < 50; i++) {
+    s2.stepBgmFade(0.05);
+    assert.ok(bgmVolume >= prevV - 1e-9, 'Recovery fade must increase monotonically');
+    prevV = bgmVolume;
+  }
+  assert.equal(bgmVolume, s2.bgmBaseVolume, 'Recovery fade must converge back to bgmBaseVolume');
+
+  // 4) Heavy/Bridge voiceInLayer throttling + 60ms sliding-window 2x burst oscillator hard cap
+  s2.ensureReady();
+  oscCount = 0;
+  s2.playHeavyCrack(3);
+  s2.playBridgePass(2, 3);
+  assert.equal(oscCount, 0, 'voiceInLayer > SAME_LAYER_MAX_VOICES must throttle Heavy & Bridge SFX');
+
+  for (let i = 0; i < 40; i++) {
+    s2.playClack(i % 10, 1);
+    s2.playHeavyCrack(1);
+    s2.playBridgePass(i % 8, 1);
+  }
+  assert.ok(oscCount > 0 && oscCount <= 28, `60ms concurrent burst guard must cap runaway 2x oscillators (got ${oscCount})`);
+
+  // 5) Fish Audio playAudioClip guards (subpackageReady, muted, isHidden, optional method)
+  clipsPlayed.length = 0;
+  s2.bgmSubpackageReady = false;
+  s2.playComboVoice(80);
+  s2.playWin(false);
+  s2.playDailyWin();
+  s2.playFail();
+  assert.equal(clipsPlayed.length, 0, 'Fish Audio clips must NOT play before audio_bgm subpackage is ready');
+
+  s2.bgmSubpackageReady = true;
+  s2.playComboVoice(39);
+  assert.equal(clipsPlayed.length, 0, 'Combo < 40 must not trigger combo voice');
+  s2.playComboVoice(40);
+  s2.playComboVoice(80);
+  s2.playWin(false);
+  s2.playDailyWin();
+  s2.playFail();
+  assert.deepEqual(clipsPlayed.map(c => c.src), [
+    'subpackages/audio_bgm/fish/combo_super.mp3',
+    'subpackages/audio_bgm/fish/combo_mega.mp3',
+    'subpackages/audio_bgm/fish/win_clear.mp3',
+    'subpackages/audio_bgm/fish/daily_win.mp3',
+    'subpackages/audio_bgm/fish/fail_comfort.mp3'
+  ]);
+
+  clipsPlayed.length = 0;
+  s2.muted = true;
+  s2.playWin(false);
+  s2.muted = false;
+  s2.isHidden = true;
+  s2.playWin(true);
+  assert.equal(clipsPlayed.length, 0, 'Muted or hidden state must suppress Fish Audio clips');
+
+  // Platform without playAudioClip degrades cleanly without throwing
+  const sNoClip = new SoundEngine(makePlatform(false));
+  sNoClip.bgmSubpackageReady = true;
+  sNoClip.ensureReady();
+  assert.doesNotThrow(() => {
+    sNoClip.playComboVoice(80);
+    sNoClip.playWin(true);
+    sNoClip.playFail();
+  });
+});
+
