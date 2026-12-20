@@ -120,7 +120,7 @@ export class CanvasRenderer {
     this.toastHideAtMs = 0;
     this.undoGuideUntilMs = 0;
     this.lastRenderMs = 0;
-
+    this.practiceCell = -1;
     /** @type {{ id: string; payload?: any } | null} */
     this.pressedHit = null;
     this.overlayOpenMs = -9999;

@@ -2776,7 +2776,7 @@ test('Wave B/C Renderer: MiniArtCache LRU/fallback/resize-clear, memoized lists,
   assert.equal(getLevelOnboardingTip(91, true, true, null), '重牌需撞 2 次 · 桥牌直穿不断链 · 撤销免费');
 });
 
-test('Wave C SoundEngine: muted lazy subpackage, show auto-retry, stepBgmFade ramp, Heavy/Bridge throttling, 2x osc guard & Fish Audio clip guards', async () => {
+test('Wave C SoundEngine: muted lazy subpackage, show auto-retry, stepBgmFade ramp, Heavy/Bridge throttling, 2x osc guard & instrumental-only feedback', async () => {
   const { SoundEngine } = await import('../minigame/src/audio/sound-engine.js');
 
   let online = true;
@@ -2884,47 +2884,14 @@ test('Wave C SoundEngine: muted lazy subpackage, show auto-retry, stepBgmFade ra
   }
   assert.ok(oscCount > 0 && oscCount <= 28, `60ms concurrent burst guard must cap runaway 2x oscillators (got ${oscCount})`);
 
-  // 5) Fish Audio playAudioClip guards (subpackageReady, muted, isHidden, optional method)
+  // Even with audio available, gameplay uses synthesized sounds only.
   clipsPlayed.length = 0;
-  s2.bgmSubpackageReady = false;
-  s2.playComboVoice(80);
-  s2.playWin(false);
-  s2.playDailyWin();
-  s2.playFail();
-  assert.equal(clipsPlayed.length, 0, 'Fish Audio clips must NOT play before audio_bgm subpackage is ready');
-
   s2.bgmSubpackageReady = true;
-  s2.playComboVoice(39);
-  assert.equal(clipsPlayed.length, 0, 'Combo < 40 must not trigger combo voice');
-  s2.playComboVoice(40);
-  s2.playComboVoice(80);
-  s2.playWin(false);
+  s2.playClack(40, 1);
+  s2.playClack(80, 1);
+  s2.playWin();
   s2.playDailyWin();
   s2.playFail();
-  assert.deepEqual(clipsPlayed.map(c => c.src), [
-    'subpackages/audio_bgm/fish/combo_super.mp3',
-    'subpackages/audio_bgm/fish/combo_mega.mp3',
-    'subpackages/audio_bgm/fish/win_clear.mp3',
-    'subpackages/audio_bgm/fish/daily_win.mp3',
-    'subpackages/audio_bgm/fish/fail_comfort.mp3'
-  ]);
-
-  clipsPlayed.length = 0;
-  s2.muted = true;
-  s2.playWin(false);
-  s2.muted = false;
-  s2.isHidden = true;
-  s2.playWin(true);
-  assert.equal(clipsPlayed.length, 0, 'Muted or hidden state must suppress Fish Audio clips');
-
-  // Platform without playAudioClip degrades cleanly without throwing
-  const sNoClip = new SoundEngine(makePlatform(false));
-  sNoClip.bgmSubpackageReady = true;
-  sNoClip.ensureReady();
-  assert.doesNotThrow(() => {
-    sNoClip.playComboVoice(80);
-    sNoClip.playWin(true);
-    sNoClip.playFail();
-  });
+  assert.deepEqual(clipsPlayed, []);
 });
 

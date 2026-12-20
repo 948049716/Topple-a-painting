@@ -19,11 +19,14 @@
  * one-push solutions, tiles <= MAX_SINGLE_PUSH_CHAIN, 0 islands, D4 dedup vs. every other level and
  * theme / dominant-color rotation vs. real neighbors.
  *
+ * With --friendly, refine existing introductory layouts one tile at a time (Lv.2–19).
+ * Add --repeat to try up to five passes, stopping at a local optimum.
  * Usage:
  *   node tools/regen-levels.mjs --ids=14,33,36          # regenerate & write
  *   node tools/regen-levels.mjs --ids=14 --dry          # report only, no writes
  *   node tools/regen-levels.mjs --ids=14 --art=new.json # Lv.1–20: take new art from [{ id, art }]
  */
+import { tuneOpening } from './lib/tune-opening.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -249,6 +252,7 @@ function describe(def) {
   };
 }
 
+
 const results = [];
 for (const id of IDS) {
   const old = allLevels.find(l => l.levelId === id);
@@ -289,6 +293,8 @@ for (const id of IDS) {
   /** @type {any} */
   let found = null;
   let usedSeed = 0;
+  const friendly = process.argv.includes('--friendly') && id <= 20;
+  if (friendly && art.join() === old.art.join()) found = old;
   for (let t = 0; t < MAX_SEED_TRIES && !found; t++) {
     const seed = (id * 7368787 + t * 104729 + 17) >>> 0;
     let res;
@@ -312,6 +318,13 @@ for (const id of IDS) {
     usedSeed = res.seed;
   }
   if (!found) throw new Error(`Lv.${id}: no valid regeneration found within ${MAX_SEED_TRIES} seeds`);
+  if (friendly) {
+    for (let step = 0; step < (process.argv.includes('--repeat') ? 5 : 1); step++) {
+      const candidate = tuneOpening(found, passesGate);
+      if (candidate === found) break;
+      found = candidate;
+    }
+  }
   const after = describe(found);
   results.push({ id, def: found, seed: usedSeed, before, after });
   console.log(`REGEN Lv.${String(id).padStart(3, '0')} ${old.name} [${old.tier}] seed=${usedSeed}`);

@@ -11,6 +11,7 @@ import {
   stepDelayMs
 } from './core/constants.js';
 import { GameEngine } from './core/engine.js';
+import { countStandingComponents } from './core/simulator.js';
 import { buildCloudKVData } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
@@ -92,10 +93,23 @@ export async function bootstrap(platform) {
     renderer.showToast('加快播放 2×', now);
   }
 
+  let practiceId = 0;
+  let misses = 0;
+  let suggestAt = Infinity;
+  function schedulePractice() {
+    renderer.practiceCell = -1;
+    const id = engine.currentLevel().def.levelId;
+    const novice = !engine.dailyDateKey && id <= 20 && !save.data.clearedLevels[id];
+    suggestAt = novice && !engine.used ? simNowMs + (misses >= 2 ? 800 : id % 5 === 0 ? 3500 : 9000) : Infinity;
+  }
+
   // Bind engine domain events -> audio + renderer + analytics + CloudBase sync
   engine.onEvent(ev => {
     const now = simNowMs;
     if (ev.type === 'LEVEL_LOADED') {
+      if (practiceId !== ev.levelId || engine.dailyDateKey) misses = 0;
+      practiceId = ev.levelId;
+      schedulePractice();
       pendingSteps = [];
       pendingCursor = 0;
       cascadeEndAtMs = 0;
@@ -107,6 +121,8 @@ export async function bootstrap(platform) {
         is_replay: Boolean(save.data.clearedLevels[ev.levelId])
       });
     } else if (ev.type === 'CASCADE_STARTED') {
+      suggestAt = Infinity;
+      renderer.practiceCell = -1;
       cascadeFastForwarded = false;
       sound.setBgmDucking(true);
       if (ev.events.length > 0) {
@@ -115,8 +131,9 @@ export async function bootstrap(platform) {
       }
       /** @type {number[]} */
       const layerTimes = [0];
+      const sweep = ev.pushIndex === 1 && engine.lastChainSize === engine.currentLevel().total && ev.maxLayer >= 12;
       for (let t = 1; t <= ev.maxLayer + 1; t++) {
-        layerTimes[t] = layerTimes[t - 1] + stepDelayMs(t - 1, ev.maxLayer);
+        layerTimes[t] = layerTimes[t - 1] + stepDelayMs(t - 1, ev.maxLayer) + (sweep && t > ev.maxLayer - 3 ? 45 : 0);
       }
       /** @type {Record<number, number>} */
       const perLayer = {};
@@ -142,12 +159,18 @@ export async function bootstrap(platform) {
       cascadeFastForwarded = false;
       sound.setBgmDucking(false);
       renderer.onCascadeFinishedVisual(ev.chainSize, now);
-      if (ev.chainSize >= 40) {
-        sound.playComboVoice?.(ev.chainSize);
+      const level = engine.currentLevel();
+      const left = engine.limit - engine.used;
+      if (!engine.dailyDateKey && level.def.levelId <= 20 && left > 0 && ev.remainingStanding &&
+          countStandingComponents(level.H, level.W, level.present, engine.fallen, left, level.types) > left) {
+        renderer.triggerUndoGuide(now);
+        renderer.showToast('剩下的骨牌分开啦，撤销换个方向试试', now);
       }
     } else if (ev.type === 'TAP_NEED_SWIPE') {
       renderer.triggerWiggle(ev.cellIndex, now);
     } else if (ev.type === 'UNDO_APPLIED') {
+      schedulePractice();
+      if (practiceId === 1 && !engine.dailyDateKey && !save.data.ftueCompleted) engine.showFtueHand = true;
       renderer.triggerUndoVisual(ev.restoredCells, now);
       renderer.onMascotUndo(now);
       sound.playUndo();
@@ -171,7 +194,7 @@ export async function bootstrap(platform) {
     } else if (ev.type === 'LEVEL_WON') {
       renderer.triggerWinCelebration(now);
       renderer.onMascotWin(now);
-      sound.playWin(Boolean(ev.dailyDateKey));
+      sound.playWin();
       sound.playMascotSound(save.getActiveSkinId(), 'win');
       if (platform.submitLeaderboardScore) {
         platform.submitLeaderboardScore(buildCloudKVData(save));
@@ -200,6 +223,7 @@ export async function bootstrap(platform) {
         duration_sec: Math.round((Date.now() - engine.levelStartTs) / 1000)
       });
     } else if (ev.type === 'LEVEL_FAILED') {
+      if (!engine.dailyDateKey) misses++;
       renderer.onMascotFail(now);
       sound.playFail();
       platform.reportEvent('level_fail', {
@@ -297,6 +321,13 @@ export async function bootstrap(platform) {
     lastWallMs = wallMs;
     simNowMs += dtSec * 1000;
     const ts = simNowMs;
+    if (ts >= suggestAt && renderer.screen === 'play' && renderer.overlay === 'none' && !renderer.dragVisual) {
+      const level = engine.currentLevel();
+      const first = level.def.sol[0];
+      if (misses >= 3) engine.showFtueHand = true;
+      else if (first) renderer.practiceCell = first[0] * level.W + first[1];
+      suggestAt = Infinity;
+    }
     if (typeof sound.stepBgmFade === 'function') sound.stepBgmFade(dtSec);
 
     while (pendingCursor < pendingSteps.length && pendingSteps[pendingCursor].triggerMs <= ts) {

@@ -403,7 +403,6 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
     let ox = 0;
     let oy = 0;
     let alpha = 1;
-
     if (introActive) {
       const delay = ((gx + gy) / maxDiag) * 145;
       const local = introElapsed - delay;
@@ -443,7 +442,8 @@ export function drawStandingDominoes(r, ctx, snap, nowMs) {
       }
     }
 
-    if (snap.activeHint && snap.activeHint.y * W + snap.activeHint.x === i) {
+    const cue = !snap.activeHint && !r.dragVisual && (r.practiceCell === i || nowMs < r.undoGuideUntilMs);
+    if (cue || (snap.activeHint && snap.activeHint.y * W + snap.activeHint.x === i)) {
       const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.008);
       ctx.save();
       ctx.strokeStyle = rgba(UI_RGB.hintPulseGold, 0.6 + pulse * 0.4);

@@ -17,15 +17,6 @@ const CASCADE_OSC_SOFT_LIMIT = 12;
 const CASCADE_OSC_HARD_LIMIT = 24;
 const BGM_DUCK_RATIO = 0.58;
 
-/** Optional Fish Audio healing voice cues stored inside the lazy `audio_bgm` subpackage. */
-const FISH_CLIPS = {
-  winClear: 'subpackages/audio_bgm/fish/win_clear.mp3',
-  comboSuper: 'subpackages/audio_bgm/fish/combo_super.mp3',
-  comboMega: 'subpackages/audio_bgm/fish/combo_mega.mp3',
-  dailyWin: 'subpackages/audio_bgm/fish/daily_win.mp3',
-  failComfort: 'subpackages/audio_bgm/fish/fail_comfort.mp3'
-};
-
 /**
  * Compute G-major pentatonic frequency starting at G4 (392 Hz), cycling gently in upper register after layer 12.
  * @param {number} layer
@@ -136,28 +127,13 @@ export class SoundEngine {
     for (let i = 0; i < count; i++) this._cascadeOscTimes.push(t);
   }
 
-  /**
-   * Play a gentle Fish Audio voice clip inside `audio_bgm` ONLY when subpackage is ready & unmuted.
-   * @param {string} clipPath
-   * @param {number} [volume=0.36]
-   */
-  _playFishClip(clipPath, volume = 0.36) {
-    if (!this.bgmSubpackageReady || this.muted || this.isHidden) return;
-    if (typeof this.platform.playAudioClip !== 'function') return;
-    try {
-      this.platform.playAudioClip(clipPath, volume);
-    } catch {
-      // ignore offline or unsupported clip errors
-    }
-  }
-
   /** Attach hardware BGM player once subpackage is ready and sync play/pause/ducking state. */
   _attachAndSyncBgm() {
     try {
       if (!this.bgm && this.platform.createBgmPlayer) {
         this.bgm = this.platform.createBgmPlayer(this.bgmSrc);
       }
-      this.syncBgm();
+      if (this.bgm) this.syncBgm();
     } catch {
       // ignore unsupported BGM devices
     }
@@ -464,15 +440,6 @@ export class SoundEngine {
     this._recordCascadeOscs(t, lightMode ? 1 : 2);
   }
 
-  /**
-   * Optional Fish Audio voice cue when finishing a high-combo cascade (>= 40 / >= 80).
-   * @param {number} chainSize
-   */
-  playComboVoice(chainSize) {
-    if (chainSize >= 80) this._playFishClip(FISH_CLIPS.comboMega, 0.36);
-    else if (chainSize >= 40) this._playFishClip(FISH_CLIPS.comboSuper, 0.34);
-  }
-
   /** Throttled light haptic pulse during cascade (>= 45ms spacing). @param {number} nowMs */
   pulseCascadeHaptic(nowMs) {
     if (!this.haptics) return;
@@ -526,22 +493,20 @@ export class SoundEngine {
     if (this.haptics) this.platform.vibrateShort('light');
   }
 
-  /** Comforting warm-cloud sigh ("暖云轻叹") on out-of-pushes fail + gentle Fish Audio comfort cue. */
+  /** Comforting warm-cloud sigh ("暖云轻叹") on out-of-pushes fail. */
   playFail() {
     this.spawnNote(196.0, 0.72, 0.068, 0, 'sine', 0.014);
     this.spawnNote(587.33, 0.30, 0.088, 0, 'sine', 0.008);
     this.spawnNote(493.88, 0.36, 0.084, 0.145, 'sine', 0.008);
     this.spawnNote(440.0, 0.56, 0.088, 0.295, 'sine', 0.010);
     this.spawnNote(440.9, 0.46, 0.026, 0.300, 'sine', 0.012);
-    this._playFishClip(FISH_CLIPS.failComfort, 0.34);
     if (this.haptics) this.platform.vibrateShort('medium');
   }
 
   /**
-   * Ghibli-inspired harp, celesta & glass furin victory bloom + Fish Audio celebration cue.
-   * @param {boolean} [isDaily=false]
+   * Ghibli-inspired harp, celesta & glass furin victory bloom.
    */
-  playWin(isDaily = false) {
+  playWin() {
     this.spawnNote(196.0, 1.35, 0.095, 0, 'sine', 0.018);
     this.spawnNote(293.66, 1.15, 0.058, 0.02, 'sine', 0.018);
     [392.0, 493.88, 587.33, 739.99, 880.0, 987.77, 1174.66, 1567.98].forEach((f, idx) => {
@@ -554,13 +519,12 @@ export class SoundEngine {
     });
     this.spawnNote(1975.53, 0.92, 0.022, 0.68, 'sine', 0.012);
     this.spawnNote(2349.32, 1.05, 0.018, 0.78, 'sine', 0.014);
-    this._playFishClip(isDaily ? FISH_CLIPS.dailyWin : FISH_CLIPS.winClear, 0.36);
     if (this.haptics) this.platform.vibrateShort('heavy');
   }
 
   /** Dedicated Daily Challenge victory celebration helper. */
   playDailyWin() {
-    this.playWin(true);
+    this.playWin();
   }
 
   /**

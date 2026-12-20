@@ -1,5 +1,6 @@
 // @ts-check
 import { FeatureFlags } from '../../core/constants.js';
+import { drawCollectionRow } from './collection-row.js';
 import { computeDailyStreak, formatShortDateKey } from '../../core/daily-challenge.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
@@ -211,7 +212,7 @@ export function getLevelOnboardingTip(levelId, hasHeavy = false, hasBridge = fal
   if (hasHeavy) return '重骨牌 ×2：需两路或两次撞击，先裂开再倒下';
   if (hasBridge) return '桥牌：连锁直穿跨过不断链 · 桥牌不可直接推';
   if (levelId === 1) return '按住骨牌朝方向滑动，一推点亮首幅画 · 撤销免费';
-  if (levelId === 2) return '分岔牌三路同倒 · 箭头牌按方向自动转向';
+  if (levelId === 2) return '已倒骨牌会挡路 · 撤销不影响完美金框';
   if (levelId === 3) return '已倒骨牌会挡住后续连锁 · 换个顺序试试';
   if (levelId === 4) return '轻点箭头牌可直接按方向推倒 · 撤销永久免费';
   if (levelId === 5) return '1 推爽关！选好起点一推全部点亮';
@@ -633,10 +634,9 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
   ctx.font = fontSpec(11, 'bold');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const winHeader = isDaily
-    ? (dailyStreak > 1 ? `今日挑战完成！连挑 ${dailyStreak} 天` : '今日挑战完成！点亮每日一画')
-    : (allCleared && isLast ? `全部 ${totalLevels} 关推倒通关！` : '全部推倒！点亮新画作');
-  ctx.fillText(winHeader, r.logicalW / 2, y + 20);
+  const dailyHeader = dailyStreak > 1 ? `今日挑战完成！连挑 ${dailyStreak} 天` : '今日挑战完成！点亮每日一画';
+  if (isDaily || (allCleared && isLast)) ctx.fillText(isDaily ? dailyHeader : `全部 ${totalLevels} 关推倒通关！`, r.logicalW / 2, y + 20);
+  else drawCollectionRow(r, ctx, def.levelId, y + 18);
 
   ctx.fillStyle = UI_COLORS.ink.primary;
   ctx.font = fontSpec(19, '900');

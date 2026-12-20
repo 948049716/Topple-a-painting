@@ -740,21 +740,23 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 90, tier: '爽', name: '松饼塔', theme: '美食', emoji: '🥞', limit: 1, seed: 3339208057,
+    levelId: 90, tier: '爽', name: '松饼塔', theme: '美食', emoji: '🥞', limit: 1, seed: 3282810128,
     art: [
-      '......zzzY......',
-      '......zzzY......',
-      '..oooooooooooo..',
-      '.ToooTTTTTooTTT.',
-      '..tottttttottt..',
-      '.TToTTTTTToTTTT.',
-      '..tottttttottt..',
-      '.TTTTTTTTToTTTT.',
-      '..tttttttttttt..',
+      '.....TTTTTT.....',
+      '...TTTooTTTTT...',
+      '..TToozzzzooTT..',
+      '.TToooYYYYoooTT.',
+      '.CCooooooooooCC.',
+      '.TTooTooTooTTTT.',
+      '..BoBBBoBooBBB..',
+      '.CCoCCCCCooCCCC.',
+      '.TTTTTTTToTTTTT.',
+      '..BBBBBBBBBBBB..',
+      '.CCCCCCCCCCCCCC.',
       '.TTTTTTTTTTTTTT.',
-      '..tttttttttttt..',
-      'nWWWWWWWWWWWWWWn',
-      '.nnnnnnnnnnnnnn.'
+      '..BBBBBBBBBBBB..',
+      'WWWWWWWWWWWWWWWW',
+      '.WWWWWWWWWWWWWW.'
     ]
   },
   {
