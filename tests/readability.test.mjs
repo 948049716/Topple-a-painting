@@ -10,7 +10,7 @@ import { LEVEL_PACK_FILES, SKINS } from '../minigame/src/core/constants.js';
 import { GameEngine } from '../minigame/src/core/engine.js';
 import { SaveManager } from '../minigame/src/core/save.js';
 import { compileLevel } from '../minigame/src/core/simulator.js';
-import { drawArtSeams, getArtSeamColor } from '../minigame/src/renderer/art-contour.js';
+import { drawArtFinish, drawArtSeams, getArtSeamColor } from '../minigame/src/renderer/art-contour.js';
 import {
   WIN_FRAME_MAX_SCALE,
   WIN_MAT_COLORS,
@@ -103,6 +103,24 @@ test('Art seams: contrasting neighbors get a darkened seam, same-material tones 
     total += n;
   }
   assert.ok(total > 1000, `seams must appear across the 100-level corpus (got ${total})`);
+});
+
+test('Finished art lights the edges of color patches without outlining every pixel', () => {
+  const ctx = makeRecCtx();
+  const tile = { W: 3, H: 2, colors: ['O', 'O', null, 'O', 'O', 'K'] };
+  drawArtFinish(ctx, tile, [0, 10, 20, 30], [0, 10, 20], 10);
+  const fills = style => ctx.rec.fillRects.filter(fr => fr.fillStyle === style);
+  const ink = UI_COLORS.pixel;
+  assert.deepEqual(fills(ink.fusedTopHighlight).map(f => f.y), [0, 0]);
+  assert.deepEqual(fills(ink.fusedLeftLight).map(f => f.x), [0, 0, 20]);
+  assert.ok(fills(ink.fusedBotShadow).every(f => f.y + f.h === 20));
+  assert.equal(fills(ink.fusedGlint).length, 1);
+  assert.ok(ctx.rec.fillRects.every(f => f.y >= 10 || f.x + f.w <= 20), 'empty corner stays clear');
+
+  const small = makeRecCtx();
+  drawArtFinish(small, tile, [0, 3, 6, 9], [0, 3, 6], 3);
+  assert.deepEqual(new Set(small.rec.fillRects.map(f => f.fillStyle)),
+    new Set([ink.fusedTopHighlight, ink.fusedBotShadow]));
 });
 
 test('ensureFusedCache bakes seams into the finished painting with zero drawImage', () => {
@@ -341,6 +359,52 @@ test('Compact victory panel clears framed art and only previews a playable next 
       const frame = getWinFrameLayout(r, engine.currentLevel());
       const bottom = frame.cy + 1.5 + frame.artH * frame.scale / 2 + frame.matPad + frame.border;
       assert.ok(bottom <= victoryPanelTop(r) - 7, skin.id + ' artwork runs into buttons');
+    }
+  }
+});
+
+test('Collection rewards fire on initial acquisition and first gold upgrade only', async () => {
+  const { collectionGroup } = await import('../minigame/src/renderer/screens/collection-row.js');
+  const engine = makeEngine();
+  const r = new CanvasRenderer(makePlatform(), engine, new UIAtlas(makePlatform()));
+  for (const id of [1, 2, 3]) {
+    clearBoard(engine, id);
+    assert.equal(engine.collectionChange, 'new');
+    assert.equal(collectionGroup(r, id).missing, 4 - id);
+  }
+  clearBoard(engine, 4, { help: true });
+  assert.equal(engine.collectionChange, 'new');
+  assert.deepEqual(collectionGroup(r, 4), { start: 0, end: 4, missing: 0, gold: 3, perfect: false });
+  clearBoard(engine, 4);
+  assert.equal(engine.collectionChange, 'gold');
+  assert.equal(collectionGroup(r, 4).perfect, true);
+  clearBoard(engine, 4, { help: true });
+  assert.equal(engine.collectionChange, '');
+  assert.equal(collectionGroup(r, 4).gold, 4);
+  clearBoard(engine, 5, { daily: '2026-12-10' });
+  assert.equal(engine.collectionChange, '');
+  assert.equal(engine.save.data.clearedLevels[5], undefined);
+  assert.ok(!('collectionChange' in engine.save.data));
+});
+
+test('Collection flight and group celebration leave next action available on every skin', () => {
+  for (const skin of SKINS) {
+    const engine = makeEngine();
+    engine.save.data.unlockedSkins = SKINS.map(s => s.id);
+    engine.equipSkin(skin.id);
+    const r = new CanvasRenderer(makePlatform(), engine, new UIAtlas(makePlatform()));
+    for (const id of [1, 2, 3, 4]) clearBoard(engine, id);
+    r.recomputeBoardMetrics();
+    r.endPanelOpenMs = 100;
+    for (const elapsed of [0, 320, 640, 1200]) {
+      const ctx = makeRecCtx();
+      const labels = [];
+      ctx.fillText = text => labels.push(text);
+      r.hitBoxes = [];
+      drawWinPanel(r, ctx, engine.getSnapshot(), skin, 100 + elapsed);
+      assert.ok(labels.some(t => t.includes('全金框')));
+      assert.ok(labels.includes('下一组 →'));
+      assert.equal(r.hitBoxes.filter(b => b.id === 'next_level' && !b.disabled).length, 1);
     }
   }
 });

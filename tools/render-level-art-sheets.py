@@ -8,8 +8,7 @@ Two house styles (matching the historical sheets):
   - "night" (Lv.51-100): navy page, 10 columns, card per level with artwork, `Lv. N 名称` and
     `L=limit · WxH` + Heavy/Bridge mechanic tag (重 / 桥 / 重+桥).
 
-Artwork is drawn exactly like the in-game `drawMiniArt` (thin #3b2216 outer contour + crisp 1x1
-palette pixels, no smoothing). Pure docs output: nothing here is packed into `minigame/`.
+The game renderer supplies the thumbnail colors, contours and lighting. Pure docs output: nothing here is packed into `minigame/`.
 
 Usage:
   python3 tools/render-level-art-sheets.py                 # all three sheets
@@ -21,25 +20,26 @@ Font: ChillRoundGothic Bold (SIL OFL). Looked up at $SOURCE_FONT_TTF, /tmp/Chill
 """
 import json
 import os
-import re
+import subprocess
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 OUT_DIR = os.environ.get('SHEET_OUT_DIR') or os.path.join(ROOT, 'docs', 'assets')
-CONTOUR = (59, 34, 22)
 
-
-def load_palette():
-    src = open(os.path.join(ROOT, 'minigame', 'src', 'core', 'constants.js'), encoding='utf8').read()
-    block = src[src.index('export const ART_PALETTE'):]
-    block = block[:block.index('};')]
-    return {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5))
-            for k, v in re.findall(r"\b([A-Za-z]):\s*'(#[0-9a-fA-F]{6})'", block)}
-
-
-PAL = load_palette()
+def thumbnail_rects(levels):
+    """Replay the game renderer's fillRect commands, batched into a single Node process."""
+    requests = {}
+    for lid, level in levels.items():
+        w, h, cap = (144, 124, 22) if lid <= 50 else (120, 106, 14)
+        art = level['art']
+        step = min(w / len(art[0]), h / len(art), cap)
+        requests[lid] = dict(art=art, step=step)
+    tool = os.path.join(ROOT, 'tools', 'lib', 'art-sheet-rects.mjs')
+    result = subprocess.run(['node', tool], input=json.dumps(requests), text=True,
+                            encoding='utf8', stdout=subprocess.PIPE, check=True)
+    return json.loads(result.stdout)
 
 
 def load_levels():
@@ -88,23 +88,13 @@ def level_stats(d):
     return total, heavies, bridges
 
 
-def draw_art(dr, art, cx, cy, box_w, box_h, max_cell):
-    H, W = len(art), len(art[0])
-    sub = min(box_w / W, box_h / H, max_cell)
-    ox = cx - sub * W / 2
-    oy = cy - sub * H / 2
-    out = max(2.0, min(4.0, sub * 0.2))
-    for y in range(H):
-        for x in range(W):
-            if art[y][x] != '.':
-                dr.rectangle([round(ox + x * sub - out), round(oy + y * sub - out),
-                              round(ox + (x + 1) * sub + out) - 1, round(oy + (y + 1) * sub + out) - 1], fill=CONTOUR)
-    for y in range(H):
-        for x in range(W):
-            ch = art[y][x]
-            if ch != '.':
-                dr.rectangle([round(ox + x * sub), round(oy + y * sub),
-                              round(ox + (x + 1) * sub) - 1, round(oy + (y + 1) * sub) - 1], fill=PAL[ch])
+def draw_art(dr, level, cx, cy):
+    for x, y, w, h, fill in level['rects']:
+        left, top = round(cx + x), round(cy + y)
+        right, bottom = round(cx + x + w), round(cy + y + h)
+        if left < right and top < bottom:
+            dr.rectangle((left, top, right - 1, bottom - 1),
+                         fill=tuple(fill) if isinstance(fill, list) else fill)
 
 
 def pill(dr, x, y, w, h, fill, outline, text, color, size):
@@ -118,7 +108,7 @@ TIER_COLORS = {'易': (78, 152, 74), '中': (64, 132, 206), '难': (194, 58, 72)
 def render_album(levels, ids, cols, rows, size, title, out_file):
     W, H = size
     im = Image.new('RGB', size, (249, 241, 224))
-    dr = ImageDraw.Draw(im)
+    dr = ImageDraw.Draw(im, 'RGBA')
     dr.text((W / 2, 40), title, fill=(74, 38, 8), font=font(30), anchor='mm')
     dr.rounded_rectangle([28, 76, W - 28, H - 25], radius=20, fill=(144, 168, 118), outline=(176, 126, 56), width=5)
     for i, lid in enumerate(ids):
@@ -129,7 +119,7 @@ def render_album(levels, ids, cols, rows, size, title, out_file):
         pill(dr, x0 + 8, y0 + 8, 32, 20, (238, 198, 92), (112, 70, 24), f'{lid:02d}', (74, 38, 8), 13)
         pill(dr, x0 + 134, y0 + 8, 36, 20, TIER_COLORS.get(d['tier'], (78, 152, 74)), (56, 36, 20),
              f"L{d['limit']}", (255, 252, 244), 13)
-        draw_art(dr, d['art'], x0 + 89, y0 + 95, 147, 135, 22)
+        draw_art(dr, d, x0 + 89, y0 + 91)
         total, _, _ = level_stats(d)
         dr.text((x0 + 89, y0 + 168), d['name'], fill=(59, 34, 22), font=font(16), anchor='mm',
                 stroke_width=2, stroke_fill=(238, 232, 212))
@@ -141,14 +131,14 @@ def render_album(levels, ids, cols, rows, size, title, out_file):
 def render_night(levels, ids, cols, rows, size, title, out_file):
     W, H = size
     im = Image.new('RGB', size, (38, 43, 79))
-    dr = ImageDraw.Draw(im)
+    dr = ImageDraw.Draw(im, 'RGBA')
     dr.text((20, 28), title, fill=(255, 236, 190), font=font(22), anchor='lm')
     for i, lid in enumerate(ids):
         d = levels[lid]
         c, r = i % cols, i // cols
         x0, y0 = 20 + c * 152, 60 + r * 178
         dr.rounded_rectangle([x0, y0, x0 + 142, y0 + 164], radius=10, fill=(148, 177, 121), outline=(92, 54, 28), width=4)
-        draw_art(dr, d['art'], x0 + 71, y0 + 66, 122, 112, 14)
+        draw_art(dr, d, x0 + 71, y0 + 66)
         _, heavies, bridges = level_stats(d)
         tag = '重+桥' if heavies and bridges else ('重' if heavies else ('桥' if bridges else ''))
         dr.text((x0 + 9, y0 + 134), f"Lv. {lid} {d['name']}", fill=(62, 36, 19), font=font(15), anchor='lm')
@@ -174,6 +164,8 @@ def main():
     arg = next((a for a in sys.argv[1:] if a.startswith('--sheets=')), '')
     keys = arg[len('--sheets='):].split(',') if arg else list(SHEETS)
     levels = load_levels()
+    for lid, rects in thumbnail_rects(levels).items():
+        levels[int(lid)]['rects'] = rects
     for k in keys:
         if k not in SHEETS:
             raise SystemExit(f'Unknown sheet "{k}" (choose from {", ".join(SHEETS)})')

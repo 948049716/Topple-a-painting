@@ -1,4 +1,5 @@
 // @ts-check
+import { drawArtFinish } from './art-contour.js';
 import { ART_PALETTE } from '../core/constants.js';
 import { UI_COLORS } from './ui-tokens.js';
 
@@ -21,25 +22,39 @@ export function drawMiniArtDirect(ctx, lv, x, y, w, h) {
   if (sub < 0.8) return;
   const ox = x + (w - sub * lv.W) / 2;
   const oy = y + (h - sub * lv.H) / 2;
-  const out = Math.max(0.8, Math.min(1.6, sub * 0.22));
+  const out = Math.max(0.8, Math.min(1.8, sub * 0.21));
+  const depth = Math.min(0.95, sub * 0.10);
+  const px = Array.from({ length: lv.W + 1 }, (_, i) => ox + i * sub);
+  const py = Array.from({ length: lv.H + 1 }, (_, j) => oy + j * sub);
   ctx.save();
+  if (sub >= 5) {
+    ctx.fillStyle = UI_COLORS.pixel.miniShadow;
+    for (let gy = 0; gy < lv.H; gy++) {
+      for (let gx = 0; gx < lv.W; gx++) {
+        const i = gy * lv.W + gx;
+        if (!lv.colors[i] || lv.colors[i + lv.W]) continue;
+        ctx.fillRect(px[gx] - out + depth, py[gy + 1] + out, sub + out * 2, 2 * depth);
+      }
+    }
+  }
   ctx.fillStyle = UI_COLORS.pixel.contourDark;
   for (let gy = 0; gy < lv.H; gy++) {
     for (let gx = 0; gx < lv.W; gx++) {
       if (!lv.colors[gy * lv.W + gx]) continue;
-      ctx.fillRect(ox + gx * sub - out, oy + gy * sub - out, sub + out * 2 + 0.3, sub + out * 2 + 0.3);
+      ctx.fillRect(px[gx] - out, py[gy] - out, sub + out * 2, sub + out * 2 + depth);
     }
   }
   for (let gy = 0; gy < lv.H; gy++) {
     for (let gx = 0; gx < lv.W; gx++) {
-      const ch = lv.colors[gy * lv.W + gx];
+      const i = gy * lv.W + gx;
+      const ch = lv.colors[i];
       if (!ch) continue;
-      const rightFilled = gx + 1 < lv.W && Boolean(lv.colors[gy * lv.W + (gx + 1)]);
-      const botFilled = gy + 1 < lv.H && Boolean(lv.colors[(gy + 1) * lv.W + gx]);
+      const rightFilled = gx + 1 < lv.W && lv.colors[i + 1];
       ctx.fillStyle = ART_PALETTE[ch] || UI_COLORS.pixel.fallbackOrange;
-      ctx.fillRect(ox + gx * sub, oy + gy * sub, sub + (rightFilled ? 0.55 : 0), sub + (botFilled ? 0.55 : 0));
+      ctx.fillRect(px[gx], py[gy], sub + (rightFilled ? 0.55 : 0), sub + (lv.colors[i + lv.W] ? 0.55 : 0));
     }
   }
+  drawArtFinish(ctx, lv, px, py, sub);
   ctx.restore();
 }
 

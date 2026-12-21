@@ -235,8 +235,12 @@ export const UI_COLORS = Object.freeze({
     fallbackOrange: '#f59d45',
     contourDark: '#3b2216',
     contourShadow: 'rgba(34, 20, 10, 0.24)',
-    fusedTopHighlight: 'rgba(255, 255, 255, 0.22)',
-    fusedBotShadow: 'rgba(38, 12, 16, 0.16)'
+    fusedTopHighlight: 'rgba(255, 248, 171, 0.40)',
+    fusedLeftLight: 'rgba(255, 255, 237, 0.20)',
+    fusedRightShade: 'rgba(73, 14, 68, 0.15)',
+    fusedBotShadow: 'rgba(57, 25, 55, 0.31)',
+    fusedGlint: '#fff9e5',
+    miniShadow: 'rgba(83, 44, 18, 0.15)'
   }),
 
   splash: Object.freeze({

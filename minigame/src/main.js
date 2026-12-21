@@ -1,6 +1,7 @@
 // @ts-check
 import { createActionDispatcher } from './app/action-dispatcher.js';
 import { bindInputController } from './app/input-controller.js';
+import { collectionGroup } from './renderer/screens/collection-row.js';
 import { SoundEngine } from './audio/sound-engine.js';
 import {
   BGM_ASSET_PATH,
@@ -207,7 +208,8 @@ export async function bootstrap(platform) {
     } else if (ev.type === 'LEVEL_WON') {
       renderer.triggerWinCelebration(now);
       renderer.onMascotWin(now);
-      sound.playWin();
+      const group = !ev.dailyDateKey && engine.collectionChange && collectionGroup(renderer, ev.levelId);
+      sound.playWin(!!group && !group.missing && (engine.collectionChange === 'new' || group.perfect));
       sound.playMascotSound(save.getActiveSkinId(), 'win');
       if (platform.submitLeaderboardScore) {
         platform.submitLeaderboardScore(buildCloudKVData(save));

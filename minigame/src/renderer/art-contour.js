@@ -11,6 +11,7 @@
  * Pure functions + `fillRect` only (zero drawImage, zero shadowBlur / radial gradients).
  */
 import { ART_PALETTE } from '../core/constants.js';
+import { UI_COLORS } from './ui-tokens.js';
 
 /** Luminance difference that always deserves a seam (value contrast). */
 export const SEAM_LUMA_DIFF = 0.15;
@@ -110,4 +111,59 @@ export function drawArtSeams(ctx, colors, W, H, px, py, lineW) {
     }
   }
   return n;
+}
+
+/**
+ * Light the edges of connected color patches. Shared edges of the same color
+ * stay flat, so a large region reads as one shape even on the biggest board.
+ * Use the same boundaries as the base fill, including snapped victory tiles.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('../../../types/domain.d.ts').CompiledLevel} level
+ * @param {number[]} px
+ * @param {number[]} py
+ * @param {number} step
+ */
+export function drawArtFinish(ctx, level, px, py, step) {
+  const { W, H, colors } = level;
+  const ink = UI_COLORS.pixel;
+  // At gallery scale keep the main light and shadow. Subpixel side strips
+  // and specular dots would compete with small features like a single eye.
+  const large = step >= 5;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const c = colors[i];
+      if (!c) continue;
+      const w = px[x + 1] - px[x], h = py[y + 1] - py[y];
+      const top = y === 0 || colors[i - W] !== c;
+      const bottom = y + 1 === H || colors[i + W] !== c;
+      const left = x === 0 || colors[i - 1] !== c;
+      const right = x + 1 === W || colors[i + 1] !== c;
+      const hi = top && c !== 'K' && c !== 'b' ? h * 0.19 : 0;
+      const lo = bottom ? h * 0.20 : 0;
+      if (hi) {
+        ctx.fillStyle = ink.fusedTopHighlight;
+        ctx.fillRect(px[x], py[y], w, hi);
+      }
+      if (lo) {
+        ctx.fillStyle = ink.fusedBotShadow;
+        ctx.fillRect(px[x], py[y + 1] - lo, w, lo);
+      }
+      if (!large) continue;
+      if (left) {
+        ctx.fillStyle = ink.fusedLeftLight;
+        ctx.fillRect(px[x], py[y] + hi, w * 0.16, h - hi - lo);
+      }
+      if (right) {
+        ctx.fillStyle = ink.fusedRightShade;
+        ctx.fillRect(px[x + 1] - w * 0.15, py[y] + hi, w * 0.15, h - hi - lo);
+      }
+      // Only the upper-left corner of a solid 2x2 patch can catch a glint.
+      if (top && left && !right && !bottom && colors[i + W + 1] === c && 'GOVSYPlaR'.includes(c)) {
+        ctx.fillStyle = ink.fusedGlint;
+        ctx.fillRect(px[x] + w * 0.16, py[y] + h * 0.17, w * 0.64, h * 0.22);
+      }
+    }
+  }
+  if (large) drawArtSeams(ctx, colors, W, H, px, py, Math.min(1.4, step * 0.042));
 }

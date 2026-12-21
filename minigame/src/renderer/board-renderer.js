@@ -2,7 +2,7 @@
 import { ART_PALETTE, DIR_RAD, DV, FALL_DOMINO_MS, FALL_TILE_MS } from '../core/constants.js';
 import { victoryPanelTop } from './victory.js';
 import { previewSteps } from './preview-steps.js';
-import { drawArtSeams } from './art-contour.js';
+import { drawArtFinish } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
 import { fontSpec } from './ui-atlas.js';
@@ -266,7 +266,7 @@ export function ensureFusedCache(r, level) {
   fctx.fillStyle = UI_COLORS.pixel.contourDark;
   for (let k = 0; k < perim.length; k += 2) {
     const gx = perim[k], gy = perim[k + 1];
-    roundRectPath(fctx, px[gx] - outPx, py[gy] - outPx, (px[gx + 1] - px[gx]) + outPx * 2, (py[gy + 1] - py[gy]) + outPx * 2, Math.max(2, outPx));
+    roundRectPath(fctx, px[gx] - outPx, py[gy] - outPx, (px[gx + 1] - px[gx]) + outPx * 2, (py[gy + 1] - py[gy]) + outPx * 2 + Math.min(3, step * 0.10), Math.max(2, outPx));
     fctx.fill();
   }
 
@@ -286,29 +286,7 @@ export function ensureFusedCache(r, level) {
     }
   }
 
-  // P3 recognizability: darkened storybook seams between clearly contrasting neighbor pixels
-  // (lens vs body, face vs wool...) so the enlarged finished painting reads as parts, not flat blocks.
-  drawArtSeams(fctx, level.colors, level.W, level.H, px, py, Math.max(1, Math.min(2.2, step * 0.085)));
-
-  for (let gy = 0; gy < level.H; gy++) {
-    for (let gx = 0; gx < level.W; gx++) {
-      if (!level.colors[gy * level.W + gx]) continue;
-      const w = px[gx + 1] - px[gx];
-      const h = py[gy + 1] - py[gy];
-      const topEmpty = gy === 0 || !level.colors[(gy - 1) * level.W + gx];
-      const botEmpty = gy === level.H - 1 || !level.colors[(gy + 1) * level.W + gx];
-      if (topEmpty) {
-        fctx.fillStyle = UI_COLORS.pixel.fusedTopHighlight;
-        fctx.fillRect(px[gx], py[gy], w, Math.max(1.5, Math.min(2.5, h * 0.16)));
-      }
-      if (botEmpty) {
-        fctx.fillStyle = UI_COLORS.pixel.fusedBotShadow;
-        const bh = Math.max(1.5, Math.min(2.5, h * 0.16));
-        fctx.fillRect(px[gx], py[gy + 1] - bh, w, bh);
-      }
-    }
-  }
-
+  drawArtFinish(fctx, level, px, py, step);
   fctx.restore();
   return pad;
 }

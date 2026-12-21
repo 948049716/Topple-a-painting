@@ -628,12 +628,12 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const dailyHeader = dailyStreak > 1 ? `今日挑战完成！连挑 ${dailyStreak} 天` : '今日挑战完成！点亮每日一画';
-  if (isDaily || (allCleared && isLast)) ctx.fillText(isDaily ? dailyHeader : `全部 ${totalLevels} 关推倒通关！`, r.logicalW / 2, y + 20);
-  else drawCollectionRow(r, ctx, def.levelId, y + 18);
+  if (isDaily) ctx.fillText(dailyHeader, r.logicalW / 2, y + 20);
+  else drawCollectionRow(r, ctx, def.levelId, y + 23, nowMs);
 
   ctx.fillStyle = UI_COLORS.ink.primary;
-  ctx.font = fontSpec(19, '900');
-  ctx.fillText(def.name, r.logicalW / 2, y + 41);
+  ctx.font = fontSpec(16, '900');
+  ctx.fillText(def.name, r.logicalW / 2, y + 47);
 
   ctx.restore();
   drawRichText(
@@ -641,7 +641,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
     ctx,
     `${snap.used} 推 · 倒下 ${snap.level.total} 块 · 最长连 ×${snap.bestChainInLevel}${victoryTag(r.engine)}`,
     r.logicalW / 2,
-    y + 60,
+    y + 63,
     10.5,
     UI_COLORS.ink.captionAlt,
     'center'
@@ -682,7 +682,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
       { variant: 'orange', fontSize: 13 }
     );
   } else {
-    drawWoodBtn(r, ctx, x + 11 + wSelect + wReplay + gap * 2, by, wNext, bh, '下一关 →', 'next_level', { variant: 'orange', silhouette: r.engine.levels[r.engine.levelIndex + 1] });
+    drawWoodBtn(r, ctx, x + 11 + wSelect + wReplay + gap * 2, by, wNext, bh, def.levelId % 4 === 0 ? '下一组 →' : '下一关 →', 'next_level', { variant: 'orange', silhouette: r.engine.levels[r.engine.levelIndex + 1] });
   }
   ctx.restore();
 }

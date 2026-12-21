@@ -90,9 +90,7 @@ export class GameEngine {
     for (const fn of this.listeners) fn(ev);
   }
 
-  /**
-   * @returns {CompiledLevel}
-   */
+  /** @returns {CompiledLevel} */
   currentLevel() {
     return this.levels[this.levelIndex];
   }
@@ -153,6 +151,7 @@ export class GameEngine {
     this.ended = 'playing';
     this.bestChainInLevel = 0;
     this.lastChainSize = 0;
+    this.collectionChange = '';
     this.usedHelpInRun = false;
     this.activeHint = null;
     this.showFtueHand = !this.dailyDateKey && level.def.levelId === 1 && !this.save.data.ftueCompleted;
@@ -294,6 +293,7 @@ export class GameEngine {
       }
       this.lastPerfectLevel = isPerfect ? levelId : 0;
       const prev = this.save.data.clearedLevels[levelId];
+      this.collectionChange = !prev ? 'new' : isPerfect && !prev.perfect ? 'gold' : '';
       this.save.data.clearedLevels[levelId] = {
         bestChain: Math.max(prev ? prev.bestChain : 0, this.bestChainInLevel),
         perfect: Boolean((prev && prev.perfect) || isPerfect),

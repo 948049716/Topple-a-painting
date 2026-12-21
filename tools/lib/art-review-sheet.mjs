@@ -3,7 +3,6 @@
 import { compileLevel } from '../../minigame/src/core/simulator.js';
 import { drawMiniArtDirect } from '../../minigame/src/renderer/mini-art-cache.js';
 import { drawMiniSilhouette } from '../../minigame/src/renderer/ui-widgets.js';
-import { drawArtSeams } from '../../minigame/src/renderer/art-contour.js';
 
 const escapeText = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const round = x => Math.round(x * 100) / 100;
@@ -25,11 +24,6 @@ function picture(art, x, y, size, silhouette = false) {
     drawMiniSilhouette(ctx, lv, x, y, size, size, '#584434', '#584434');
   } else {
     drawMiniArtDirect(ctx, lv, x, y, size, size);
-    if (size > 64) {
-      const step = (size - 2) / Math.max(lv.W, lv.H);
-      const edges = (p, n) => Array.from({ length: n + 1 }, (_, i) => p + (size - n * step) / 2 + i * step);
-      drawArtSeams(ctx, lv.colors, lv.W, lv.H, edges(x, lv.W), edges(y, lv.H), Math.max(1, step * 0.085));
-    }
   }
   return content;
 }

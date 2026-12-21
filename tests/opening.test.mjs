@@ -26,7 +26,7 @@ test('Unsupported players do not recursively restart music', async () => {
 });
 
 test('Two-push levels keep their opening choices and a finish after a maximum cascade', () => {
-  for (const [id, min] of [[21, 43], [22, 75], [37, 96], [47, 25], [48, 21], [51, 34], [58, 126], [61, 33], [74, 58], [76, 31]]) {
+  for (const [id, min] of [[21, 43], [22, 95], [37, 96], [47, 25], [48, 21], [51, 34], [58, 126], [61, 33], [74, 58], [76, 31]]) {
     const s = openingStats(pack.find(l => l.levelId === id));
     assert.equal(s.blockedPeaks, 0, 'A tied maximum opening is blocked in level ' + id);
     assert.ok(s.wins >= min && s.rate >= 0.04, 'Too few viable openings in level ' + id);
@@ -73,4 +73,31 @@ test('Three-push boards reward every maximum cascade and keep multiple second mo
     assert.equal(s.blockedSeconds, 0, 'Maximum second push fails at level ' + id);
     assert.ok(s.minSeconds >= 3, 'Too few second moves at level ' + id);
   }
+});
+
+test('Redrawn one- and two-push boards preserve opening choices and rates', () => {
+  // Before the latest redraw of each level, measured as winning / legal cell-direction pairs.
+  const floors = [
+    [13, 40, 598], [19, 43, 635], [22, 95, 569], [28, 33, 663], [41, 54, 541],
+    [45, 5, 557], [46, 49, 648], [47, 25, 454], [50, 5, 695], [52, 39, 475],
+    [53, 26, 437], [55, 5, 513], [56, 20, 486], [58, 126, 526], [60, 5, 314],
+    [61, 33, 535], [63, 30, 402], [65, 5, 527], [66, 53, 671], [67, 31, 553],
+    [68, 33, 540], [72, 52, 453], [73, 25, 437], [74, 61, 550], [76, 31, 508],
+    [78, 25, 470], [81, 25, 541], [85, 5, 417], [86, 64, 431], [88, 25, 607],
+    [90, 2, 726], [93, 24, 392], [97, 37, 321], [98, 25, 458]
+  ];
+  for (const [id, wins, legal] of floors) {
+    const def = pack.find(l => l.levelId === id);
+    const stats = openingStats(def);
+    assert.equal(def.limit, [45, 50, 55, 60, 65, 85, 90].includes(id) ? 1 : 2);
+    assert.ok(stats.wins >= wins && stats.rate >= wins / legal, 'Opening regression in level ' + id);
+    assert.equal(stats.blockedPeaks, 0);
+    if (id === 55) assert.equal(def.types.join('').split('2').length - 1, 2);
+  }
+});
+
+test('Unicorn finale keeps five one-push openings', () => {
+  const def = pack.find(l => l.levelId === 100);
+  assert.equal(def.limit, 1);
+  assert.equal(openingStats(def).wins, 5);
 });

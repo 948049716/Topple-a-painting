@@ -503,10 +503,10 @@ export class SoundEngine {
     if (this.haptics) this.platform.vibrateShort('medium');
   }
 
-  /**
-   * Ghibli-inspired harp, celesta & glass furin victory bloom.
-   */
-  playWin() {
+  playWin(groupComplete = false) {
+    if (groupComplete) {
+      for (const hz of [783.99, 987.77, 1174.66]) this.spawnNote(hz, 0.65, 0.042, 0.72, 'sine', 0.012);
+    }
     this.spawnNote(196.0, 1.35, 0.095, 0, 'sine', 0.018);
     this.spawnNote(293.66, 1.15, 0.058, 0.02, 'sine', 0.018);
     [392.0, 493.88, 587.33, 739.99, 880.0, 987.77, 1174.66, 1567.98].forEach((f, idx) => {

@@ -1,6 +1,5 @@
 // @ts-check
 import { COLLAGE_MILESTONE_STEP, getSkinById } from '../../core/constants.js';
-import { drawArtSeams } from '../art-contour.js';
 import { drawBoardFrame } from '../board-decor.js';
 import { roundRectPath } from '../domino-cache.js';
 import { drawMiniArtDirect } from '../mini-art-cache.js';
@@ -396,14 +395,6 @@ export function renderCollageExportCanvas(r) {
     const aw = cw - 16;
     const ah = ch - 28;
     drawMiniArtDirect(ctx, lv, ax, ay, aw, ah);
-    const sub = Math.min((aw - 2) / lv.W, (ah - 2) / lv.H);
-    if (sub >= 3) {
-      const ox = ax + (aw - sub * lv.W) / 2;
-      const oy = ay + (ah - sub * lv.H) / 2;
-      const px = Array.from({ length: lv.W + 1 }, (_, k) => ox + k * sub);
-      const py = Array.from({ length: lv.H + 1 }, (_, k) => oy + k * sub);
-      drawArtSeams(ctx, lv.colors, lv.W, lv.H, px, py, Math.max(0.9, Math.min(1.8, sub * 0.12)));
-    }
     ctx.font = fontSpec(count <= 12 ? 18 : 15, 'bold');
     drawOutlinedText(ctx, lv.def.name, x + cw / 2, y + ch - 11, UI_COLORS.collage.cellLabelFill, UI_COLORS.collage.cellLabelStroke, 2.8);
   }
