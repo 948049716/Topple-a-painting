@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { threePushStats } from '../tools/lib/three-push.mjs';
 import { openingStats } from '../tools/lib/tune-opening.mjs';
 import { LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
 import { compileLevel, countStanding, listLegalPushes, simulatePush } from '../minigame/src/core/simulator.js';
@@ -59,5 +60,17 @@ test('Every tied maximum opening in one- and two-push boards can finish in the g
       assert.ok(moves(state).some(next => left(push(state, next)) === 0),
         'No finish from maximum opening ' + move + ' in level ' + def.levelId);
     }
+  }
+});
+
+test('Three-push boards reward every maximum cascade and keep multiple second moves', () => {
+  const floors = new Map([[34, 65], [39, 36], [44, 50], [49, 44], [54, 45], [59, 56],
+    [64, 41], [79, 94], [84, 55], [89, 62], [94, 44]]);
+  for (const [id, floor] of floors) {
+    const s = threePushStats(pack.find(l => l.levelId === id));
+    assert.ok(s.wins >= floor && s.rate >= 0.05, 'Opening choices reduced at level ' + id);
+    assert.equal(s.blockedPeaks, 0, 'Maximum first push fails at level ' + id);
+    assert.equal(s.blockedSeconds, 0, 'Maximum second push fails at level ' + id);
+    assert.ok(s.minSeconds >= 3, 'Too few second moves at level ' + id);
   }
 });

@@ -22,6 +22,7 @@
  * With --edits=edits.json, apply a map of level IDs to [row,column,type] edits
  * on the existing layout. Coordinates are zero-based. Preserve the art, solution,
  * heavy and bridge positions, and require every maximum opening to be solvable.
+ * Three-push entries use {tiles, sol} to permit a new validated solution.
  * With --friendly, refine layouts one tile at a time, excluding anchors.
  * Use --keep-layout for recoloring without changing the geometry or the route.
  * Add --repeat to try up to five passes, stopping at a local optimum.
@@ -31,6 +32,7 @@
  *   node tools/regen-levels.mjs --ids=14 --art=new.json # Lv.1–20: take new art from [{ id, art, seed? }]
  */
 import { replay, mechanicCounts, passesGate } from './lib/layout-gate.mjs';
+import { threePushStats } from './lib/three-push.mjs';
 import { openingStats, tuneOpening } from './lib/tune-opening.mjs';
 import { Worker } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -196,7 +198,8 @@ if (friendlyMode && process.argv.includes('--keep-layout')) throw Error('Choose 
 const editsArg = process.argv.find(a => a === '--edits' || a.startsWith('--edits='));
 const editsPath = editsArg?.slice('--edits='.length);
 if (editsArg && !editsPath) throw Error('Expected --edits=edits.json');
-/** @type {Record<string,[number, number, string][]> | null} */
+/** @typedef {[number, number, string][]} TileEdits */
+/** @type {Record<string,TileEdits | {tiles: TileEdits, sol: TileEdits}> | null} */
 const edits = editsPath ? JSON.parse(fs.readFileSync(editsPath, 'utf8')) : null;
 if (editsArg && (!edits || Array.isArray(edits) || typeof edits !== 'object')) throw Error('Expected a map of tile edits');
 if (edits && (friendlyMode || ART_FILE || process.argv.includes('--keep-layout') || IDS.some(id => !eligible(id)))) {
@@ -251,18 +254,29 @@ for (const id of IDS) {
   const sameShape = art.length === old.art.length &&
     art.every((row, y) => row.replace(/[^.]/g, 'x') === old.art[y].replace(/[^.]/g, 'x'));
   if (edits) {
-    if (old.limit !== 2 || art.join() !== old.art.join() || !edits[id]?.length) {
-      throw Error('Lv.' + id + ': expected edits on an unchanged two-push artwork');
+    const entry = edits[id];
+    const changes = Array.isArray(entry) ? entry : entry?.tiles;
+    if (![2, 3].includes(old.limit) || art.join() !== old.art.join() || !changes?.length) {
+      throw Error('Lv.' + id + ': expected edits on an unchanged two- or three-push artwork');
     }
     const types = old.types.slice();
     const mutable = /^[.+^>v<]$/;
-    for (const [y, x, t] of edits[id]) {
+    for (const [y, x, t] of changes) {
       if (!Number.isInteger(y) || !Number.isInteger(x) || !mutable.test(types[y]?.[x]) ||
           typeof t !== 'string' || !mutable.test(t)) throw Error('Invalid tile edit at Lv.' + id);
       types[y] = types[y].slice(0, x) + t + types[y].slice(x + 1);
     }
     found = { ...old, types };
-    const a = openingStats(old), b = openingStats(found);
+    if (old.limit === 3 && !Array.isArray(entry)) {
+      if (entry.sol?.length !== 3 || !entry.sol.every(([y, x, d]) =>
+        Number.isInteger(y) && Number.isInteger(x) && types[y]?.[x] && /^[<>^v]$/.test(d))) {
+        throw Error('Invalid solution at Lv.' + id);
+      }
+      found.sol = entry.sol;
+    }
+    const stats = old.limit === 3 ? threePushStats : openingStats;
+    const a = stats(old), b = stats(found);
+    if ('blockedSeconds' in b && (b.blockedSeconds || b.minSeconds < 3)) throw Error('Second push regression at Lv.' + id);
     if (b.blockedPeaks || b.wins < a.wins || b.rate < a.rate) throw Error('Opening regression at Lv.' + id);
     usedSeed = src?.seed ?? 0;
   } else if (process.argv.includes('--keep-layout')) {
