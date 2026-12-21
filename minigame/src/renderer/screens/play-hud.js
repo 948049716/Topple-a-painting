@@ -1,5 +1,6 @@
 // @ts-check
 import { FeatureFlags } from '../../core/constants.js';
+import { VICTORY_PANEL_HEIGHT, victoryPanelTop, victoryTag } from '../victory.js';
 import { drawCollectionRow } from './collection-row.js';
 import { computeDailyStreak, formatShortDateKey } from '../../core/daily-challenge.js';
 import { drawBoardFrame } from '../board-decor.js';
@@ -600,18 +601,11 @@ export function drawBottomToolbar(r, ctx, snap, skin, nowMs = 0) {
  * @param {number} [nowMs=0]
  */
 export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
-  const safeBot = Math.max(6, Math.round(r.vp.safeBottom / r.scale));
-  const footerTop = r.logicalH - safeBot - 22;
-  const boardBottom = r.board.frameY + r.board.frameH;
-  const availBelow = footerTop - boardBottom;
-
   const pop = r.getEndPanelPopState(nowMs);
   const x = 10;
   const w = r.logicalW - 20;
-  const h = 122;
-  const idealY = boardBottom + Math.max(8, Math.min(46, Math.round((availBelow - h) * 0.44)));
-  const maxY = Math.max(86, footerTop - h);
-  const y = Math.min(idealY, maxY) + pop.offsetY;
+  const h = VICTORY_PANEL_HEIGHT;
+  const y = victoryPanelTop(r) + pop.offsetY;
   const def = snap.level.def;
   const totalLevels = r.engine.levels.length;
   const isDaily = Boolean(snap.dailyDateKey);
@@ -620,7 +614,6 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
     : 0;
   const isLast = !isDaily && def.levelId >= totalLevels;
   const allCleared = r.engine.save.countCleared() >= totalLevels;
-  const perfectTag = !snap.usedHelpInRun ? ' · ★ 完美金框' : '';
 
   ctx.save();
   ctx.globalAlpha = pop.alpha;
@@ -646,7 +639,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
   drawRichText(
     r,
     ctx,
-    `${snap.used} 推推倒 ${snap.level.total} 块 · 最长连 ×${snap.bestChainInLevel}${perfectTag}`,
+    `${snap.used} 推 · 倒下 ${snap.level.total} 块 · 最长连 ×${snap.bestChainInLevel}${victoryTag(r.engine)}`,
     r.logicalW / 2,
     y + 60,
     10.5,
@@ -689,7 +682,7 @@ export function drawWinPanel(r, ctx, snap, skin, nowMs = 0) {
       { variant: 'orange', fontSize: 13 }
     );
   } else {
-    drawWoodBtn(r, ctx, x + 11 + wSelect + wReplay + gap * 2, by, wNext, bh, '下一关 →', 'next_level', { variant: 'orange', fontSize: 13 });
+    drawWoodBtn(r, ctx, x + 11 + wSelect + wReplay + gap * 2, by, wNext, bh, '下一关 →', 'next_level', { variant: 'orange', silhouette: r.engine.levels[r.engine.levelIndex + 1] });
   }
   ctx.restore();
 }

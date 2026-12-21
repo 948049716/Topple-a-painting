@@ -215,18 +215,23 @@ export class ParticlePool {
   }
 
   /**
-   * Emit 40 colorful victory confetti pieces from the bottom of the board (docs/06 §4.2).
+   * Fan out from the corners for strong finishes. Gold stars mark a perfect clear.
    * @param {number} left
    * @param {number} bottom
    * @param {number} width
    * @param {number} height
    * @param {string[]} palette
+   * @param {'normal'|'great'|'perfect'} [tier]
    */
-  spawnConfetti(left, bottom, width, height, palette) {
-    for (let k = 0; k < 40; k++) {
-      const x = left + Math.random() * width;
+  spawnConfetti(left, bottom, width, height, palette, tier = 'great') {
+    const count = tier === 'perfect' ? 56 : tier === 'great' ? 40 : 24;
+    for (let k = 0; k < count; k++) {
+      const star = tier === 'perfect' && k % 3 === 0;
+      const side = k % 2 ? 1 : -1;
+      const origin = tier === 'normal' ? Math.random() : 0.5 + side * (0.32 + Math.random() * 0.16);
+      const x = left + origin * width;
       const y = bottom + Math.random() * 12;
-      const vx = (Math.random() - 0.5) * 90;
+      const vx = tier === 'normal' ? (Math.random() - 0.5) * 90 : -side * width * (0.1 + Math.random() * 0.55);
       const vy = -(height * (0.9 + Math.random() * 0.7));
       this.spawn(
         x,
@@ -234,12 +239,12 @@ export class ParticlePool {
         vx,
         vy,
         height * 0.75,
-        7,
+        star ? 12 : 7,
         10,
         1.1 + Math.random() * 0.65,
-        palette[k % palette.length],
+        star ? UI_COLORS.status.accentGold : palette[k % palette.length],
         (Math.random() - 0.5) * 10,
-        k % 5 === 0 ? 1 : 0
+        star ? 1 : 0
       );
     }
   }

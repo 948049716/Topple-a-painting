@@ -4,6 +4,7 @@ import { buildLeaderboard } from '../core/leaderboard.js';
 import { getBeijingDateKey } from '../core/save.js';
 import { DominoCache } from './domino-cache.js';
 import { MiniArtCache } from './mini-art-cache.js';
+import { victoryTier } from './victory.js';
 import { ParticlePool } from './particle-pool.js';
 import { PagerPhysics, ScrollPhysics } from './scroll-physics.js';
 import { UIAtlas } from './ui-atlas.js';
@@ -779,9 +780,8 @@ export class CanvasRenderer {
     this.particles.spawnConfetti(
       this.board.frameX,
       this.board.frameY + this.board.frameH,
-      this.board.frameW,
-      this.board.frameH,
-      Object.values(ART_PALETTE)
+      this.board.frameW, this.board.frameH,
+      Object.values(ART_PALETTE), victoryTier(this.engine)
     );
   }
 

@@ -1,5 +1,6 @@
 // @ts-check
 import { ART_PALETTE, DIR_RAD, DV, FALL_DOMINO_MS, FALL_TILE_MS } from '../core/constants.js';
+import { victoryPanelTop } from './victory.js';
 import { previewSteps } from './preview-steps.js';
 import { drawArtSeams } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
@@ -554,7 +555,8 @@ export function getWinFrameLayout(r, level) {
   const border = 8;
   const deco = (matPad + border) * 2;
   const availW = frameW - 34;
-  const availH = frameH - 28 - 14 - 6;
+  const cy = gridY - gap * 0.5 + artH * 0.5 + 4;
+  const availH = Math.min(frameH - 48, (victoryPanelTop(r) - cy - 9.5) * 2);
   const fitScale = Math.min(WIN_FRAME_MAX_SCALE, (availW - deco) / artW, (availH - deco) / artH);
   // Big early-level cells (e.g. 10x11 @ 33px) also settle to a compact picture: cap ~22px per art pixel.
   const pixelCap = Math.max(0.55, WIN_FRAME_MAX_PIXEL / step);
@@ -562,11 +564,9 @@ export function getWinFrameLayout(r, level) {
   return {
     scale,
     cx: gridX - gap * 0.5 + artW * 0.5,
-    cy: gridY - gap * 0.5 + artH * 0.5 + 4,
-    artW,
-    artH,
-    matPad,
-    border
+    cy,
+    artW, artH,
+    matPad, border
   };
 }
 

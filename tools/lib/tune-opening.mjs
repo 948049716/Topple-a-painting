@@ -11,18 +11,19 @@ export function openingStats(def) {
   const empty = new Uint8Array(H * W);
   const {simFast, scratchFallen} = createFastSimContext(level);
   const moves = listLegalPushes(H,W,present,types,empty).map(([y,x,d]) => [y*W+x,DIR_CODE[d]]);
-  let wins = 0, peak = 0, best = 0;
+  let wins = 0, peak = 0, best = 0, blockedPeaks = 0;
   for (const [i,d] of moves) {
     const count = simFast(empty,i,d);
-    peak = Math.max(peak,count);
+    if (count > peak) { peak = count; blockedPeaks = 0; }
     let ok = count === total;
     if (!ok && def.limit === 2 && countStandingComponents(H,W,present,scratchFallen,1,types) === 1) {
       const state = scratchFallen.slice();
-      ok = moves.some(([j,e]) => !state[j] && simFast(state,j,e) === total-count);
+      ok = moves.some(([j,e]) => state[j] !== 1 && simFast(state,j,e) === total-count);
     }
     if (ok) { wins++; best = Math.max(best,count); }
+    else if (count === peak) blockedPeaks++;
   }
-  return { wins, rate: wins/moves.length, peak, best };
+  return { wins, rate: wins/moves.length, peak, best, blockedPeaks };
 }
 
 // Keep the authored solution and minimum push count.

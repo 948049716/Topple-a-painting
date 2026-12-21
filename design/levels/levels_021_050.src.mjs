@@ -10,7 +10,7 @@
  */
 export const LEVEL_SOURCES = [
   {
-    levelId: 21, tier: '易', name: '樱桃', theme: '植物', emoji: '🍒', limit: 2, seed: 4024873,
+    levelId: 21, tier: '易', name: '樱桃', theme: '植物', emoji: '🍒', limit: 2, seed: 2263769174,
     art: [
       '..........BllG..',
       '.........BblGGGG',
@@ -533,7 +533,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 47, tier: '易', name: '小金鱼', theme: '动物', emoji: '🐠', limit: 2, seed: 1032253633,
+    levelId: 47, tier: '易', name: '小金鱼', theme: '动物', emoji: '🐠', limit: 2, seed: 484546638,
     art: [
       '....RRoo........',
       '...RooOOO.......',
@@ -550,7 +550,7 @@ export const LEVEL_SOURCES = [
     ]
   },
   {
-    levelId: 48, tier: '中', name: '台灯', theme: '日常', emoji: '💡', limit: 2, seed: 3761192405,
+    levelId: 48, tier: '中', name: '台灯', theme: '日常', emoji: '💡', limit: 2, seed: 1090697143,
     art: [
       '......BB......',
       '...pppppppp...',

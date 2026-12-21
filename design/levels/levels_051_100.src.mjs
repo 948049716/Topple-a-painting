@@ -10,7 +10,7 @@
  */
 export const LEVEL_SOURCES = [
   {
-    levelId: 51, tier: '易', name: '牛油果', theme: '美食', emoji: '🥑', limit: 2, seed: 2740419156,
+    levelId: 51, tier: '易', name: '牛油果', theme: '美食', emoji: '🥑', limit: 2, seed: 3369683740,
     art: [
       '.....ggggg.....',
       '....gllllgg....',

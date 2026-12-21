@@ -36,7 +36,6 @@ export class GameEngine {
     /** @type {Set<(ev: GameDomainEvent) => void>} */
     this.listeners = new Set();
 
-    /** @type {number} */
     this.levelIndex = 0;
     /** @type {string | null} */
     this.dailyDateKey = null;
@@ -54,6 +53,8 @@ export class GameEngine {
     this.ended = 'playing';
     this.bestChainInLevel = 0;
     this.lastChainSize = 0;
+    this.perfectStreak = 0;
+    this.lastPerfectLevel = 0;
     this.usedHelpInRun = false;
     this.showFtueHand = false;
     /** @type {{ y: number; x: number; dir: Dir } | null} */
@@ -90,7 +91,6 @@ export class GameEngine {
   }
 
   /**
-   * Current compiled level.
    * @returns {CompiledLevel}
    */
   currentLevel() {
@@ -275,12 +275,10 @@ export class GameEngine {
       this.ended = 'won';
       const levelId = level.def.levelId;
       const isPerfect = !this.usedHelpInRun;
+      this.save.data.globalBestChain = Math.max(this.save.data.globalBestChain, this.bestChainInLevel);
 
       if (this.dailyDateKey) {
         this.save.recordDailyClear(this.dailyDateKey, levelId, this.used, this.bestChainInLevel, isPerfect);
-        if (this.bestChainInLevel > this.save.data.globalBestChain) {
-          this.save.data.globalBestChain = this.bestChainInLevel;
-        }
         const dailyStreak = computeDailyStreak(this.save.data.dailyRecords, this.dailyDateKey);
         this.save.save();
         this.emit({
@@ -290,15 +288,17 @@ export class GameEngine {
         return;
       }
 
+      if (!isPerfect) this.perfectStreak = 0;
+      else if (levelId !== this.lastPerfectLevel) {
+        this.perfectStreak = levelId === this.lastPerfectLevel + 1 ? this.perfectStreak + 1 : 1;
+      }
+      this.lastPerfectLevel = isPerfect ? levelId : 0;
       const prev = this.save.data.clearedLevels[levelId];
       this.save.data.clearedLevels[levelId] = {
         bestChain: Math.max(prev ? prev.bestChain : 0, this.bestChainInLevel),
         perfect: Boolean((prev && prev.perfect) || isPerfect),
         bestPushes: prev ? Math.min(prev.bestPushes, this.used) : this.used
       };
-      if (this.bestChainInLevel > this.save.data.globalBestChain) {
-        this.save.data.globalBestChain = this.bestChainInLevel;
-      }
       if (levelId >= this.save.data.highestUnlockedLevel && levelId < this.levels.length) {
         this.save.data.highestUnlockedLevel = levelId + 1;
       }

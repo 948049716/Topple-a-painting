@@ -74,7 +74,9 @@ APPLY_SCENARIO_JS = """
   };
   save.data.profile = { nickname: '暖心画师', avatarUrl: '' };
   save.data.dailyRecords = {};
-  save.data.activeSkinId = cfg.skin || 'warm_wood';
+  save.data.skinTrial = null;
+  save.data.equippedSkinId = cfg.skin || 'warm_wood';
+  if (save.getActiveSkinId() !== save.data.equippedSkinId) throw Error('Unexpected preview skin');
 
   const nowMs = 5000;
   renderer.canvas.style.width = `${cfg.vw}px`;

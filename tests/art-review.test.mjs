@@ -63,6 +63,8 @@ test('Pack comparison never certifies draft gameplay or invents three-push odds'
   const before = baseline.find(r => r.id === 1);
   const after = { ...before, types: [], opening: { wins: 0, rate: 0, peak: 2, best: 1 } };
   assert.equal(compareArt(after, before).length, 3);
+  const tied = { ...before, opening: { ...before.opening, blockedPeaks: 2, best: 5, peak: 5 } };
+  assert.match(compareArt(tied, { ...before, opening: { ...before.opening, blockedPeaks: 0 } })[0], /并列/);
   const [draft] = prepareReview(levels, { drafts: [{ id: 4, art }], baseline });
   assert.equal(draft.opening, undefined);
   assert.ok(draft.before.opening.wins > 0);

@@ -20,7 +20,9 @@ import {
   getWinFrameLayout
 } from '../minigame/src/renderer/board-renderer.js';
 import { CanvasRenderer } from '../minigame/src/renderer/canvas-renderer.js';
-import { getMysteryTitle } from '../minigame/src/renderer/screens/play-hud.js';
+import { victoryTag, victoryTier, victoryPanelTop } from '../minigame/src/renderer/victory.js';
+import { UI_COLORS } from '../minigame/src/renderer/ui-tokens.js';
+import { drawWinPanel, getMysteryTitle } from '../minigame/src/renderer/screens/play-hud.js';
 import { UIAtlas } from '../minigame/src/renderer/ui-atlas.js';
 import { drawMiniSilhouette } from '../minigame/src/renderer/ui-widgets.js';
 import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
@@ -267,4 +269,78 @@ test('Source <-> Pack Sync Gate passes production corpus and catches limit/art/m
   const rMech = checkSourcePackSync(LEVELS, badMechMap);
   assert.equal(rMech.ok, false);
   assert.ok(rMech.errors.some(e => e.includes('Lv.92') && e.includes('src.heavies')));
+});
+
+function clearBoard(engine, id, { daily = null, help = false } = {}) {
+  assert.ok(engine.loadLevelById(id, false, daily));
+  if (help) assert.equal(engine.requestHint(), 'SHOWN');
+  const lv = engine.currentLevel();
+  for (const [y, x, dir] of lv.def.sol) {
+    assert.ok(engine.pushCell(y * lv.W + x, dir));
+    engine.completeCascade();
+  }
+  assert.equal(engine.ended, 'won');
+}
+
+test('Perfect streak counts sequential campaign clears once per level and stays out of daily and saves', () => {
+  const engine = makeEngine();
+  clearBoard(engine, 1);
+  clearBoard(engine, 2);
+  clearBoard(engine, 2);
+  assert.equal(engine.perfectStreak, 2);
+  assert.match(victoryTag(engine), /连续完美 2 关/);
+  clearBoard(engine, 8, { daily: '2026-12-10' });
+  assert.doesNotMatch(victoryTag(engine), /连续/);
+  clearBoard(engine, 3);
+  assert.equal(engine.perfectStreak, 3);
+  clearBoard(engine, 4, { help: true });
+  assert.equal(engine.perfectStreak, 0);
+  clearBoard(engine, 5);
+  clearBoard(engine, 7);
+  assert.equal(engine.perfectStreak, 1);
+  assert.equal(new GameEngine(LEVELS, engine.save).perfectStreak, 0);
+  assert.ok(!('perfectStreak' in engine.save.data));
+});
+
+test('Normal, large-chain and perfect victories use distinct particle budgets', () => {
+  const engine = makeEngine();
+  const r = new CanvasRenderer(makePlatform(), engine, new UIAtlas(makePlatform()));
+  r.recomputeBoardMetrics();
+  for (const [tier, count, help, fraction] of [
+    ['normal', 24, true, 0.5], ['great', 40, true, 0.7], ['perfect', 56, false, 0.5]
+  ]) {
+    engine.usedHelpInRun = help;
+    engine.bestChainInLevel = Math.floor(engine.currentLevel().total * fraction);
+    r.particles.clear();
+    r.triggerWinCelebration(50);
+    assert.equal(victoryTier(engine), tier);
+    assert.equal(r.particles.count, count);
+    assert.equal(r.particles.shape.slice(0, count).includes(1), tier === 'perfect');
+  }
+});
+
+test('Compact victory panel clears framed art and only previews a playable next level on each skin', () => {
+  for (const skin of SKINS) {
+    const engine = makeEngine();
+    engine.save.data.unlockedSkins = SKINS.map(s => s.id);
+    assert.ok(engine.equipSkin(skin.id));
+    const r = new CanvasRenderer(makePlatform(), engine, new UIAtlas(makePlatform()));
+    r.resize({ width: 320, height: 568, safeTop: 8, safeBottom: 6, dpr: 1, capsuleRect: null });
+    for (const [id, daily, preview] of [[51, null, true], [48, '2026-12-11', false], [100, null, false]]) {
+      clearBoard(engine, id, { daily });
+      r.recomputeBoardMetrics();
+      r.hitBoxes = [];
+      const ctx = makeRecCtx();
+      drawWinPanel(r, ctx, engine.getSnapshot(), skin, 5000);
+      const btn = r.hitBoxes.find(b => b.id === 'next_level');
+      assert.equal(Boolean(btn), preview);
+      if (btn) {
+        const silhouette = ctx.rec.fillRects.filter(f => f.fillStyle === UI_COLORS.gallery.silhouetteFill && f.y >= btn.y);
+        assert.equal(silhouette.length, engine.levels[engine.levelIndex + 1].present.filter(Boolean).length);
+      }
+      const frame = getWinFrameLayout(r, engine.currentLevel());
+      const bottom = frame.cy + 1.5 + frame.artH * frame.scale / 2 + frame.matPad + frame.border;
+      assert.ok(bottom <= victoryPanelTop(r) - 7, skin.id + ' artwork runs into buttons');
+    }
+  }
 });

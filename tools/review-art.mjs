@@ -43,6 +43,7 @@ export function compareArt(current, before) {
   if (a && b) {
     if (b.wins < a.wins || b.rate < a.rate) alerts.push('有效起手数量或占比下降');
     if (a.peak === a.best && b.peak !== b.best) alerts.push('最大连锁不再有通关路线');
+    else if (b.blockedPeaks > (a.blockedPeaks ?? 0) && b.peak === b.best) alerts.push('并列最大连锁中存在无法通关的起手');
   } else {
     alerts.push('三推及以上需单独复核');
   }

@@ -299,10 +299,10 @@ export function drawStorybookPill(ctx, x, y, w, h, variant, disabled, pressed = 
  * @param {number} h
  * @param {string} label
  * @param {string} id
- * @param {{ variant?: 'wood' | 'orange' | 'green'; iconSprite?: string; redDot?: boolean; disabled?: boolean; fontSize?: number; payload?: any }} [opts]
+ * @param {{ variant?: 'wood' | 'orange' | 'green'; iconSprite?: string; silhouette?: CompiledLevel; redDot?: boolean; disabled?: boolean; fontSize?: number; payload?: any }} [opts]
  */
 export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
-  const { variant = 'wood', iconSprite, redDot = false, disabled = false, fontSize = 13, payload } = opts;
+  const { variant = 'wood', iconSprite, silhouette, redDot = false, disabled = false, fontSize = 13, payload } = opts;
   const pressed = !disabled && typeof r.isHitPressed === 'function' && r.isHitPressed(id, payload);
 
   ctx.save();
@@ -310,16 +310,15 @@ export function drawWoodBtn(r, ctx, x, y, w, h, label, id, opts = {}) {
 
   ctx.font = fontSpec(fontSize, '900');
   const textW = ctx.measureText(label).width;
-  const icSize = iconSprite ? Math.min(20, h * 0.52) : 0;
-  const icGap = iconSprite ? 4 : 0;
+  const icSize = iconSprite || silhouette ? Math.min(20, h * 0.52) : 0;
+  const icGap = icSize ? 4 : 0;
   const totalW = icSize + icGap + textW;
   const startX = x + (w - totalW) / 2;
   const lip = Math.max(2.6, Math.min(4.2, h * 0.105));
   const cy = y + (h - lip) * 0.5 + 0.5 + (pressed ? Math.min(1.8, lip * 0.5) : 0);
-
-  if (iconSprite) {
-    r.atlas.drawSprite(ctx, iconSprite, startX, cy - icSize / 2, icSize, icSize);
-  }
+  const iconY = cy - icSize / 2;
+  if (silhouette) drawMiniSilhouette(ctx, silhouette, startX, iconY, icSize, icSize, UI_COLORS.gallery.silhouetteFill, UI_COLORS.gallery.silhouetteContour);
+  else if (iconSprite) r.atlas.drawSprite(ctx, iconSprite, startX, iconY, icSize, icSize);
   const strokeCol = variant === 'orange' && !disabled
     ? UI_COLORS.ink.orangeStroke
     : (variant === 'green' ? UI_COLORS.ink.greenStroke : UI_COLORS.ink.woodStrokeDark);
