@@ -6,3 +6,4 @@ __pycache__/
 tmp-visual-diffs/
 .env
 .env.local
+tmp-art-review/

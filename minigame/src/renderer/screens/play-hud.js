@@ -745,7 +745,7 @@ export function drawFailPanel(r, ctx, snap, skin, nowMs = 0) {
 
   ctx.fillStyle = UI_COLORS.ink.bodyWarm;
   ctx.font = fontSpec(11.5, 'bold');
-  ctx.fillText(`还有 ${snap.remainingStanding} 块骨牌站着，换个顺序试试？`, r.logicalW / 2, y + 51);
+  ctx.fillText(snap.limit === 1 ? `还差 ${snap.remainingStanding} 块，换个起点滑推试试` : `还差 ${snap.remainingStanding} 块，撤销一步换个方向吧`, r.logicalW / 2, y + 51);
   ctx.restore();
 
   const by = y + 68;

@@ -1,5 +1,6 @@
 // @ts-check
 import { ART_PALETTE, DIR_RAD, DV, FALL_DOMINO_MS, FALL_TILE_MS } from '../core/constants.js';
+import { previewSteps } from './preview-steps.js';
 import { drawArtSeams } from './art-contour.js';
 import { drawSkinAwning } from './board-decor.js';
 import { roundRectPath } from './domino-cache.js';
@@ -799,7 +800,7 @@ export function drawWinRippleTiles(r, ctx, snap, nowMs, skin) {
  */
 export function drawSwipePreview(r, ctx, snap) {
   if (!r.dragVisual) return;
-  const { W, H, present, types } = snap.level;
+  const { W, types } = snap.level;
   const { gridX, gridY, cellSize, gap, frameX, frameY, frameW, frameH } = r.board;
   const step = cellSize + gap;
   const i = r.dragVisual.cellIndex;
@@ -830,35 +831,32 @@ export function drawSwipePreview(r, ctx, snap) {
   }
 
   const [dy, dx] = DV[previewDir];
-  const isIntactHeavy = tp === '2' && snap.fallen[i] === 0;
-  // Subtle 2-tile initial direction preview beam (skip on intact Heavy '2' which cracks in-place on 1st push)
-  if (!isIntactHeavy) {
-    const beamRad = Math.max(3, cellSize * 0.18);
-    for (let s = 1; s <= 2; s++) {
-      const nx = gx + dx * s;
-      const ny = gy + dy * s;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) break;
-      const ni = ny * W + nx;
-      if (!present[ni] || snap.fallen[ni] === 1) break;
-      ctx.fillStyle = isTurnTile
-        ? (s === 1 ? UI_COLORS.guide.swipeTurnBeamNear : UI_COLORS.guide.swipeTurnBeamFar)
-        : (s === 1 ? UI_COLORS.guide.swipeNormalBeamNear : UI_COLORS.guide.swipeNormalBeamFar);
-      roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, beamRad);
-      ctx.fill();
-    }
-    if (tp === '+') {
-      ctx.fillStyle = UI_COLORS.guide.swipeNormalBeamFar;
-      for (const [sdx, sdy] of [[dy, -dx], [-dy, dx]]) {
-        const nx = gx + sdx;
-        const ny = gy + sdy;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const ni = ny * W + nx;
-        if (!present[ni] || snap.fallen[ni] === 1) continue;
-        roundRectPath(ctx, gridX + nx * step, gridY + ny * step, cellSize, cellSize, beamRad);
-        ctx.fill();
-      }
-    }
+  // Follow real turns, splits, cracks and bridge crossings, with softer distant tiles.
+  const beamRad = Math.max(3, cellSize * 0.18);
+  const near = isTurnTile ? UI_COLORS.guide.swipeTurnBeamNear : UI_COLORS.guide.swipeNormalBeamNear;
+  const far = isTurnTile ? UI_COLORS.guide.swipeTurnBeamFar : UI_COLORS.guide.swipeNormalBeamFar;
+  ctx.save();
+  const route = previewSteps(snap.level, snap.fallen, i, previewDir);
+  for (const e of route.steps) {
+    const forward = e.layer === 1 && e.x === gx + dx && e.y === gy + dy;
+    ctx.fillStyle = forward ? near : far;
+    ctx.globalAlpha = e.layer <= 2 ? 1 : e.layer === 3 ? 0.72 : 0.48;
+    roundRectPath(ctx, gridX + e.x * step, gridY + e.y * step, cellSize, cellSize, beamRad);
+    ctx.fill();
   }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = UI_COLORS.guide.swipeNormalStroke;
+  ctx.lineWidth = 2.5;
+  const arm = cellSize * 0.18;
+  for (const stop of route.stops) {
+    const x = gridX + (stop % W) * step + cellSize / 2;
+    const y = gridY + Math.floor(stop / W) * step + cellSize / 2;
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y - arm); ctx.lineTo(x + arm, y + arm);
+    ctx.moveTo(x - arm, y + arm); ctx.lineTo(x + arm, y - arm);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   // Bold arrow cleanly offset outside fingertip (clamped inside frame edges on dense 16x16 boards)
   const rad = DIR_RAD[previewDir];

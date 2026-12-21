@@ -6,6 +6,8 @@ Before making any code, UI, art, or level changes in this repository, read and s
 3. Task-specific specs under `docs/specs/`: [`ui-design-system.md`](../docs/specs/ui-design-system.md), [`art-and-level-style-guide.md`](../docs/specs/art-and-level-style-guide.md), [`copywriting-guide.md`](../docs/specs/copywriting-guide.md), [`skin-authoring-guide.md`](../docs/specs/skin-authoring-guide.md), [`ai-asset-prompt-guide.md`](../docs/specs/ai-asset-prompt-guide.md), [`mechanics-spec.md`](../docs/specs/mechanics-spec.md), [`code-conventions.md`](../docs/specs/code-conventions.md).
 4. [`docs/releases/v1.0.0.md`](../docs/releases/v1.0.0.md) — current release checklist.
 
+Follow sections 4–5 of `docs/specs/art-and-level-style-guide.md` for pixel art. Start with `npm run review:art -- --ids=4,13 --out=before` (replace the IDs). Compare the final pack with `--base=before --out=final`. Use the third-round examples. Report independent blind review as pending until performed.
+
 Non-negotiable guardrails (enforced by `npm run verify:all` + `npm run test:visual`):
 - **Never bump versions** without explicit owner instruction (only via `npm run set:version -- <X.Y.Z>`). Ask the owner first before adding new mechanics, skins, subpackages, changing monetization/compliance, or reversing any ADR.
 - **UI Tokens & Visual Parity**: no literal `#hex` or `rgb()/rgba()` in `minigame/src/renderer/**` (use `ui-tokens.js`; only `ui-tokens.js` and `art-contour.js` are exempt); no raw `★` in `fillText()` (use `drawRichText`). Run `npm run test:visual` after renderer edits.

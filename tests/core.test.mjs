@@ -1482,7 +1482,8 @@ test('Pure 1x1 Glossy Pixel Art (<=16x16): zero drawImage upscaling blur across 
   const lv100 = compileLevel(LEVELS.find(l => l.levelId === 100));
 
   assert.equal(lv1.W, 5);
-  assert.equal(lv4.W, 10);
+  assert.equal(lv4.W, 13);
+  assert.equal(lv4.H, 11);
   assert.equal(lv54.W, 16);
   assert.equal(lv99.W, 16);
   assert.equal(lv99.total, 244);
@@ -2491,6 +2492,18 @@ test('Wave A/E InputController: multi-touch activePointerId isolation, hide clea
   const cy = renderer.board.gridY + sy * step + renderer.board.cellSize / 2;
   const dirVec = sd === '>' ? [1, 0] : sd === '<' ? [-1, 0] : sd === 'v' ? [0, 1] : [0, -1];
 
+  // Returning a turn-tile swipe to its origin must not become a tap.
+  const arrow = lv1.types.findIndex(t => t && '^>v<'.includes(t));
+  assert.ok(arrow >= 0);
+  const turnPoint = { id: 4, x: cx + (arrow % lv1.W - sx) * step, y: cy + (Math.floor(arrow / lv1.W) - sy) * step };
+  onDown(turnPoint);
+  assert.equal(renderer.dragVisual?.cellIndex, arrow);
+  onMove({ ...turnPoint, x: turnPoint.x + 30 });
+  onMove(turnPoint);
+  onUp(turnPoint);
+  assert.equal(engine.used, 0);
+  assert.equal(renderer.dragVisual, null);
+
   // 1) Multi-touch isolation: secondary finger (id=2) cannot hijack or cancel finger 1's board drag
   assert.ok(onDown && onMove && onUp && onLife && onLaunch);
   onDown({ id: 1, x: cx, y: cy });
@@ -2749,7 +2762,7 @@ test('Wave B/C Renderer: MiniArtCache LRU/fallback/resize-clear, memoized lists,
   assert.equal(spyCracked.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamNear).length, 1);
   assert.equal(spyCracked.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamFar).length, 1);
 
-  // Split '+' highlights forward 2 tiles + immediate perpendicular left & right standing neighbors
+  // Split '+' highlights both reachable tiles on all three arms
   const splitLv = compileLevel(/** @type {any} */ ({
     schemaVersion: 1, levelId: 2, tier: '易', name: '分岔预览', theme: '符号', emoji: '🧪', limit: 1,
     art: ['RRRRR', 'RRRRR', 'RRRRR', 'RRRRR', 'RRRRR'],
@@ -2759,7 +2772,7 @@ test('Wave B/C Renderer: MiniArtCache LRU/fallback/resize-clear, memoized lists,
   const spySplit = makeSpyCtx();
   drawSwipePreview(fakeRenderer, /** @type {any} */ (spySplit), /** @type {any} */ ({ level: splitLv, fallen: new Uint8Array(25) }));
   assert.equal(spySplit.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamNear).length, 1, 'Split + must draw forward step-1 beam');
-  assert.equal(spySplit.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamFar).length, 3, 'Split + must draw forward step-2 + 2 perpendicular side beams');
+  assert.equal(spySplit.fillStylesUsed.filter(c => c === UI_COLORS.guide.swipeNormalBeamFar).length, 5, 'Split + must preview the full length of all three two-tile branches');
 
   // Edge arrow clamping keeps arrow inside board frame bounds
   fakeRenderer.dragVisual = { cellIndex: 0, dir: '<' };

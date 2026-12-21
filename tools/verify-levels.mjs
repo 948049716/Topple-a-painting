@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ART_PALETTE, DIRS, DV, LEVEL_PACK_FILES, MAX_GRID_DIM } from '../minigame/src/core/constants.js';
+import { DIRS, LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
 import { compileLevel, countStanding, isSolvableWithin, simulatePush } from '../minigame/src/core/simulator.js';
 import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
 import { LEVEL_SOURCES as SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
 import { auditLevelPackDedup } from './lib/level-dedup.mjs';
-import { STYLE_LIMITS, checkLevelStyleRatchet, checkSourcePackSync } from './lib/level-style.mjs';
+import { STYLE_LIMITS, inspectArtGrid, checkLevelStyleRatchet, checkSourcePackSync } from './lib/level-style.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -31,26 +31,15 @@ for (let idx = 0; idx < levels.length; idx++) {
   if (def.levelId !== expectedId) {
     throw new Error(`Level ID sequence broken at index ${idx}: got ${def.levelId}, expected ${expectedId}`);
   }
+  inspectArtGrid(def.art, def.levelId);
   const lv = compileLevel(def);
-  if (lv.W > MAX_GRID_DIM || lv.H > MAX_GRID_DIM || lv.W < 4 || lv.H < 4) {
-    throw new Error(`Lv.${def.levelId} dimensions out of bounds: ${lv.W}x${lv.H} (max ${MAX_GRID_DIM}x${MAX_GRID_DIM})`);
-  }
-
-  // Validate palette colors, special tile bounds, zero heavy K outer-border ring & zero 1-cell islands
-  const seen = new Uint8Array(lv.W * lv.H);
   let spec = 0;
   let turns = 0;
   let splits = 0;
   let heavies = 0;
   let bridges = 0;
-  let borderCells = 0;
-  let borderDarkK = 0;
   for (let i = 0; i < lv.W * lv.H; i++) {
     if (!lv.present[i]) continue;
-    const ch = lv.colors[i];
-    if (!ch || !ART_PALETTE[ch]) {
-      throw new Error(`Lv.${def.levelId} invalid palette color "${ch}"`);
-    }
     const tp = lv.types[i];
     if (tp && tp !== '.') {
       spec++;
@@ -60,49 +49,6 @@ for (let idx = 0; idx < levels.length; idx++) {
       else if (tp === '^' || tp === '>' || tp === 'v' || tp === '<') turns++;
       else throw new Error(`Lv.${def.levelId} invalid tile type "${tp}"`);
     }
-    const cy = Math.floor(i / lv.W);
-    const cx = i % lv.W;
-    let isOuter = false;
-    for (const d of DIRS) {
-      const ny = cy + DV[d][0];
-      const nx = cx + DV[d][1];
-      if (ny < 0 || nx < 0 || ny >= lv.H || nx >= lv.W || !lv.present[ny * lv.W + nx]) {
-        isOuter = true;
-        break;
-      }
-    }
-    if (isOuter) {
-      borderCells++;
-      if (ch === 'K') borderDarkK++;
-    }
-    if (!seen[i]) {
-      const q = [i];
-      seen[i] = 1;
-      for (let qi = 0; qi < q.length; qi++) {
-        const u = q[qi];
-        const y = Math.floor(u / lv.W);
-        const x = u % lv.W;
-        for (const d of DIRS) {
-          const ny = y + DV[d][0];
-          const nx = x + DV[d][1];
-          if (ny < 0 || nx < 0 || ny >= lv.H || nx >= lv.W) continue;
-          const ni = ny * lv.W + nx;
-          if (lv.present[ni] && !seen[ni]) {
-            seen[ni] = 1;
-            q.push(ni);
-          }
-        }
-      }
-      if (q.length === 1) {
-        throw new Error(`Lv.${def.levelId} contains isolated 1-cell island`);
-      }
-    }
-  }
-  if (borderCells > 0 && borderDarkK / borderCells > 0.40) {
-    throw new Error(
-      `Lv.${def.levelId} has heavy K outer border (${borderDarkK}/${borderCells} = ${(100 * borderDarkK / borderCells).toFixed(1)}% > 40%); ` +
-      'keep pixel art borderless because renderer already draws thin #3b2216 contour'
-    );
   }
   if (def.hdArt !== undefined) {
     throw new Error(`Lv.${def.levelId} contains retired legacy hdArt field (use pure 1x1 art only)`);

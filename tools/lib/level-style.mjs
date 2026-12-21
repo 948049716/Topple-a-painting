@@ -11,11 +11,13 @@
  *     art, and special-mechanic counts (heavies / bridges) so source and packs never drift again.
  */
 import crypto from 'node:crypto';
-import { ART_PALETTE, DIRS, DV } from '../../minigame/src/core/constants.js';
+import { ART_PALETTE, DIRS, DV, MAX_GRID_DIM } from '../../minigame/src/core/constants.js';
 
 export const STYLE_LIMITS = {
   /** Max distinct ART_PALETTE colors per new/edited level (target: 4-7) */
   maxColors: 7,
+  maxDarkBorderRatio: 0.40,
+  maxCells: 244,
   /** Adjacent different-color pairs with BOTH |Δluma| < 0.06 AND |ΔR|+|ΔG|+|ΔB| < 110 */
   muddyLumaDelta: 0.06,
   muddyRgbDist: 110,
@@ -39,6 +41,59 @@ for (const [code, hex] of Object.entries(ART_PALETTE)) {
   const b = parseInt(hex.slice(5, 7), 16);
   RGB_OF[code] = [r, g, b];
   LUMA_OF[code] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/**
+ * Check the source grid before compilation so short rows and disconnected chunks
+ * cannot be silently truncated or treated as playable dominoes.
+ * @param {string[]} art
+ * @param {number} id
+ */
+export function inspectArtGrid(art, id) {
+  const fail = reason => { throw new Error(`Lv.${id} ${reason}`); };
+  if (!Array.isArray(art) || !art.every(row => typeof row === 'string')) fail('expected an array of strings');
+  const H = art.length;
+  const W = art[0]?.length ?? 0;
+  if (W < 4 || H < 4 || W > MAX_GRID_DIM || H > MAX_GRID_DIM) fail(`invalid dimensions ${W}x${H}`);
+  const filled = new Set();
+  for (let y = 0; y < H; y++) {
+    if (art[y].length !== W) fail(`row ${y + 1} has width ${art[y].length}, expected ${W}`);
+    for (let x = 0; x < W; x++) {
+      const ch = art[y][x];
+      if (ch === '.') continue;
+      if (!Object.hasOwn(ART_PALETTE, ch)) fail(`unknown color "${ch}" at row ${y + 1}, column ${x + 1}`);
+      filled.add(y * W + x);
+    }
+  }
+  if (filled.size < 2 || filled.size > STYLE_LIMITS.maxCells) fail(`invalid filled cell count ${filled.size}`);
+
+  const queue = [filled.values().next().value];
+  filled.delete(queue[0]);
+  let border = 0, dark = 0;
+  for (const i of queue) {
+    const y = Math.floor(i / W), x = i % W;
+    let outer = false;
+    for (const [dy, dx] of Object.values(DV)) {
+      const ny = y + dy, nx = x + dx;
+      if (ny < 0 || nx < 0 || ny >= H || nx >= W || art[ny][nx] === '.') outer = true;
+      else if (filled.delete(ny * W + nx)) queue.push(ny * W + nx);
+    }
+    if (outer) {
+      border++;
+      if (art[y][x] === 'K') dark++;
+    }
+  }
+  if (filled.size) fail(`not 4-connected (${filled.size} unreachable cells)`);
+  if (dark / border > STYLE_LIMITS.maxDarkBorderRatio) fail(`heavy K outer border (${dark}/${border})`);
+  return { width: W, height: H, border, dark, darkBorderRatio: dark / border };
+}
+
+/** Strict draft preflight used by both review and targeted regeneration. */
+export function inspectArtDraft(id, art) {
+  const grid = inspectArtGrid(art, id);
+  const { errors, metrics, warnings } = checkLevelStyleRatchet({ levelId: id, name: '', art }, {});
+  if (errors.length) throw new Error(errors.join('\n'));
+  return { ...grid, ...metrics, warnings };
 }
 
 /**

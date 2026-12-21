@@ -16,17 +16,20 @@
  * Preserved per level: levelId, tier, name, theme, emoji, limit and the special-mechanic
  * composition (exact Heavy `2` / Bridge `=` counts are re-injected by a post-pass that replays the
  * standard solution and re-proves tightness). Extra gates: 爽-tier L=1 levels (Lv.20+) keep 1~5
- * one-push solutions, tiles <= MAX_SINGLE_PUSH_CHAIN, 0 islands, D4 dedup vs. every other level and
+ * one-push solutions, tiles <= STYLE_LIMITS.maxCells, one 4-connected shape, D4 dedup vs. every other level and
  * theme / dominant-color rotation vs. real neighbors.
  *
- * With --friendly, refine existing introductory layouts one tile at a time (Lv.2–19).
+ * With --friendly, refine layouts one tile at a time, excluding anchors.
+ * Use --keep-layout for recoloring without changing the geometry or the route.
  * Add --repeat to try up to five passes, stopping at a local optimum.
  * Usage:
  *   node tools/regen-levels.mjs --ids=14,33,36          # regenerate & write
  *   node tools/regen-levels.mjs --ids=14 --dry          # report only, no writes
- *   node tools/regen-levels.mjs --ids=14 --art=new.json # Lv.1–20: take new art from [{ id, art }]
+ *   node tools/regen-levels.mjs --ids=14 --art=new.json # Lv.1–20: take new art from [{ id, art, seed? }]
  */
+import { replay, mechanicCounts, passesGate } from './lib/layout-gate.mjs';
 import { tuneOpening } from './lib/tune-opening.mjs';
+import { Worker } from 'node:worker_threads';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,26 +37,24 @@ import { LEVEL_PACK_FILES } from '../minigame/src/core/constants.js';
 import {
   compileLevel,
   countStanding,
-  isSolvableWithin,
   listLegalPushes,
   simulatePush
 } from '../minigame/src/core/simulator.js';
 import { LEVEL_SOURCES as SOURCES_021_050 } from '../design/levels/levels_021_050.src.mjs';
 import { LEVEL_SOURCES as SOURCES_051_100 } from '../design/levels/levels_051_100.src.mjs';
 import { auditLevelPackDedup, checkCandidateAgainstCorpus, computeLevelFingerprint } from './lib/level-dedup.mjs';
-import { STYLE_LIMITS, analyzeLevelArtStyle } from './lib/level-style.mjs';
+import { inspectArtDraft } from './lib/level-style.mjs';
 import { generateOneLevel } from './generate-levels.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAX_SINGLE_PUSH_CHAIN = 244;
 const MAX_SEED_TRIES = 24;
 
 const idsArg = (process.argv.find(a => a.startsWith('--ids=')) || '').slice('--ids='.length);
 const DRY = process.argv.includes('--dry');
 const ART_FILE = (process.argv.find(a => a.startsWith('--art=')) || '').slice('--art='.length);
-/** @type {Map<number, string[]>} */
+/** @type {Map<number, {art: string[], seed?: number}>} */
 const ART_OVERRIDES = new Map(
-  ART_FILE ? JSON.parse(fs.readFileSync(path.resolve(ART_FILE), 'utf8')).map(e => [Number(e.id), e.art]) : []
+  ART_FILE ? JSON.parse(fs.readFileSync(path.resolve(ART_FILE), 'utf8').replace(/^\uFEFF/, '')).map(e => [Number(e.id), e]) : []
 );
 const IDS = idsArg.split(',').map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n >= 1);
 if (IDS.length === 0) {
@@ -69,61 +70,6 @@ const packs = LEVEL_PACK_FILES.map(rel => {
 const allLevels = packs.flatMap(p => p.levels);
 /** @type {Map<number, any>} */
 const SRC = new Map([...SOURCES_021_050, ...SOURCES_051_100].map(s => [s.levelId, s]));
-
-/**
- * Replay the standard solution, returning per-push fall counts & max chain depth (null if not 100%).
- * @param {any} def
- */
-function replay(def) {
-  const lv = compileLevel(def);
-  let fallen = new Uint8Array(lv.W * lv.H);
-  const sizes = [];
-  let depth = 0;
-  for (const [y, x, d] of def.sol) {
-    const ci = y * lv.W + x;
-    if (!lv.present[ci] || fallen[ci] === 1 || lv.types[ci] === '=') return null;
-    const r = simulatePush(lv.H, lv.W, lv.present, lv.types, fallen, y, x, d);
-    fallen = r.nextFallen;
-    sizes.push(r.events.filter(ev => !ev.kind || ev.kind === 'fall').length);
-    if (r.maxLayer > depth) depth = r.maxLayer;
-  }
-  if (countStanding(lv.present, fallen, lv.types) !== 0) return null;
-  return { lv, sizes, depth };
-}
-
-/** @param {any} def */
-function mechanicCounts(def) {
-  let heavies = 0;
-  let bridges = 0;
-  let turns = 0;
-  let splits = 0;
-  def.types.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (def.art[y][x] === '.') continue;
-      const t = row[x];
-      if (t === '2') heavies++;
-      else if (t === '=') bridges++;
-      else if (t === '+') splits++;
-      else if ('^>v<'.includes(t)) turns++;
-    }
-  });
-  return { heavies, bridges, turns, splits };
-}
-
-/** Same hard rules as tools/verify-levels.mjs (special ratio, coverage, tightness). @param {any} def */
-function passesGate(def) {
-  const rep = replay(def);
-  if (!rep) return null;
-  const { lv, sizes } = rep;
-  const m = mechanicCounts(def);
-  const spec = m.heavies + m.bridges + m.turns + m.splits;
-  const pSpec = spec / (lv.total + m.bridges);
-  if (pSpec < 0.08 || pSpec > 0.30 || m.turns < 1 || m.splits < 1) return null;
-  if (Math.min(...sizes) < Math.max(3, Math.floor(lv.total * 0.10))) return null;
-  if (def.tier === '爽' && Math.max(...sizes) / lv.total < 0.60) return null;
-  if (def.limit > 1 && isSolvableWithin(lv, new Uint8Array(lv.W * lv.H), def.limit - 1) !== false) return null;
-  return rep;
-}
 
 /** Number of distinct single pushes that clear the whole board. @param {any} def */
 function countOnePushSolutions(def) {
@@ -217,24 +163,6 @@ function injectMechanics(def, wantH, wantB, corpusFps) {
   return search(def, wantH, wantB, 0);
 }
 
-/** @param {string[]} art */
-function hasSingleCellIsland(art) {
-  const H = art.length;
-  const W = art[0].length;
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (art[y][x] === '.') continue;
-      const nb = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dy, dx]) => {
-        const ny = y + dy;
-        const nx = x + dx;
-        return ny >= 0 && nx >= 0 && ny < H && nx < W && art[ny][nx] !== '.';
-      });
-      if (!nb) return true;
-    }
-  }
-  return false;
-}
-
 /** @param {any} def */
 function describe(def) {
   const rep = replay(def);
@@ -253,6 +181,32 @@ function describe(def) {
 }
 
 
+// Search independently, then validate the complete merged pack before writing.
+const friendlyMode = process.argv.includes('--friendly');
+const repeat = process.argv.includes('--repeat');
+/** @param {number} id */
+const eligible = id => id > 1 && ![55, 75, 99, 100].includes(id);
+if (friendlyMode && IDS.some(id => !eligible(id))) {
+  throw Error('--friendly excludes the tutorial and locked anchor levels 55, 75, 99, 100');
+}
+if (friendlyMode && process.argv.includes('--keep-layout')) throw Error('Choose either --friendly or --keep-layout');
+const queue = allLevels.filter(l => friendlyMode && IDS.includes(l.levelId) && eligible(l.levelId) &&
+  l.limit <= 3 && !ART_OVERRIDES.has(l.levelId) && (!SRC.has(l.levelId) || SRC.get(l.levelId).art.join() === l.art.join()));
+const tuned = new Map();
+async function search() {
+  while (queue.length) {
+    const def = queue.shift();
+    if (!def) return;
+    const candidate = await new Promise((resolve, reject) => {
+      const worker = new Worker(new URL('./lib/tune-opening.mjs', import.meta.url), { workerData: { def, repeat } });
+      worker.once('message', resolve);
+      worker.once('error', reject);
+      worker.once('exit', code => { if (code) reject(Error('Opening search exited with ' + code)); });
+    });
+    tuned.set(def.levelId, candidate);
+  }
+}
+await Promise.all(Array.from({length: Math.min(7, queue.length)}, search));
 const results = [];
 for (const id of IDS) {
   const old = allLevels.find(l => l.levelId === id);
@@ -263,22 +217,10 @@ for (const id of IDS) {
       if (src[k] !== old[k]) throw new Error(`Lv.${id} src.${k} (${src[k]}) != pack.${k} (${old[k]})`);
     }
   }
-  const art = ART_OVERRIDES.get(id) || (src ? src.art : old.art);
-  if (art.some(r => r.length !== art[0].length)) throw new Error(`Lv.${id} art rows have different widths`);
-  if (art.length > 16 || art[0].length > 16) throw new Error(`Lv.${id} art exceeds 16x16`);
-  if (hasSingleCellIsland(art)) throw new Error(`Lv.${id} art contains a 1-cell island`);
-  const styleMetrics = analyzeLevelArtStyle(art);
-  if (styleMetrics.colors > STYLE_LIMITS.maxColors) {
-    throw new Error(`Lv.${id} art has ${styleMetrics.colors} colors (max ${STYLE_LIMITS.maxColors}; see docs/specs/art-and-level-style-guide.md)`);
-  }
-  if (styleMetrics.muddySeamRatio > STYLE_LIMITS.maxMuddySeamRatio) {
-    throw new Error(
-      `Lv.${id} art has ${(styleMetrics.muddySeamRatio * 100).toFixed(1)}% muddy seams ` +
-      `(max ${STYLE_LIMITS.maxMuddySeamRatio * 100}%; see docs/specs/art-and-level-style-guide.md)`
-    );
-  }
-  const tiles = art.join('').replace(/\./g, '').length;
-  if (tiles > MAX_SINGLE_PUSH_CHAIN) throw new Error(`Lv.${id} has ${tiles} tiles > MAX_SINGLE_PUSH_CHAIN ${MAX_SINGLE_PUSH_CHAIN}`);
+  const override = ART_OVERRIDES.get(id);
+  const art = override ? override.art : (src ? src.art : old.art);
+  const { warnings } = inspectArtDraft(id, art);
+  for (const message of warnings) console.warn(`WARN Lv.${id} ${message}`);
 
   const before = describe(old);
   const want = mechanicCounts(old);
@@ -293,10 +235,20 @@ for (const id of IDS) {
   /** @type {any} */
   let found = null;
   let usedSeed = 0;
-  const friendly = process.argv.includes('--friendly') && id <= 20;
-  if (friendly && art.join() === old.art.join()) found = old;
+  const friendly = friendlyMode;
+  const sameShape = art.length === old.art.length &&
+    art.every((row, y) => row.replace(/[^.]/g, 'x') === old.art[y].replace(/[^.]/g, 'x'));
+  // A paint-only pass must never discard a previously verified route.
+  if (process.argv.includes('--keep-layout')) {
+    if (!sameShape) throw Error('Lv.' + id + ' shape changed. --keep-layout requires an unchanged mask.');
+    found = { ...old, art };
+    usedSeed = src?.seed ?? 0;
+  } else if (friendly && sameShape) {
+    found = { ...(tuned.get(id) ?? old), art };
+    usedSeed = src?.seed ?? 0;
+  }
   for (let t = 0; t < MAX_SEED_TRIES && !found; t++) {
-    const seed = (id * 7368787 + t * 104729 + 17) >>> 0;
+    const seed = t === 0 && override?.seed != null ? override.seed : (id * 7368787 + t * 104729 + 17) >>> 0;
     let res;
     try {
       res = generateOneLevel({ ...baseSrc, seed }, corpusFps, { checkRotation: false });
@@ -318,13 +270,8 @@ for (const id of IDS) {
     usedSeed = res.seed;
   }
   if (!found) throw new Error(`Lv.${id}: no valid regeneration found within ${MAX_SEED_TRIES} seeds`);
-  if (friendly) {
-    for (let step = 0; step < (process.argv.includes('--repeat') ? 5 : 1); step++) {
-      const candidate = tuneOpening(found, passesGate);
-      if (candidate === found) break;
-      found = candidate;
-    }
-  }
+  if (friendly && !tuned.has(id)) found = tuneOpening(found, repeat);
+  if (!passesGate(found)) throw new Error('Invalid layout for level ' + id);
   const after = describe(found);
   results.push({ id, def: found, seed: usedSeed, before, after });
   console.log(`REGEN Lv.${String(id).padStart(3, '0')} ${old.name} [${old.tier}] seed=${usedSeed}`);

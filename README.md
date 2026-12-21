@@ -23,6 +23,7 @@
 * **日常资产、改关、字库与发版命令**：
   ```bash
   npm run regen:levels -- --ids=14,33 --dry  # 定向重生成指定关卡（唯一推荐改关命令）
+  npm run review:art -- --ids=4,13 --out=before  # 生成 AI 任务单、去名图、对照图和复核报告
   npm run render:sheets                      # 重建全部三张关卡像素画总览图
   npm run compress:assets                    # 强制对 minigame/ 光栅图片做防失真压缩并更新清单
   npm run build:font                         # 新增/修改中文文案后重建最小圆体字库（MISSING_CJK=0）

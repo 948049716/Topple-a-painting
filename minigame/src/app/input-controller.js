@@ -38,7 +38,7 @@ export function bindInputController(ctx) {
   // Gesture state machine (docs/04 §3.2) with single-pointer palm rejection
   /** @type {number | null} */
   let activePointerId = null;
-  /** @type {{ cellIndex: number; x0: number; y0: number; dir: Dir | null } | null} */
+  /** @type {{ cellIndex: number; x0: number; y0: number; moved: boolean; dir: Dir | null } | null} */
   let boardDrag = null;
   /** @type {{ id: string; payload?: any; x: number; y: number; w: number; h: number; inside: boolean } | null} */
   let activeBtnPress = null;
@@ -160,7 +160,7 @@ export function bindInputController(ctx) {
     const cellIndex = renderer.hitTestStandingCell(pt.x, pt.y);
     if (cellIndex < 0) return;
 
-    boardDrag = { cellIndex, x0: pt.x, y0: pt.y, dir: null };
+    boardDrag = { cellIndex, x0: pt.x, y0: pt.y, moved: false, dir: null };
     renderer.dragVisual = { cellIndex, dir: null };
   });
 
@@ -256,7 +256,7 @@ export function bindInputController(ctx) {
     const dy = pt.y - boardDrag.y0;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD_PX) {
       boardDrag.dir = null;
-      renderer.dragVisual = { cellIndex: boardDrag.cellIndex, dir: null };
+      renderer.dragVisual = boardDrag.moved ? null : { cellIndex: boardDrag.cellIndex, dir: null };
       return;
     }
 
@@ -266,6 +266,7 @@ export function bindInputController(ctx) {
     const dir = isTurn
       ? /** @type {Dir} */ (tp)
       : (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '>' : '<') : (dy > 0 ? 'v' : '^'));
+    boardDrag.moved = true;
     boardDrag.dir = dir;
     renderer.dragVisual = { cellIndex: boardDrag.cellIndex, dir };
   });
@@ -341,9 +342,13 @@ export function bindInputController(ctx) {
     const d = boardDrag;
     boardDrag = null;
     renderer.dragVisual = null;
+    if (d.moved && p) {
+      const end = renderer.screenToLogical(p.x, p.y);
+      if (Math.max(Math.abs(end.x - d.x0), Math.abs(end.y - d.y0)) < SWIPE_THRESHOLD_PX) return;
+    }
     if (d.dir) {
       engine.pushCell(d.cellIndex, d.dir);
-    } else {
+    } else if (!d.moved) {
       engine.tapCell(d.cellIndex);
     }
   });

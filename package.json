@@ -8,6 +8,7 @@
     "check:types": "tsc -p jsconfig.json --noEmit",
     "test:core": "node --test tests/*.test.mjs",
     "regen:levels": "node tools/regen-levels.mjs",
+    "review:art": "node tools/review-art.mjs",
     "render:sheets": "python3 tools/render-level-art-sheets.py",
     "gen:levels": "node tools/generate-levels.mjs --report",
     "verify:levels": "node tools/verify-levels.mjs",

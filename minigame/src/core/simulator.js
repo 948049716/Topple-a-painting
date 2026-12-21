@@ -86,9 +86,10 @@ export function compileLevel(def) {
  * @param {number} y0
  * @param {number} x0
  * @param {Dir} d0
+ * @param {number} [layerLimit] Inclusive preview horizon. Gameplay always uses the full cascade.
  * @returns {SimulateResult}
  */
-export function simulatePush(H, W, present, types, fallen, y0, x0, d0) {
+export function simulatePush(H, W, present, types, fallen, y0, x0, d0, layerLimit = Infinity) {
   const nextFallen = new Uint8Array(fallen);
   /** @type {CascadeEvent[]} */
   const events = [];
@@ -98,6 +99,7 @@ export function simulatePush(H, W, present, types, fallen, y0, x0, d0) {
 
   for (let qi = 0; qi < queue.length; qi++) {
     const [y, x, d, layer] = queue[qi];
+    if (layer > layerLimit) break;
     if (y < 0 || x < 0 || y >= H || x >= W) continue;
     const i = y * W + x;
     if (!present[i]) continue;

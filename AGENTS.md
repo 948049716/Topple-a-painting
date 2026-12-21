@@ -62,6 +62,8 @@
 
 ---
 
+画稿任务按 `docs/specs/art-and-level-style-guide.md` §4～5 对照第三轮样例。改前跑 `npm run review:art -- --ids=4,13 --out=before`（换成目标关号）。先审去名小图，再审剪影和放大图，改后用 `--base=before --out=final` 对照。没做独立盲测就标待盲测。
+
 ## 4. 常用验证与构建命令
 
 ```bash

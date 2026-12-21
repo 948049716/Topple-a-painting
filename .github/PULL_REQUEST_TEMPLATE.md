@@ -22,6 +22,7 @@
 
 ### 3. 资产、关卡与自动化门禁
 - [ ] 若新增/修改 `minigame/` 内光栅图片，已运行 `npm run compress:assets` 更新 `design/asset_compression_manifest.json`
+- [ ] 涉及像素画时，按[画稿验收规范](../docs/specs/art-and-level-style-guide.md)附 `review:art` 对比图、稿件哈希、起手变化和去名测试结果。未做独立测试时写明待盲测
 - [ ] 若改动关卡画稿/布局，仅使用 `npm run regen:levels -- --ids=...` 并同步回填 `design/levels/*.src.mjs` 与 `npm run render:sheets`
 - [ ] 若改动 `minigame/src/renderer/`，已运行 `npm run test:visual`（预期变更加注截图说明并刷新黄金基线）
 - [ ] 已本地通过完整四级门禁 `npm run verify:all`（L1 `tsc` + L2 全量单测 + L3 全 100 关门禁 + L4 微信/包体/令牌/文案/行数门禁）

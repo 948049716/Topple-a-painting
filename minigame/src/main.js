@@ -11,7 +11,7 @@ import {
   stepDelayMs
 } from './core/constants.js';
 import { GameEngine } from './core/engine.js';
-import { countStandingComponents } from './core/simulator.js';
+import { assessPosition } from './core/position-feedback.js';
 import { buildCloudKVData } from './core/leaderboard.js';
 import { SaveManager } from './core/save.js';
 import { CanvasRenderer } from './renderer/canvas-renderer.js';
@@ -96,11 +96,14 @@ export async function bootstrap(platform) {
   let practiceId = 0;
   let misses = 0;
   let suggestAt = Infinity;
+  let nextCell = -1;
   function schedulePractice() {
     renderer.practiceCell = -1;
+    nextCell = -1;
     const id = engine.currentLevel().def.levelId;
-    const novice = !engine.dailyDateKey && id <= 20 && !save.data.clearedLevels[id];
-    suggestAt = novice && !engine.used ? simNowMs + (misses >= 2 ? 800 : id % 5 === 0 ? 3500 : 9000) : Infinity;
+    const fresh = !engine.dailyDateKey && !save.data.clearedLevels[id] && !engine.used;
+    const wait = id % 5 === 0 ? 3500 : id <= 20 ? 9000 : 15000;
+    suggestAt = fresh ? simNowMs + (misses >= 2 ? 800 : wait) : Infinity;
   }
 
   // Bind engine domain events -> audio + renderer + analytics + CloudBase sync
@@ -122,7 +125,10 @@ export async function bootstrap(platform) {
       });
     } else if (ev.type === 'CASCADE_STARTED') {
       suggestAt = Infinity;
+      nextCell = -1;
       renderer.practiceCell = -1;
+      renderer.undoGuideUntilMs = 0;
+      renderer.toastHideAtMs = 0;
       cascadeFastForwarded = false;
       sound.setBgmDucking(true);
       if (ev.events.length > 0) {
@@ -161,15 +167,22 @@ export async function bootstrap(platform) {
       renderer.onCascadeFinishedVisual(ev.chainSize, now);
       const level = engine.currentLevel();
       const left = engine.limit - engine.used;
-      if (!engine.dailyDateKey && level.def.levelId <= 20 && left > 0 && ev.remainingStanding &&
-          countStandingComponents(level.H, level.W, level.present, engine.fallen, left, level.types) > left) {
-        renderer.triggerUndoGuide(now);
-        renderer.showToast('剩下的骨牌分开啦，撤销换个方向试试', now);
+      if (!engine.dailyDateKey && left > 0 && ev.remainingStanding) {
+        const result = assessPosition(level, engine.fallen, left);
+        if (result.status === 'BLOCKED') {
+          renderer.triggerUndoGuide(now);
+          const groups = result.groups;
+          renderer.showToast(groups > left ? `还剩 ${groups} 片，只有 ${left} 推，试试撤销` : '这条路线推不完啦，撤销换个方向', now);
+        } else if (result.status === 'FOUND' && misses >= 2 && !save.data.clearedLevels[level.def.levelId]) {
+          nextCell = result.cellIndex;
+          suggestAt = now + 5000;
+        }
       }
     } else if (ev.type === 'TAP_NEED_SWIPE') {
       renderer.triggerWiggle(ev.cellIndex, now);
     } else if (ev.type === 'UNDO_APPLIED') {
       schedulePractice();
+      renderer.toastHideAtMs = 0;
       if (practiceId === 1 && !engine.dailyDateKey && !save.data.ftueCompleted) engine.showFtueHand = true;
       renderer.triggerUndoVisual(ev.restoredCells, now);
       renderer.onMascotUndo(now);
@@ -324,7 +337,8 @@ export async function bootstrap(platform) {
     if (ts >= suggestAt && renderer.screen === 'play' && renderer.overlay === 'none' && !renderer.dragVisual) {
       const level = engine.currentLevel();
       const first = level.def.sol[0];
-      if (misses >= 3) engine.showFtueHand = true;
+      if (nextCell >= 0) renderer.practiceCell = nextCell;
+      else if (misses >= 3 && !engine.activeHint) engine.showFtueHand = true;
       else if (first) renderer.practiceCell = first[0] * level.W + first[1];
       suggestAt = Infinity;
     }
